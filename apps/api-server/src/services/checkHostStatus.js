@@ -302,7 +302,7 @@ const checkHostStatus = async (conditions) => {
 
         // Never update or delete an ingress that was not created for this project
         if (ingress) {
-          if (!ownsIngress(ingress, project.id)) {
+          if (!ownsIngress(ingress, project.id, ingressHost)) {
             console.error(
               `[checkHostStatus] Ingress ${project.config.uniqueId} is not owned by project ${project.id}, skipping`
             );

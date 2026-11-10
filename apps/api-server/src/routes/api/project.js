@@ -13,6 +13,7 @@ const externalCertificatesManager = require('../../services/externalCertificates
 const externalCertificates = require('../../services/externalCertificates');
 const {
   getCertificateConfig,
+  INFRA_CONFIG_KEYS,
 } = require('../../services/checkHostStatusHelpers');
 const authSettings = require('../../util/auth-settings');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
@@ -957,6 +958,11 @@ router
     }
   })
   .post(function (req, res, next) {
+    // Create does not pass authorizeData, so drop the keys that select the
+    // managed Ingress and TLS secret here as well
+    if (req.body.config && !hasRole(req.user, 'superuser')) {
+      for (const key of INFRA_CONFIG_KEYS) delete req.body.config[key];
+    }
     db.Project.create(
       { emailConfig: {}, ...req.body },
       { skipDefaultStatuses: req.skipDefaultStatuses }

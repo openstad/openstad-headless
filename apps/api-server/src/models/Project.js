@@ -5,6 +5,7 @@ const configField = require('./lib/config-field');
 const userHasRole = require('../lib/sequelize-authorization/lib/hasRole');
 const authSettings = require('../util/auth-settings');
 const { getSafeConfig } = require('./lib/safe-config');
+const { INFRA_CONFIG_KEYS } = require('../services/checkHostStatusHelpers');
 
 // Auth provider settings that non-superusers may change (the admin UI ones).
 // Everything else under config.auth (clientSecret, serverUrl*, userMapping,
@@ -54,8 +55,6 @@ function sanitizeAuthWrite(auth, user) {
   }
   return { provider };
 }
-
-const INFRA_CONFIG_KEYS = ['uniqueId', 'tlsSecretName', 'tlsExtraDomains'];
 
 function authorizeConfig(value, action, user, self) {
   if (!userHasRole(user, 'editor')) return undefined;
