@@ -77,7 +77,23 @@ const normalizeProjectUrlForIngress = (projectUrl) => {
   }
 };
 
+const PROJECT_ID_LABEL = 'openstad.org/project-id';
+
+// An ingress may only be changed or deleted by the project it was created for.
+// Ingresses created before the project label existed are accepted (and labeled
+// by the caller) as long as Openstad created them.
+const ownsIngress = (ingress, projectId) => {
+  const labels = ingress?.metadata?.labels || {};
+  if (labels['app.kubernetes.io/managed-by'] !== 'Openstad') return false;
+  return (
+    !(PROJECT_ID_LABEL in labels) ||
+    labels[PROJECT_ID_LABEL] === String(projectId)
+  );
+};
+
 module.exports = {
+  PROJECT_ID_LABEL,
+  ownsIngress,
   getCertificateConfig,
   buildIngressConfig,
   normalizeProjectUrlForIngress,

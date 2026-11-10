@@ -55,6 +55,8 @@ function sanitizeAuthWrite(auth, user) {
   return { provider };
 }
 
+const INFRA_CONFIG_KEYS = ['uniqueId', 'tlsSecretName', 'tlsExtraDomains'];
+
 function authorizeConfig(value, action, user, self) {
   if (!userHasRole(user, 'editor')) return undefined;
   const isSuperuser = userHasRole(user, 'superuser');
@@ -66,9 +68,12 @@ function authorizeConfig(value, action, user, self) {
     return config;
   }
 
-  if (isSuperuser || !value || typeof value !== 'object' || !value.auth)
-    return value;
-  return { ...value, auth: sanitizeAuthWrite(value.auth, user) };
+  if (isSuperuser || !value || typeof value !== 'object') return value;
+  const sanitized = { ...value };
+  // These select which Kubernetes Ingress and TLS secret the api-server manages
+  for (const key of INFRA_CONFIG_KEYS) delete sanitized[key];
+  if (sanitized.auth) sanitized.auth = sanitizeAuthWrite(value.auth, user);
+  return sanitized;
 }
 
 module.exports = function (db, sequelize, DataTypes) {

@@ -96,6 +96,41 @@ describe('Project.config auth write protection', () => {
   });
 });
 
+describe('Project.config infrastructure keys', () => {
+  const write = (role) => {
+    const body = {
+      config: {
+        uniqueId: 'openstad-api',
+        tlsSecretName: 'other-secret',
+        tlsExtraDomains: ['evil.example'],
+        project: { projectHasEnded: true },
+      },
+    };
+    buildProject({ role, id: 1 }).authorizeData(body, 'update', {
+      role,
+      id: 1,
+    });
+    return body.config;
+  };
+
+  it('editors and admins cannot choose which ingress or TLS secret is managed', () => {
+    for (const role of ['editor', 'admin']) {
+      const cfg = write(role);
+      expect(cfg.uniqueId).toBeUndefined();
+      expect(cfg.tlsSecretName).toBeUndefined();
+      expect(cfg.tlsExtraDomains).toBeUndefined();
+      expect(cfg.project).toEqual({ projectHasEnded: true });
+    }
+  });
+
+  it('superuser can still set them', () => {
+    const cfg = write('superuser');
+    expect(cfg.uniqueId).toBe('openstad-api');
+    expect(cfg.tlsSecretName).toBe('other-secret');
+    expect(cfg.tlsExtraDomains).toEqual(['evil.example']);
+  });
+});
+
 describe('Project.config auth secrets on view', () => {
   it('hides client secrets from editors and admins', () => {
     for (const role of ['editor', 'admin']) {
