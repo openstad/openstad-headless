@@ -29,7 +29,7 @@ describe('code.consumePrivilegedCode', () => {
     'removes the code after a %s logs in with it',
     async (name) => {
       await authCode.consumePrivilegedCode(req, user, { role: { name } });
-      expect(destroyed).toEqual([{ code: 'secret', clientId: 1, userId: 7 }]);
+      expect(destroyed).toEqual([{ code: 'secret', userId: 7 }]);
     }
   );
 

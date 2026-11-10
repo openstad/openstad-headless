@@ -1,6 +1,7 @@
 module.exports = {
   // Unique codes of privileged users are one-time credentials: remove the
-  // ones that were already submitted, according to the login action log.
+  // ones that were already submitted on any client, according to the login
+  // action log.
   async up({ context: queryInterface }) {
     await queryInterface.sequelize.query(`
       DELETE uc FROM unique_codes uc
@@ -12,7 +13,6 @@ module.exports = {
           SELECT 1 FROM action_log al
           WHERE al.name = 'UniqueCode'
             AND al.value = uc.code
-            AND al.clientId = uc.clientId
         )
     `);
   },

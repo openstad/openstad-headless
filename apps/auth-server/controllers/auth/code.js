@@ -48,7 +48,8 @@ exports.login = (req, res, next) => {
   });
 };
 
-// A code that logs in a privileged user is a one-time credential
+// A code that logs in a privileged user is a one-time credential, on every
+// client it was issued for
 exports.consumePrivilegedCode = (req, user, userRole) => {
   if (!privilegedRoles.includes(userRole?.role?.name)) {
     return Promise.resolve();
@@ -56,7 +57,6 @@ exports.consumePrivilegedCode = (req, user, userRole) => {
   return db.UniqueCode.destroy({
     where: {
       code: req.body.unique_code || req.query.unique_code,
-      clientId: req.client.id,
       userId: user.id,
     },
   });
