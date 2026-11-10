@@ -5,6 +5,7 @@ const privilegedRoles = require('../config/roles').privilegedRoles;
 const defaultRole = require('../config/roles').defaultRole;
 const getClientIdFromRequest = require('../utils/getClientIdFromRequest');
 const configAuthTypes = require('../config/auth.js').types;
+const configAdminTypes = require('../config/auth.js').adminTypes;
 const clientAuth = require('../utils/clientAuth');
 const { validateRedirectUri } = require('../utils/redirectUri');
 
@@ -135,11 +136,15 @@ exports.validate = (req, res, next) => {
     throw new Error('No auth types selected');
   }
 
+  // The privileged route only opens the admin login methods, never the others
+  const isAdminType = configAdminTypes.some(
+    (type) => type.key === req.authType
+  );
+
   /**
-   * Check if auth type is allowed for client
-   * This is only for cosmetics, the safe checks are done in the handling
+   * Check if auth type is allowed for client, on display and on submission
    */
-  if (!isPriviligedRoute && !allowedType && req.method === 'GET') {
+  if (!(isPriviligedRoute && isAdminType) && !allowedType) {
     throw new Error('Auth types not allowed');
   }
 

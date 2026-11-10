@@ -13,6 +13,7 @@ const clientAuth = require('../../utils/clientAuth');
 const interpolate = require('../../utils/interpolate');
 const sanitize = require('../../utils/sanitize');
 const { logAuthEvent } = require('../../middleware/auditLog');
+const { privilegedRoles } = require('../../config/roles');
 
 exports.login = (req, res, next) => {
   const config = req.client.config ? req.client.config : {};
@@ -44,6 +45,20 @@ exports.login = (req, res, next) => {
       ? sanitize.plainText(backUrl)
       : false,
     redirect_uri: req.redirectUri ? encodeURIComponent(req.redirectUri) : '',
+  });
+};
+
+// A code that logs in a privileged user is a one-time credential
+exports.consumePrivilegedCode = (req, user, userRole) => {
+  if (!privilegedRoles.includes(userRole?.role?.name)) {
+    return Promise.resolve();
+  }
+  return db.UniqueCode.destroy({
+    where: {
+      code: req.body.unique_code || req.query.unique_code,
+      clientId: req.client.id,
+      userId: user.id,
+    },
   });
 };
 
@@ -123,7 +138,9 @@ exports.postLogin = (req, res, next) => {
               .then(() => clientAuth.saveSession(req.session));
 
           if (userRole) {
-            initializeClientContext()
+            exports
+              .consumePrivilegedCode(req, user, userRole)
+              .then(() => initializeClientContext())
               .then(() => redirectToAuthorize())
               .catch(next);
           } else {
