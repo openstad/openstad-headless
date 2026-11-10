@@ -49,17 +49,18 @@ exports.login = (req, res, next) => {
 };
 
 // A code that logs in a privileged user is a one-time credential, on every
-// client it was issued for
+// client it was issued for. Resolves false when a concurrent login already
+// consumed it, so only one request can win the code.
 exports.consumePrivilegedCode = (req, user, userRole) => {
   if (!privilegedRoles.includes(userRole?.role?.name)) {
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
   return db.UniqueCode.destroy({
     where: {
       code: req.body.unique_code || req.query.unique_code,
       userId: user.id,
     },
-  });
+  }).then((destroyedCount) => destroyedCount > 0);
 };
 
 exports.postLogin = (req, res, next) => {
@@ -69,101 +70,99 @@ exports.postLogin = (req, res, next) => {
       ? config.authTypes[authType]
       : {};
 
+  const getRedirectUrl = () =>
+    req.redirectUri ? req.redirectUri : req.client.redirectUrl;
+
+  const missingRedirectUrlError = () =>
+    new Error(
+      'No redirect_uri provided and no default redirectUrl configured for this client'
+    );
+
+  // Redirect if it fails to the original auth screen
+  const redirectToLogin = () => {
+    logAuthEvent(req, 'login_failed', {
+      data: { method: 'uniqueCode' },
+    });
+    req.flash('error', {
+      msg: configAuthType.errorMessage || authCodeConfig.errorMessage,
+    });
+    const redirectUrl = getRedirectUrl();
+    if (!redirectUrl) return next(missingRedirectUrlError());
+    return res.redirect(
+      `${authCodeConfig.loginUrl}?redirect_uri=${encodeURIComponent(
+        redirectUrl
+      )}&response_type=code&client_id=${req.client.clientId}&scope=offline`
+    );
+  };
+
+  const redirectToAuthorize = () => {
+    req.brute.resetKey(req.bruteKey);
+    logAuthEvent(req, 'login', {
+      data: { method: 'uniqueCode' },
+    });
+    const redirectUrl = getRedirectUrl();
+    if (!redirectUrl) return next(missingRedirectUrlError());
+    // Redirect if it succeeds to authorize screen
+    const authorizeUrl = `/dialog/authorize?redirect_uri=${encodeURIComponent(
+      redirectUrl
+    )}&response_type=code&client_id=${req.client.clientId}&scope=offline`;
+    return res.redirect(authorizeUrl);
+  };
+
   passport.authenticate(
     'uniqueCode',
     { session: false },
     function (err, user, info) {
-      // Redirect if it fails to the original auth screen
       if (!user) {
-        logAuthEvent(req, 'login_failed', {
-          data: { method: 'uniqueCode' },
-        });
-        req.flash('error', {
-          msg: configAuthType.errorMessage || authCodeConfig.errorMessage,
-        });
-        const redirectUrl = req.redirectUri
-          ? req.redirectUri
-          : req.client.redirectUrl;
-        if (!redirectUrl)
-          return next(
-            new Error(
-              'No redirect_uri provided and no default redirectUrl configured for this client'
-            )
-          );
-        return res.redirect(
-          `${authCodeConfig.loginUrl}?redirect_uri=${encodeURIComponent(
-            redirectUrl
-          )}&response_type=code&client_id=${req.client.clientId}&scope=offline`
-        );
+        return redirectToLogin();
       }
 
-      req.logIn(user, function (err) {
-        if (err) {
-          return next(err);
-        }
+      const initializeClientContext = () =>
+        clientAuth
+          .initializeClientAuth(req.session, req.client, user, {
+            authType,
+            twoFactorValid: false,
+          })
+          .then(() => clientAuth.saveSession(req.session));
 
-        const redirectToAuthorize = () => {
-          req.brute.resetKey(req.bruteKey);
-          logAuthEvent(req, 'login', {
-            data: { method: 'uniqueCode' },
-          });
-          const redirectUrl = req.redirectUri
-            ? req.redirectUri
-            : req.client.redirectUrl;
-          if (!redirectUrl)
-            return next(
-              new Error(
-                'No redirect_uri provided and no default redirectUrl configured for this client'
-              )
-            );
-          // Redirect if it succeeds to authorize screen
-          const authorizeUrl = `/dialog/authorize?redirect_uri=${encodeURIComponent(
-            redirectUrl
-          )}&response_type=code&client_id=${req.client.clientId}&scope=offline`;
-          return res.redirect(authorizeUrl);
-        };
+      const logIn = () =>
+        new Promise((resolve, reject) =>
+          req.logIn(user, (err) => (err ? reject(err) : resolve()))
+        );
 
-        db.UserRole.findOne({
-          where: {
-            clientId: req.client.id,
-            userId: user.id,
-          },
-        }).then((userRole) => {
-          const initializeClientContext = () =>
-            clientAuth
-              .initializeClientAuth(req.session, req.client, user, {
-                authType,
-                twoFactorValid: false,
-              })
-              .then(() => clientAuth.saveSession(req.session));
-
+      // Consume the code before the session is logged in, so the request that
+      // loses the race never gets an authenticated session
+      db.UserRole.findOne({
+        where: {
+          clientId: req.client.id,
+          userId: user.id,
+        },
+      })
+        .then((userRole) => {
           if (userRole) {
-            exports
+            return exports
               .consumePrivilegedCode(req, user, userRole)
-              .then(() => initializeClientContext())
-              .then(() => redirectToAuthorize())
-              .catch(next);
-          } else {
-            const defaultRoleId = req.client.config.defaultRoleId
-              ? req.client.config.defaultRoleId
-              : authCodeConfig.defaultRoleId;
-            db.UserRole.create({
-              clientId: req.client.id,
-              roleId: defaultRoleId,
-              userId: user.id,
-            })
-              .then(() => {
-                return initializeClientContext();
-              })
-              .then(() => {
-                redirectToAuthorize();
-              })
-              .catch((err) => {
-                next(err);
+              .then((consumed) => {
+                if (!consumed) return redirectToLogin();
+                return logIn()
+                  .then(() => initializeClientContext())
+                  .then(() => redirectToAuthorize());
               });
           }
-        });
-      });
+
+          const defaultRoleId = req.client.config.defaultRoleId
+            ? req.client.config.defaultRoleId
+            : authCodeConfig.defaultRoleId;
+          return db.UserRole.create({
+            clientId: req.client.id,
+            roleId: defaultRoleId,
+            userId: user.id,
+          })
+            .then(() => logIn())
+            .then(() => initializeClientContext())
+            .then(() => redirectToAuthorize());
+        })
+        .catch(next);
     }
   )(req, res, next);
 };
