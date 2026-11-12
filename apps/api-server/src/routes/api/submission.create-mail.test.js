@@ -82,8 +82,8 @@ describe('POST submission admin confirmation recipients', () => {
     ]);
   });
 
-  it('falls back to the project default without a known widget', async () => {
-    await submit(999);
+  it('falls back to the project default without a widget', async () => {
+    await submit(undefined);
 
     expect((await adminMail()).data.emailReceivers).toBeUndefined();
   });

@@ -113,13 +113,18 @@ router
       req.isSpamSubmission = false;
     }
 
+    const widgetId = req.body.widgetId || null;
+    if (widgetId !== null && !/^[1-9]\d*$/.test(String(widgetId))) {
+      return next(createError(400, 'Invalid widgetId'));
+    }
+
     const sanitizedSubmittedData = removeSpamMetaFields(
       req.body.submittedData || {}
     );
     let data = {
       submittedData: sanitizedSubmittedData,
       projectId: req.params.projectId,
-      widgetId: req.body.widgetId || null,
+      widgetId: widgetId === null ? null : parseInt(widgetId, 10),
       userId: req.user.id,
       isSpam: req.isSpamSubmission,
     };
@@ -145,14 +150,28 @@ router
       data.submittedData.ipAddress = hashedIp;
     }
 
-    db.Submission.authorizeData(data, 'create', req.user)
-      .create(data)
+    // The widget must exist and belong to this project.
+    const widgetCheck = data.widgetId
+      ? db.Widget.findOne({
+          where: { id: data.widgetId, projectId: req.params.projectId },
+          attributes: ['id'],
+        })
+      : Promise.resolve(true);
+
+    widgetCheck
+      .then((widget) => {
+        if (!widget) throw createError(400, 'Invalid widgetId');
+        return db.Submission.authorizeData(data, 'create', req.user).create(
+          data
+        );
+      })
       .then((result) => {
         // Fresh instance: serialize against the requesting user explicitly.
         res.json(result.toJSON(req.user));
         req.results = result;
         return next();
-      });
+      })
+      .catch(next);
   })
   .post(async function (req, res, next) {
     if (req.isSpamSubmission) return next();
@@ -166,6 +185,10 @@ router
       const widget = req.widgetId
         ? await db.Widget.findOne({
             where: { id: req.widgetId, projectId: req.project.id },
+          }).catch((err) => {
+            // Response is already sent; log instead of rejecting unhandled.
+            console.error('Error loading widget for submission:', err);
+            return null;
           })
         : null;
       const overwriteEmailAddress =
