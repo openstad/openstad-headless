@@ -153,7 +153,32 @@ exports.validate = (req, res, next) => {
 // yet on another site sms is required
 // we still have checks to ensure that, but this is an extra security check on that
 // in future it would be great to add something like "user requirements" to  a site
-exports.checkIfAccessTokenBelongToCurrentClient = async (req, res, next) => {
+exports.checkIfAccessTokenBelongToCurrentClient = (req, res, next) => {
+  const tokenClientId = req.authInfo?.clientID;
+
+  if (
+    tokenClientId == null ||
+    !req.client ||
+    Number(tokenClientId) !== Number(req.client.id)
+  ) {
+    return res.status(401).json({ error: 'invalid_token' });
+  }
+
+  return next();
+};
+
+// The per-client gates run against req.client (resolved from clientId first), while
+// oauth2orize issues the code for client_id; both must refer to the same client.
+exports.checkOAuthClientMatchesCurrentClient = (req, res, next) => {
+  const oauthClientId = req.query?.client_id;
+
+  if (
+    oauthClientId !== undefined &&
+    (!req.client || oauthClientId !== req.client.clientId)
+  ) {
+    return res.status(400).json({ error: 'invalid_client' });
+  }
+
   return next();
 };
 

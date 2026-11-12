@@ -280,7 +280,26 @@ exports.authorization = [
  * client, the above grant middleware configured above will be invoked to send
  * a response.
  */
-exports.decision = [login.ensureLoggedIn(), server.decision()];
+const [loadTransaction, processDecision] = server.decision();
+
+// The gates on the decision route ran against req.client; the code is issued for the
+// transaction's client, so both must be the same client.
+const ensureTransactionClientMatchesCurrentClient = (req, res, next) => {
+  if (!req.client || req.oauth2?.client?.id !== req.client.id) {
+    return res.status(400).json({ error: 'invalid_client' });
+  }
+  return next();
+};
+
+exports.ensureTransactionClientMatchesCurrentClient =
+  ensureTransactionClientMatchesCurrentClient;
+
+exports.decision = [
+  login.ensureLoggedIn(),
+  loadTransaction,
+  ensureTransactionClientMatchesCurrentClient,
+  processDecision,
+];
 
 /**
  * Token endpoint

@@ -456,6 +456,7 @@ module.exports = function (app) {
   app.get(
     '/dialog/authorize',
     clientMw.withOne,
+    clientMw.checkOAuthClientMatchesCurrentClient,
     currentClientAuthMw,
     authMw.check,
     userMw.withRoleForClient,
@@ -471,6 +472,7 @@ module.exports = function (app) {
   app.post(
     '/dialog/authorize/decision',
     clientMw.withOne,
+    clientMw.checkOAuthClientMatchesCurrentClient,
     currentClientAuthMw,
     userMw.withRoleForClient,
     clientMw.checkPhonenumberAuth(),
@@ -486,9 +488,9 @@ module.exports = function (app) {
     '/api/userinfo',
     passport.authenticate('bearer', { session: false }),
     clientMw.withOne,
+    clientMw.checkIfAccessTokenBelongToCurrentClient,
     currentClientAuthMw,
     userMw.withRoleForClient,
-    clientMw.checkIfAccessTokenBelongToCurrentClient,
     clientMw.checkPhonenumberAuth(),
     clientMw.checkUniqueCodeAuth(),
     userController.info
