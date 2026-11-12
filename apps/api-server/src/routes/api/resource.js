@@ -19,6 +19,11 @@ const {
   removeSpamMetaFields,
 } = require('../../services/spam-detector');
 const { stripVisibilityScope } = require('../../lib/resource-create-scope');
+const {
+  isCrossProject,
+  restrictCrossProjectScope,
+  anonymizeForeignRows,
+} = require('../../lib/resource-list-scope');
 const { normalizeContributedUrl } = require('../../util/normalize-url');
 const resourceLinks = require('../../services/resource-links');
 const resourceLinkRequests = require('../../services/resource-link-requests');
@@ -151,6 +156,11 @@ router.all('*', function (req, res, next) {
     { method: ['onlyVisible', req.user.id, req.user.role] },
   ];
 
+  // Moderator rights only apply to the URL project, not to projectIds.
+  const hasModeratorRights =
+    userhasModeratorRights(req.user) &&
+    !isCrossProject(req.query.projectIds, req.params.projectId);
+
   // in case the votes are archived don't use these queries
   // this means they can be cleaned up from the main table for performance reason
   if (!req.project.config.archivedVotes) {
@@ -160,7 +170,7 @@ router.all('*', function (req, res, next) {
         req.project.config &&
         req.project.config.votes &&
         req.project.config.votes.isViewable) ||
-        userhasModeratorRights(req.user))
+        hasModeratorRights)
     ) {
       req.scope.push({
         method: ['includeVoteCount', req.project.config.votes],
@@ -178,7 +188,7 @@ router.all('*', function (req, res, next) {
       req.project.config &&
       req.project.config.votes &&
       req.project.config.votes.isViewable) ||
-    userhasModeratorRights(req.user)
+    hasModeratorRights
   ) {
     req.canIncludeVoteCount = true; // scope.push(undefined) would be easier but creates an error
   }
@@ -266,6 +276,11 @@ router.all('*', function (req, res, next) {
     if (!Array.isArray(projectIds)) projectIds = [projectIds];
     req.scope.push({ method: ['selectProjectIds', projectIds] });
     req.query.projectIds = projectIds;
+    req.scope = restrictCrossProjectScope(
+      req.scope,
+      projectIds,
+      req.params.projectId
+    );
   }
 
   if (
@@ -320,6 +335,7 @@ router
       .catch(next);
   })
   .get(auth.useReqUser)
+  .get(anonymizeForeignRows)
   .get(
     searchInResults({
       searchfields: ['id', 'title', 'summary', 'description', 'createdAt'],
@@ -428,6 +444,7 @@ router
       .catch(next);
   })
   .get(auth.useReqUser)
+  .get(anonymizeForeignRows)
   .get(
     searchInResults({
       searchfields: [
