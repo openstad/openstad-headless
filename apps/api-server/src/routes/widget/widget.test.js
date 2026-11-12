@@ -39,3 +39,60 @@ describe('getWidgetJavascriptOutput report-load', () => {
     expect(output).toContain('/report-load');
   });
 });
+
+describe('getWidgetJavascriptOutput string embedding', () => {
+  // Evaluates a single generated `const <name> = ...` line, so we can check
+  // what the browser would actually compute without running the whole widget.
+  function evalLine(output, name) {
+    const line = output
+      .split('\n')
+      .find((l) => l.trim().startsWith(`const ${name} = `));
+    const redirectUri = { toString: () => 'https://example.com/' };
+    // eslint-disable-next-line no-new-func
+    return new Function('redirectUri', `${line}; return ${name};`)(redirectUri);
+  }
+
+  function render(widgetConfig, componentId = 'osc-component-1-2') {
+    return getWidgetJavascriptOutput(
+      widgetSettings,
+      'plainwidget',
+      componentId,
+      widgetConfig,
+      null,
+      true
+    );
+  }
+
+  it('keeps ${...} in config values literal instead of interpolating it', () => {
+    const output = render(JSON.stringify({ title: '${1+1}' }));
+
+    expect(evalLine(output, 'config').title).toBe('${1+1}');
+  });
+
+  it('round-trips backslashes, quotes, backticks and line separators', () => {
+    const value = 'a\\b"c`d e f</script>';
+    const output = render(JSON.stringify({ title: value }));
+
+    expect(output).not.toContain('</script>');
+    expect(evalLine(output, 'config').title).toBe(value);
+  });
+
+  it('still replaces the redirect uri placeholder', () => {
+    const output = render(
+      JSON.stringify({ login: '?redirectUri=[[REDIRECT_URI]]' })
+    );
+
+    expect(evalLine(output, 'config').login).toBe(
+      '?redirectUri=' + encodeURIComponent('https://example.com/')
+    );
+  });
+
+  it('embeds the component id as an inert string literal', () => {
+    const componentId = "osc-component-x'+(1+1)+'-2";
+    const output = render('{}', componentId);
+
+    expect(evalLine(output, 'randomComponentId')).toMatch(
+      new RegExp(`^${componentId.replace(/[()+]/g, '\\$&')}-\\d+$`)
+    );
+  });
+});

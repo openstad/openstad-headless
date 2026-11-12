@@ -152,9 +152,13 @@ function getWidgetJavascriptOutput(
     `url(${config.url}/widget/${widgetType}-images/`
   );
 
-  const widgetConfigWithCorrectEscapes = widgetConfig
-    .replaceAll('\\', '\\\\')
-    .replaceAll('`', '\\`');
+  // Embed as a double-quoted JS string literal (no template interpolation).
+  // Also escape `<` and U+2028/U+2029 so the script is safe when inlined in HTML.
+  const toJsStringLiteral = (value) =>
+    JSON.stringify(String(value))
+      .replaceAll('<', '\\u003c')
+      .replaceAll(' ', '\\u2028')
+      .replaceAll(' ', '\\u2029');
 
   // Create function to render component
   // The process.env.NODE_ENV is set to production, otherwise some React dependencies will not work correctly
@@ -164,7 +168,7 @@ function getWidgetJavascriptOutput(
       try {
         let process = { env: { NODE_ENV: 'production' } };
 
-        const randomComponentId = '${componentId}-' + Math.floor(Math.random() * 1000000);
+        const randomComponentId = ${toJsStringLiteral(componentId)} + '-' +Math.floor(Math.random() * 1000000);
         const renderedWidgets = {};
 
         const currentScript = document.currentScript;
@@ -222,7 +226,7 @@ function getWidgetJavascriptOutput(
           redirectUri.searchParams.delete('openstadlogintoken');
           redirectUri.hash = '';
 
-          const config = JSON.parse(\`${widgetConfigWithCorrectEscapes}\`.replaceAll("[[REDIRECT_URI]]", encodeURIComponent(redirectUri.toString())));
+          const config = JSON.parse(${toJsStringLiteral(widgetConfig)}.replaceAll("[[REDIRECT_URI]]", encodeURIComponent(redirectUri.toString())));
 
           function insertCssLinks(urls) {
             const head = document.querySelector('head');
