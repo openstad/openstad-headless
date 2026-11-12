@@ -241,6 +241,17 @@ describe('user.ensureIdentityWriteAllowed', () => {
     ).toBe(403);
   });
 
+  test('roles in the same request do not link an unlinked user', async () => {
+    const err = await run(
+      userMw.ensureIdentityWriteAllowed,
+      req(ownClient, target(), {
+        password: 'secret123',
+        roles: { 'own-client-id': 'member' },
+      })
+    );
+    expect(err?.status).toBe(403);
+  });
+
   test('a user only logged in on the calling client may be changed', async () => {
     db.AccessToken = { findAll: async () => [{ clientID: 5 }] };
     db.ActionLog = { findAll: async () => [{ clientId: '5' }] };

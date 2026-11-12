@@ -54,6 +54,7 @@ module.exports = (app) => {
     clientMw.withAll,
     roleMw.withAll,
     userMw.withOne,
+    // Must run before update/saveRoles, so roles in this request cannot link the user
     userMw.ensureIdentityWriteAllowed,
     userMw.update,
     userMw.saveRoles,
