@@ -17,6 +17,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import { Heading } from '@/components/ui/typography';
+import useMailStyling, { MailStyling } from '@/hooks/use-mail-styling';
 import useNotificationTemplate from '@/hooks/use-notification-template';
 import { useProject } from '@/hooks/use-project';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
@@ -541,6 +542,8 @@ export function NotificationForm({
     loginurl: string;
     imagePath: string;
     resource: any;
+    logo?: string;
+    styling?: MailStyling;
   };
   const [mailContext, setMailContext] = useState<MailContextType>({
     user: { name: 'Gebruiker', fullName: 'Gebruiker' },
@@ -579,6 +582,17 @@ export function NotificationForm({
 
     setUserNameInMailContext();
   }, []);
+
+  const { data: mailStyling } = useMailStyling(project);
+
+  useEffect(() => {
+    if (!mailStyling) return;
+    setMailContext((prev: MailContextType) => ({
+      ...prev,
+      logo: mailStyling.logo,
+      styling: mailStyling,
+    }));
+  }, [mailStyling]);
 
   const defaultValueBody =
     body ||
