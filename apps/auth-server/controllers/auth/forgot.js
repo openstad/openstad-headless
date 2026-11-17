@@ -127,34 +127,38 @@ exports.postForgot = (req, res, next) => {
             req.client.clientId +
             `&redirect_uri=${encodedRedirect(req)}`
         );
+        return;
       }
 
       req.user = user;
-      return password.invalidateTokensForUser(req.user.id);
-    })
-    .then(() => {
-      console.log('req.query.redirect_uri', req.query.redirect_uri);
-      return password.formatResetLink(
-        req.client,
-        req.user,
-        encodedRedirect(req)
-      );
-    })
-    .then((url) => {
-      return sendEmail(url, req.user, req.client);
-    })
-    .then(() => {
-      req.flash('success', { msg: 'We hebben een e-mail naar je verstuurd' });
-      res.redirect(
-        '/auth/local/forgot?clientId=' +
-          req.client.clientId +
-          `&redirect_uri=${encodedRedirect(req)}`
-      );
+      return password
+        .invalidateTokensForUser(req.user.id)
+        .then(() => {
+          return password.formatResetLink(
+            req.client,
+            req.user,
+            encodedRedirect(req)
+          );
+        })
+        .then((url) => {
+          return sendEmail(url, req.user, req.client);
+        })
+        .then(() => {
+          req.flash('success', {
+            msg: 'We hebben een e-mail naar je verstuurd',
+          });
+          res.redirect(
+            '/auth/local/forgot?clientId=' +
+              req.client.clientId +
+              `&redirect_uri=${encodedRedirect(req)}`
+          );
+        });
     })
     .catch((err) => {
       console.log(
         `[${new Date().toISOString()}][auth] password reset error: ${err?.message}`
       );
+      if (res.headersSent) return;
       req.flash('error', { msg: 'E-mail adres is niet bekend bij ons.' });
       res.redirect(
         '/auth/local/forgot?clientId=' +
