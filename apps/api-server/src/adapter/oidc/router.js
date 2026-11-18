@@ -203,7 +203,7 @@ router
       })
       .catch((err) => {
         console.log(err);
-        throw createError(401, 'Login niet gelukt');
+        return next(createError(401, 'Login niet gelukt'));
       });
   })
   .get(async function (req, res, next) {
@@ -214,7 +214,7 @@ router
         accessToken: req.userAccessToken,
       });
     } catch (err) {
-      throw createError(err);
+      return next(createError(401, 'Login niet gelukt'));
     }
     return next();
   })
