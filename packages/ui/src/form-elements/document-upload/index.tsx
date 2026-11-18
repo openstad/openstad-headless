@@ -306,7 +306,10 @@ const DocumentUploadField: FC<DocumentUploadProps> = ({
         imageClickable: imageClickable,
       })}
 
-      <div className="utrecht-form-field__input">
+      <div
+        className="utrecht-form-field__input"
+        role={title ? 'group' : undefined}
+        aria-labelledby={title ? `${randomId}_label` : undefined}>
         <FilePond
           files={finalDocs as File[] | FilePondInitialFile[]}
           onupdatefiles={(fileItems: FilePondFile[]) => {
@@ -343,9 +346,11 @@ const DocumentUploadField: FC<DocumentUploadProps> = ({
             process: {
               url: props?.imageUrl + '/documents',
               method: 'POST',
-              headers: {
-                Authorization: 'Bearer ' + datastore.api?.currentUserJWT,
-              },
+              headers: datastore.api?.currentUserJWT
+                ? {
+                    Authorization: 'Bearer ' + datastore.api.currentUserJWT,
+                  }
+                : {},
               onload: (response: any) => {
                 return JSON.stringify(JSON.parse(response)[0]);
               },
@@ -354,7 +359,6 @@ const DocumentUploadField: FC<DocumentUploadProps> = ({
             revert: null,
           }}
           id={randomId}
-          aria-labelledby={title ? `${randomId}_label` : undefined}
           required={fieldRequired}
           disabled={disabled}
           acceptedFileTypes={
