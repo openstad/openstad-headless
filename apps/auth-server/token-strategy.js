@@ -29,6 +29,12 @@ TokenStrategy.prototype.authenticate = function (req, options) {
     ? req.body[this.varName]
     : req.query[this.varName];
 
+  // Only accept a single string value; arrays or objects (e.g. `token[]=a&token[]=b`)
+  // would otherwise be turned into a lookup matching many tokens at once.
+  if (typeof token !== 'string' || !token) {
+    return verified('Invalid token');
+  }
+
   this._verify(token, verified, req.client);
 };
 
