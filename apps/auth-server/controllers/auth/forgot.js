@@ -155,6 +155,7 @@ exports.postForgot = (req, res, next) => {
       console.log(
         `[${new Date().toISOString()}][auth] password reset error: ${err?.message}`
       );
+      if (res.headersSent) return;
       req.flash('error', {
         msg: 'Het versturen van de e-mail is niet gelukt. Probeer het later opnieuw of neem contact op met de beheerder.',
       });
