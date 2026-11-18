@@ -13,6 +13,7 @@ const login = require('connect-ensure-login');
 const db = require('../../db');
 const authLocalConfig = require('../../config/auth').get('Local');
 const clientAuth = require('../../utils/clientAuth');
+const authService = require('../../services/authService');
 const { safeRedirectUri } = require('../../utils/redirectUri');
 const sanitize = require('../../utils/sanitize');
 const authType = 'Local';
@@ -154,6 +155,8 @@ exports.postLogin = (req, res, next) => {
           twoFactorValid: false,
         })
         .then(() => clientAuth.saveSession(req.session))
+        // Records the user-client link the admin API checks before identity writes
+        .then(() => authService.logSuccessFullLogin(req))
         .then(() => {
           const redirectUrl = req.redirectUri
             ? encodeURIComponent(req.redirectUri)

@@ -11,6 +11,7 @@ const passport = require('passport');
 const db = require('../../db');
 const clientAuth = require('../../utils/clientAuth');
 const auditLog = require('../../middleware/auditLog');
+const authService = require('../../services/authService');
 
 // passport.authenticate(strategy, cb) -> middleware(req,res,next) running cb.
 let passportResult = { err: null, user: null };
@@ -32,6 +33,9 @@ const saveSpy = vi
   .spyOn(clientAuth, 'saveSession')
   .mockResolvedValue(undefined);
 const logSpy = vi.spyOn(auditLog, 'logAuthEvent').mockImplementation(() => {});
+const loginLogSpy = vi
+  .spyOn(authService, 'logSuccessFullLogin')
+  .mockResolvedValue(undefined);
 
 const local = require('./local');
 
@@ -40,6 +44,7 @@ afterAll(() => {
   initSpy.mockRestore();
   saveSpy.mockRestore();
   logSpy.mockRestore();
+  loginLogSpy.mockRestore();
   db.User = origUser;
 });
 
@@ -68,6 +73,7 @@ beforeEach(() => {
   initSpy.mockClear();
   saveSpy.mockClear();
   logSpy.mockClear();
+  loginLogSpy.mockClear();
 });
 
 describe('local.postLogin - invalid credentials', () => {
@@ -135,6 +141,7 @@ describe('local.postLogin - success', () => {
     local.postLogin(req, res, vi.fn());
     await vi.waitFor(() => expect(res.redirect).toHaveBeenCalled());
 
+    expect(loginLogSpy).toHaveBeenCalledWith(req);
     expect(initSpy).toHaveBeenCalledWith(
       req.session,
       req.client,

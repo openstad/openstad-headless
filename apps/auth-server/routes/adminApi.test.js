@@ -46,4 +46,12 @@ describe('admin api route guards', () => {
       userMw.ensureDeleteAllowed
     );
   });
+
+  test('user update checks identity rights before writing profile or roles', () => {
+    const handlers = routes['POST /api/admin/user/:userId'];
+    const guard = handlers.indexOf(userMw.ensureIdentityWriteAllowed);
+    expect(guard).toBeGreaterThan(handlers.indexOf(userMw.withOne));
+    expect(guard).toBeLessThan(handlers.indexOf(userMw.update));
+    expect(guard).toBeLessThan(handlers.indexOf(userMw.saveRoles));
+  });
 });
