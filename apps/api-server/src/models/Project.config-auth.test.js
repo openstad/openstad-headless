@@ -47,7 +47,7 @@ const attackBody = () => ({
           authTypes: ['Url', 'Local'],
           requiredUserFields: ['name'],
           twoFactorRoles: [],
-          config: { fromEmail: 'a@b.nl' },
+          config: { fromEmail: 'a@b.nl', defaultRoleId: '1' },
         },
       },
     },
@@ -81,6 +81,7 @@ describe('Project.config auth write protection', () => {
   it('project admin may also set twoFactorRoles but not adapter internals', () => {
     const openstad = authorize('admin').auth.provider.openstad;
     expect(openstad.twoFactorRoles).toEqual([]);
+    expect(openstad.config.defaultRoleId).toBe('1');
     expect(openstad.userMapping).toBeUndefined();
     expect(openstad.serverUrlInternal).toBeUndefined();
   });

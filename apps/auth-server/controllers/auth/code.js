@@ -8,6 +8,7 @@ const login = require('connect-ensure-login');
 const db = require('../../db');
 const tokenUrl = require('../../services/tokenUrl');
 const emailService = require('../../services/email');
+const { resolveDefaultRoleId } = require('../../config/auth');
 const authCodeConfig = require('../../config/auth').get(authType);
 const clientAuth = require('../../utils/clientAuth');
 const interpolate = require('../../utils/interpolate');
@@ -150,9 +151,10 @@ exports.postLogin = (req, res, next) => {
               });
           }
 
-          const defaultRoleId = req.client.config.defaultRoleId
-            ? req.client.config.defaultRoleId
-            : authCodeConfig.defaultRoleId;
+          const defaultRoleId = resolveDefaultRoleId(
+            req.client,
+            authCodeConfig.defaultRoleId
+          );
           return db.UserRole.create({
             clientId: req.client.id,
             roleId: defaultRoleId,

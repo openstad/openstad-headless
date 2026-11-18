@@ -9,6 +9,7 @@ const db = require('../../db');
 const tokenUrl = require('../../services/tokenUrl');
 const authService = require('../../services/authService');
 const verificationService = require('../../services/verificationService');
+const { resolveDefaultRoleId } = require('../../config/auth');
 const authUrlConfig = require('../../config/auth').get('Url');
 const clientAuth = require('../../utils/clientAuth');
 const interpolate = require('../../utils/interpolate');
@@ -309,7 +310,7 @@ exports.postAuthenticate = (req, res, next) => {
       });
       const upgradeAnonymousRole = () => {
         const defaultRoleId = parseInt(
-          req.client.config?.defaultRoleId || authUrlConfig.defaultRoleId,
+          resolveDefaultRoleId(req.client, authUrlConfig.defaultRoleId),
           10
         );
         if (isNaN(defaultRoleId)) return Promise.resolve();

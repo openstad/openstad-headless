@@ -6,6 +6,7 @@ const saltRounds = 10;
 const hat = require('hat');
 const login = require('connect-ensure-login');
 const tokenUrl = require('../../services/tokenUrl');
+const { resolveDefaultRoleId } = require('../../config/auth');
 const authAnonymousConfig = require('../../config/auth').get(authType);
 const url = require('url');
 const clientAuth = require('../../utils/clientAuth');
@@ -88,9 +89,10 @@ exports.register = (req, res, next) => {
           });
 
           try {
-            const defaultRoleId = req.client.config.defaultRoleId
-              ? req.client.config.defaultRoleId
-              : authAnonymousConfig.defaultRoleId;
+            const defaultRoleId = resolveDefaultRoleId(
+              req.client,
+              authAnonymousConfig.defaultRoleId
+            );
             db.UserRole.create({
               clientId: req.client.id,
               roleId: defaultRoleId,

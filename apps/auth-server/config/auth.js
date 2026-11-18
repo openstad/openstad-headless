@@ -132,5 +132,15 @@ exports.adminTypes = types
     });
   });
 
+// Client config is partly editable by project editors, so only accept
+// non-privileged roles as the role for accounts created on first login.
+const resolveDefaultRoleId = (client, fallback) => {
+  const roleId = parseInt(client?.config?.defaultRoleId, 10);
+  return [memberRoleId, anonymousRoleId].map(Number).includes(roleId)
+    ? roleId
+    : fallback;
+};
+
 exports.types = types;
 exports.get = get;
+exports.resolveDefaultRoleId = resolveDefaultRoleId;

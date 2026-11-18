@@ -38,7 +38,8 @@ function stripAuthSecrets(auth) {
 }
 
 function sanitizeAuthWrite(auth, user) {
-  const allowedKeys = userHasRole(user, 'admin')
+  const isAdmin = userHasRole(user, 'admin');
+  const allowedKeys = isAdmin
     ? ADMIN_AUTH_PROVIDER_KEYS
     : EDITOR_AUTH_PROVIDER_KEYS;
   const provider = {};
@@ -52,6 +53,8 @@ function sanitizeAuthWrite(auth, user) {
     if (provider[name].config && typeof provider[name].config === 'object') {
       delete provider[name].config.clientId;
       delete provider[name].config.clientSecret;
+      // The role assigned to new accounts is synced to the auth client.
+      if (!isAdmin) delete provider[name].config.defaultRoleId;
     }
   }
   return { provider };
