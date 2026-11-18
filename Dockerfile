@@ -1,5 +1,5 @@
 # Image used for building dependencies
-FROM node:24-trixie-slim AS builder
+FROM node:24.22.1-trixie-slim AS builder
 ENV GITHUB_REPOSITORY=openstad/openstad-headless
 
 LABEL org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}
@@ -27,6 +27,8 @@ ENV PATH="/root/.safe-chain/shims:/root/.safe-chain/bin:${PATH}"
 
 # Install app dependencies
 COPY --chown=node:node package*.json .
+# patch-package's postinstall (triggered by npm ci below) needs this present first
+COPY --chown=node:node patches/ ./patches
 # Bundle all packages during build, only the installed ones will persist
 COPY --chown=node:node packages/ ./packages
 COPY --chown=node:node apps/ ./apps
@@ -55,7 +57,7 @@ RUN npm ci --include=optional --safe-chain-skip-minimum-package-age
 RUN npm run build --if-present -w packages/plugin-loader
 
 # Minimal target for update-lock. It only serves to update the lock file.
-FROM node:24-trixie-slim AS update-lock
+FROM node:24.22.1-trixie-slim AS update-lock
 WORKDIR /opt/openstad-headless
 RUN npm update -g npm
 # Install safe-chain so --safe-chain-skip-minimum-package-age is recognized when updating the lock file
@@ -142,7 +144,7 @@ RUN if [ "${APP}" = "image-server" ]; then \
     fi
 
 # Release image
-FROM node:24-trixie-slim AS release
+FROM node:24.22.1-trixie-slim AS release
 ARG APP
 ARG PORT
 ARG NODE_ENV
