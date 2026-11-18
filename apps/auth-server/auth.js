@@ -241,10 +241,12 @@ passport.use(
   new BearerStrategy((accessToken, done) => {
     memoryStorage.accessTokens
       .find(accessToken)
-      .then((token) => validate.token(token, accessToken))
-      .then((token) => {
-        return done(null, token, { scope: '*' });
-      })
+      .then((token) =>
+        validate.token(token, accessToken).then((user) =>
+          // Expose the client the token was issued for, so routes can bind it to the requesting client
+          done(null, user, { scope: '*', clientID: token.clientID })
+        )
+      )
       .catch((err) => {
         if (err?.message === 'Access token not found') {
           return done(null, false);
