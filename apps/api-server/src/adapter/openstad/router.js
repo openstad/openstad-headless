@@ -153,7 +153,11 @@ router
   .get(async function (req, res, next) {
     // check redirect first
     let returnTo = req.query.returnTo;
-    returnTo = decodeURIComponent(returnTo);
+    try {
+      returnTo = decodeURIComponent(returnTo);
+    } catch (err) {
+      return next(createError(400, 'Invalid returnTo'));
+    }
     returnTo = returnTo || '/?openstadlogintoken=[[jwt]]';
     returnTo = String(returnTo);
 
@@ -213,7 +217,7 @@ router
       console.log(
         `[${new Date().toISOString()}][digest-login] no auth code in request: projectId=${req.project?.id}`
       );
-      throw createError(403, 'Je bent niet ingelogd');
+      return next(createError(403, 'Je bent niet ingelogd'));
     }
 
     let url = `${req.authConfig.serverUrlInternal}/oauth/token`;
