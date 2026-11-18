@@ -6,6 +6,7 @@ const configField = require('./lib/config-field');
 const userHasRole = require('../lib/sequelize-authorization/lib/hasRole');
 const authSettings = require('../util/auth-settings');
 const { getSafeConfig } = require('./lib/safe-config');
+const { INFRA_CONFIG_KEYS } = require('../services/checkHostStatusHelpers');
 
 // Auth provider settings that non-superusers may change (the admin UI ones).
 // Everything else under config.auth (clientSecret, serverUrl*, userMapping,
@@ -67,9 +68,12 @@ function authorizeConfig(value, action, user, self) {
     return config;
   }
 
-  if (isSuperuser || !value || typeof value !== 'object' || !value.auth)
-    return value;
-  return { ...value, auth: sanitizeAuthWrite(value.auth, user) };
+  if (isSuperuser || !value || typeof value !== 'object') return value;
+  const sanitized = { ...value };
+  // These select which Kubernetes Ingress and TLS secret the api-server manages
+  for (const key of INFRA_CONFIG_KEYS) delete sanitized[key];
+  if (sanitized.auth) sanitized.auth = sanitizeAuthWrite(value.auth, user);
+  return sanitized;
 }
 
 module.exports = function (db, sequelize, DataTypes) {

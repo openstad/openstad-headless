@@ -33,6 +33,7 @@ const dup = require('../services/projectDuplication');
 const projectUsers = require('../services/projectUsers');
 const authClientSync = require('../services/authClientSync');
 const projectCertificates = require('../services/projectCertificates');
+const { INFRA_CONFIG_KEYS } = require('../services/checkHostStatusHelpers');
 
 const widgetDefinitions = getWidgetSettings();
 
@@ -541,6 +542,11 @@ async function prepareDuplicationPayload(req, res, next) {
 }
 
 function createProjectRecord(req, res, next) {
+  // Create does not pass authorizeData, so drop the keys that select the
+  // managed Ingress and TLS secret here as well
+  if (req.body.config && !hasRole(req.user, 'superuser')) {
+    for (const key of INFRA_CONFIG_KEYS) delete req.body.config[key];
+  }
   db.Project.create(
     { emailConfig: {}, ...req.body },
     { skipDefaultStatuses: req.skipDefaultStatuses }
