@@ -27,6 +27,10 @@ const {
 } = require('../services/resourceTagsStatuses');
 const { collectStreets } = require('../lib/resource-streets');
 const { stripVisibilityScope } = require('../lib/resource-create-scope');
+const {
+  isCrossProject,
+  restrictCrossProjectScope,
+} = require('../lib/resource-list-scope');
 const { normalizeContributedUrl } = require('../util/normalize-url');
 const resourceLinks = require('../services/resource-links');
 const resourceLinkRequests = require('../services/resource-link-requests');
@@ -143,6 +147,11 @@ function setResourceScope(req, res, next) {
     { method: ['onlyVisible', req.user.id, req.user.role] },
   ];
 
+  // Moderator rights only apply to the URL project, not to projectIds.
+  const hasModeratorRights =
+    userhasModeratorRights(req.user) &&
+    !isCrossProject(req.query.projectIds, req.params.projectId);
+
   // in case the votes are archived don't use these queries
   // this means they can be cleaned up from the main table for performance reason
   if (!req.project.config.archivedVotes) {
@@ -152,7 +161,7 @@ function setResourceScope(req, res, next) {
         req.project.config &&
         req.project.config.votes &&
         req.project.config.votes.isViewable) ||
-        userhasModeratorRights(req.user))
+        hasModeratorRights)
     ) {
       req.scope.push({
         method: ['includeVoteCount', req.project.config.votes],
@@ -170,7 +179,7 @@ function setResourceScope(req, res, next) {
       req.project.config &&
       req.project.config.votes &&
       req.project.config.votes.isViewable) ||
-    userhasModeratorRights(req.user)
+    hasModeratorRights
   ) {
     req.canIncludeVoteCount = true; // scope.push(undefined) would be easier but creates an error
   }
@@ -258,6 +267,11 @@ function setResourceScope(req, res, next) {
     if (!Array.isArray(projectIds)) projectIds = [projectIds];
     req.scope.push({ method: ['selectProjectIds', projectIds] });
     req.query.projectIds = projectIds;
+    req.scope = restrictCrossProjectScope(
+      req.scope,
+      projectIds,
+      req.params.projectId
+    );
   }
 
   if (

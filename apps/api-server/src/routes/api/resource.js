@@ -15,6 +15,7 @@ const {
   restrictModeratorOnlyBody,
 } = require('../../lib/restrict-moderator-only-body');
 const ctrl = require('../../controllers/resourceController');
+const { anonymizeForeignRows } = require('../../lib/resource-list-scope');
 
 const router = express.Router({ mergeParams: true });
 
@@ -26,6 +27,7 @@ router
   .get(auth.can('Resource', 'list'))
   .get(ctrl.listMarkers)
   .get(auth.useReqUser)
+  .get(anonymizeForeignRows)
   .get(filterByStreets)
   .get(
     searchInResults({
@@ -66,6 +68,7 @@ router
   .get(pagination.init)
   .get(ctrl.listResources)
   .get(auth.useReqUser)
+  .get(anonymizeForeignRows)
   .get(filterByStreets)
   .get(
     searchInResults({
