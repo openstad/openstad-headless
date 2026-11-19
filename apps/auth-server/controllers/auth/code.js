@@ -128,7 +128,9 @@ exports.postLogin = (req, res, next) => {
 
       const logIn = () =>
         new Promise((resolve, reject) =>
-          req.logIn(user, (err) => (err ? reject(err) : resolve()))
+          clientAuth.loginWithFreshSession(req, user, (err) =>
+            err ? reject(err) : resolve()
+          )
         );
 
       // Consume the code before the session is logged in, so the request that

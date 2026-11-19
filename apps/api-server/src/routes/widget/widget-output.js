@@ -224,6 +224,8 @@ function getWidgetJavascriptOutput(
           const redirectUri = new URL(encodeURI(window.location.href));
           redirectUri.searchParams.delete('openstadlogout');
           redirectUri.searchParams.delete('openstadlogintoken');
+          redirectUri.searchParams.delete('openstadprojectid');
+          redirectUri.searchParams.delete('expireOnClose');
           redirectUri.hash = '';
 
           const config = JSON.parse(${toJsStringLiteral(widgetConfig)}.replaceAll("[[REDIRECT_URI]]", encodeURIComponent(redirectUri.toString())));

@@ -88,7 +88,7 @@ describe('code.postLogin', () => {
         session: {},
         brute: { resetKey: () => {} },
         flash: () => {},
-        logIn: (_user, cb) => {
+        logIn: (_user, _options, cb) => {
           result.loggedIn = true;
           cb();
         },
