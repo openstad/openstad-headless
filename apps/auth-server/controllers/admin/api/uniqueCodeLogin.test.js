@@ -8,7 +8,12 @@ const auditLog = require('../../../middleware/auditLog');
 const lockout = require('../../../utils/uniqueCodeLockout');
 const controller = require('./uniqueCodeLogin');
 
-const client = { id: 7, clientId: 'project-7', config: { defaultRoleId: 5 } };
+const client = {
+  id: 7,
+  clientId: 'project-7',
+  authTypes: ['UniqueCode'],
+  config: { defaultRoleId: 3 },
+};
 
 const fakeUser = (id) => ({
   id,
@@ -117,7 +122,7 @@ describe('POST /api/admin/unique-code-login', () => {
     );
     expect(createRole).toHaveBeenCalledWith({
       clientId: 7,
-      roleId: 5,
+      roleId: 3,
       userId: 11,
     });
     const body = res.json.mock.calls[0][0];
@@ -196,6 +201,63 @@ describe('POST /api/admin/unique-code-login', () => {
       roleId: authConfig.get('UniqueCode').defaultRoleId,
       userId: 12,
     });
+  });
+
+  it('rejects a code that is not a single string without looking it up', async () => {
+    const findOne = vi.spyOn(db.UniqueCode, 'findOne');
+
+    const { res } = await call({ code: ['ABC', 'DEF'] });
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ error: 'code_required' });
+    expect(findOne).not.toHaveBeenCalled();
+  });
+
+  it('rejects a client that does not allow unique code login', async () => {
+    const findOne = vi.spyOn(db.UniqueCode, 'findOne');
+
+    const { res } = await call(
+      { code: 'ABC' },
+      { ...client, authTypes: ['Url'] }
+    );
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith({ error: 'auth_type_not_allowed' });
+    expect(lockout.lockScope).not.toHaveBeenCalled();
+    expect(findOne).not.toHaveBeenCalled();
+  });
+
+  it('ignores a privileged client default role for a new user', async () => {
+    vi.spyOn(db.UniqueCode, 'findOne').mockResolvedValue({ userId: 12 });
+    vi.spyOn(db.User, 'findOne').mockResolvedValue(fakeUser(12));
+    vi.spyOn(db.UserRole, 'findOne').mockResolvedValue(null);
+    const createRole = vi.spyOn(db.UserRole, 'create').mockResolvedValue({});
+
+    await call({ code: 'LINKED' }, { ...client, config: { defaultRoleId: 1 } });
+
+    expect(createRole).toHaveBeenCalledWith({
+      clientId: 7,
+      roleId: authConfig.get('UniqueCode').defaultRoleId,
+      userId: 12,
+    });
+  });
+
+  it('sends a privileged user to the regular login instead of logging in', async () => {
+    const admin = fakeUser(12);
+    admin.getRoleForClient.mockResolvedValue('admin');
+    vi.spyOn(db.UniqueCode, 'findOne').mockResolvedValue({ userId: 12 });
+    vi.spyOn(db.User, 'findOne').mockResolvedValue(admin);
+    vi.spyOn(db.UserRole, 'findOne').mockResolvedValue({ roleId: 1 });
+
+    const { res } = await call({ code: 'ADMIN' });
+
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json).toHaveBeenCalledWith({
+      error: 'privileged_login_required',
+    });
+    expect(
+      auditLog.logAuthEvent.mock.calls.some((args) => args[1] === 'login')
+    ).toBe(false);
   });
 
   it('passes database errors to next', async () => {
