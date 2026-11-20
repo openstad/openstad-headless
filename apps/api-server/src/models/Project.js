@@ -60,6 +60,21 @@ function sanitizeAuthWrite(auth, user) {
   return { provider };
 }
 
+// userMapping is never writable through the API, for any role.
+function stripUserMapping(auth) {
+  const copy = { ...auth };
+  for (const group of ['provider', 'adapter']) {
+    if (!copy[group] || typeof copy[group] !== 'object') continue;
+    copy[group] = { ...copy[group] };
+    for (const [name, entry] of Object.entries(copy[group])) {
+      if (!entry || typeof entry !== 'object') continue;
+      const { userMapping, ...rest } = entry;
+      copy[group][name] = rest;
+    }
+  }
+  return copy;
+}
+
 function authorizeConfig(value, action, user, self) {
   if (!userHasRole(user, 'editor')) return undefined;
   const isSuperuser = userHasRole(user, 'superuser');
@@ -71,7 +86,11 @@ function authorizeConfig(value, action, user, self) {
     return config;
   }
 
-  if (isSuperuser || !value || typeof value !== 'object') return value;
+  if (!value || typeof value !== 'object') return value;
+  if (isSuperuser)
+    return value.auth
+      ? { ...value, auth: stripUserMapping(value.auth) }
+      : value;
   const sanitized = { ...value };
   // These select which Kubernetes Ingress and TLS secret the api-server manages
   for (const key of INFRA_CONFIG_KEYS) delete sanitized[key];
@@ -201,6 +220,7 @@ module.exports = function (db, sequelize, DataTypes) {
             img: process.env.IMAGE_APP_URL
               ? new URL(process.env.IMAGE_APP_URL).host
               : '',
+            cms: process.env.CMS_URL ? new URL(process.env.CMS_URL).host : '',
           };
         },
         set(val) {
