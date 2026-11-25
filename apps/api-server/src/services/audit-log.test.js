@@ -16,6 +16,29 @@ const { sanitizeData, getChangedFields, getClientIp, buildEntry } =
 
 describe('audit-log service', () => {
   describe('sanitizeData', () => {
+    it('removes nested client secrets in project config', () => {
+      const config = {
+        auth: {
+          jwtSecret: 'j',
+          provider: {
+            openstad: {
+              clientId: 'c',
+              clientSecret: 's',
+              client: { clientSecret: 's' },
+            },
+          },
+        },
+      };
+      const result = sanitizeData({ config });
+      expect(JSON.stringify(result)).not.toContain('"s"');
+      expect(result.config.auth.provider.openstad.clientId).toBe('c');
+      const changed = auditLogService.getChangedFields(
+        { config: {} },
+        { config }
+      );
+      expect(sanitizeData(changed).config.auth.jwtSecret).toBeUndefined();
+    });
+
     it('removes sensitive fields', () => {
       const data = {
         name: 'test',

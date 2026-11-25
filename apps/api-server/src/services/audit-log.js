@@ -11,6 +11,10 @@ const SENSITIVE_FIELDS = [
   'secret',
 ];
 
+// Also matches nested keys such as config.auth.provider.openstad.clientSecret.
+const isSensitiveKey = (key) =>
+  SENSITIVE_FIELDS.includes(key) || /secret$/i.test(key);
+
 const IGNORED_FIELDS = ['updatedAt', 'createdAt', 'deletedAt'];
 const MAX_TEXT_LENGTH = 500;
 const HOSTNAME = os.hostname();
@@ -96,7 +100,7 @@ function sanitizeData(data, _seen) {
 
   const sanitized = {};
   for (const [key, value] of Object.entries(plain)) {
-    if (SENSITIVE_FIELDS.includes(key) || IGNORED_FIELDS.includes(key))
+    if (isSensitiveKey(key) || IGNORED_FIELDS.includes(key))
       continue;
 
     if (typeof value === 'string') {
@@ -122,7 +126,7 @@ function getChangedFields(previousData, newData) {
   const changed = {};
   const prevKeys = new Set(Object.keys(previousData));
   for (const key of Object.keys(newData)) {
-    if (SENSITIVE_FIELDS.includes(key) || IGNORED_FIELDS.includes(key))
+    if (isSensitiveKey(key) || IGNORED_FIELDS.includes(key))
       continue;
     if (!prevKeys.has(key)) continue;
 
