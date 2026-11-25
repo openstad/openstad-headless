@@ -1,4 +1,5 @@
 const rateLimit = require('express-rate-limit');
+const normalizePhoneNumber = require('../utils/normalizePhoneNumber');
 
 const failCallback = function (req, res, next, options) {
   req.flash('error', { msg: options.message });
@@ -17,14 +18,18 @@ const failCallback = function (req, res, next, options) {
 // Keys never use the session id (a client can drop its cookie to get a fresh
 // one) and never an attacker-chosen body field unless the route says that
 // field is the account being targeted.
-const normalizeIdentifier = (value) =>
-  typeof value === 'string' ? value.trim().toLowerCase() : '';
+const normalizeIdentifier = (value, field) =>
+  field === 'phoneNumber'
+    ? normalizePhoneNumber(value)
+    : typeof value === 'string'
+      ? value.trim().toLowerCase()
+      : '';
 
 const bruteKeyFor = (req, field) =>
   [
     req.ip,
     req.client?.id || '',
-    field ? normalizeIdentifier(req.body && req.body[field]) : '',
+    field ? normalizeIdentifier(req.body && req.body[field], field) : '',
   ].join('|');
 exports.bruteKeyFor = bruteKeyFor;
 
@@ -60,7 +65,7 @@ const byClient = (max) => {
 const byIdentifier = (max, field) => {
   const limiter = buildLimiter(max);
   return function (req, res, next) {
-    if (!normalizeIdentifier(req.body && req.body[field])) return next();
+    if (!normalizeIdentifier(req.body && req.body[field], field)) return next();
     req.brute = limiter;
     req.bruteKey = bruteKeyFor(req, field);
     return limiter(req, res, next);
@@ -73,5 +78,8 @@ exports.global = byClient(1000);
 
 // Routes where the body field is the account being guessed against.
 exports.userByEmail = [...exports.user, byIdentifier(50, 'email')];
-exports.urlLoginByEmail = [...exports.user, byIdentifier(5, 'email')];
-exports.phoneByNumber = [...exports.user, byIdentifier(5, 'phoneNumber')];
+
+// Routes that send e-mail/SMS or take one-time tokens: strict ip|client limit
+// with an own instance per route group, never shared with exports.user.
+exports.urlLoginByEmail = [...byClient(5), byIdentifier(5, 'email')];
+exports.phoneByNumber = [...byClient(5), byIdentifier(5, 'phoneNumber')];

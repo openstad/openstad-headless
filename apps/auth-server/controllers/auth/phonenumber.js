@@ -17,6 +17,7 @@ const verificationService = require('../../services/verificationService');
 const { logAuthEvent } = require('../../middleware/auditLog');
 const URL = require('url').URL;
 const clientAuth = require('../../utils/clientAuth');
+const normalizePhoneNumber = require('../../utils/normalizePhoneNumber');
 
 /**
  * Render the index.html or index-with-code.js depending on if query param has code or not
@@ -142,15 +143,8 @@ exports.postLogin = async (req, res, next) => {
 
   try {
     // phoneNumber
-    let phoneNumber = req.body.phoneNumber;
-    phoneNumber = phoneNumber.replace(/^\+/, '00');
-    phoneNumber = phoneNumber.replace(/[	 \-]/g, '');
-    phoneNumber = phoneNumber.replace(/^06/, '00316'); // default NL
-
-    if (!phoneNumber.match(/^[0-9]{7,16}$/))
-      throw new Error('Geen geldig telefoonnummer');
-
-    phoneNumber = phoneNumber.replace(/^00316/, '+316'); // default NL
+    const phoneNumber = normalizePhoneNumber(req.body.phoneNumber);
+    if (!phoneNumber) throw new Error('Geen geldig telefoonnummer');
 
     // find or create user
     let user = await getUser(phoneNumber);

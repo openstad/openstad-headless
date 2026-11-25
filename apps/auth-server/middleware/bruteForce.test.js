@@ -65,7 +65,7 @@ describe('limiters', () => {
       client: client(98),
       body: { email: `rand${i}@x.nl` },
     }));
-    expect(blockedAt).toBe(51);
+    expect(blockedAt).toBe(6);
   });
 
   it('identifier routes: repeated attempts on one address are limited', async () => {
@@ -75,5 +75,51 @@ describe('limiters', () => {
       body: { email: 'same@x.nl' },
     }));
     expect(blockedAt).toBe(6);
+  });
+});
+
+describe('SMS and e-mail sending routes', () => {
+  it('blocks the 6th SMS request from one ip|client', async () => {
+    const blockedAt = await firstBlock(bruteForce.phoneByNumber, 10, (i) => ({
+      ...base,
+      client: client(96),
+      body: { phoneNumber: `0612345${String(i).padStart(3, '0')}` },
+    }));
+    expect(blockedAt).toBe(6);
+  });
+
+  it('format variants of one number share a bucket', async () => {
+    const variants = [
+      '0612345678',
+      '06 1234 5678',
+      '06-12345678',
+      '+31612345678',
+      '0031612345678',
+      '06 12 34 56 78',
+    ];
+    const blockedAt = await firstBlock(bruteForce.phoneByNumber, 6, (i) => ({
+      ...base,
+      ip: '5.6.7.8',
+      client: client(95),
+      body: { phoneNumber: variants[i - 1] },
+    }));
+    expect(blockedAt).toBe(6);
+  });
+
+  it('does not share its ip|client bucket with the code routes', async () => {
+    for (let i = 0; i < 5; i++) {
+      await isBlocked(bruteForce.user, {
+        ...base,
+        client: client(94),
+        body: {},
+      });
+    }
+    expect(
+      await isBlocked(bruteForce.phoneByNumber, {
+        ...base,
+        client: client(94),
+        body: { phoneNumber: '0612345678' },
+      })
+    ).toBe(false);
   });
 });
