@@ -88,6 +88,55 @@ describe('POST submission admin confirmation recipients', () => {
     expect((await adminMail()).data.emailReceivers).toBeUndefined();
   });
 
+  describe('user confirmation', () => {
+    const submitUser = (submittedData) =>
+      request(createApp())
+        .post('/project/1/submission')
+        .send({
+          widgetId: 4,
+          submittedData: { confirmationUser: true, ...submittedData },
+        });
+    const userMails = () =>
+      notificationCreate.mock.calls.filter(
+        ([n]) => n.type === 'new enquete - user'
+      );
+
+    beforeEach(() => {
+      widget.config.confirmation = {
+        confirmationUser: true,
+        userEmailAddress: 'email',
+      };
+    });
+
+    it('sends nothing when the widget has the confirmation disabled', async () => {
+      widget.config.confirmation.confirmationUser = false;
+      await submitUser({
+        email: 'a@example.com',
+        userEmailAddress: 'a@example.com',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(userMails()).toHaveLength(0);
+    });
+
+    it('sends to the address in the configured field only', async () => {
+      await submitUser({ email: 'a@example.com', userEmailAddress: 'x@y.nl' });
+      await vi.waitFor(() => expect(userMails()).toHaveLength(1));
+
+      expect(userMails()[0][0].to).toBe('a@example.com');
+    });
+
+    it('rejects a comma-separated address list', async () => {
+      await submitUser({
+        email: 'a@example.com,b@example.com',
+        userEmailAddress: 'a@example.com,b@example.com',
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(userMails()).toHaveLength(0);
+    });
+  });
+
   it('keeps running when the admin notification cannot be stored', async () => {
     const unhandled = [];
     const onUnhandled = (reason) => unhandled.push(reason);

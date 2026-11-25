@@ -13,6 +13,8 @@ const {
   removeSpamMetaFields,
 } = require('../../services/spam-detector');
 
+const SINGLE_EMAIL = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
+
 let router = express.Router({ mergeParams: true });
 
 router
@@ -136,7 +138,8 @@ router
     };
 
     req.sendConfirmationToUser = data.submittedData.confirmationUser || false;
-    req.userEmailAddress = data.submittedData.userEmailAddress || '';
+    // The recipient is read from the widget's configured email field later on.
+    req.submittedAnswers = { ...data.submittedData };
     req.sendConfirmationToAdmin = data.submittedData.confirmationAdmin || false;
     req.widgetId = data.widgetId;
 
@@ -182,13 +185,11 @@ router
   .post(async function (req, res, next) {
     if (req.isSpamSubmission) return next();
 
-    const sendConfirmationToUser = req.sendConfirmationToUser;
-    const userEmailAddress = req.userEmailAddress;
     const sendConfirmationToAdmin = req.sendConfirmationToAdmin;
 
-    if (sendConfirmationToAdmin) {
-      // recipients come from the widget config; the request must not pick them
-      const widget = req.widgetId
+    // Recipients and switches come from the widget config; the request must not pick them
+    const widget =
+      (req.sendConfirmationToUser || sendConfirmationToAdmin) && req.widgetId
         ? await db.Widget.findOne({
             where: { id: req.widgetId, projectId: req.project.id },
           }).catch((err) => {
@@ -197,6 +198,18 @@ router
             return null;
           })
         : null;
+    const sendConfirmationToUser =
+      req.sendConfirmationToUser &&
+      widget?.config?.confirmation?.confirmationUser === true;
+    const emailField = widget?.config?.confirmation?.userEmailAddress;
+    const answer = emailField ? req.submittedAnswers?.[emailField] : '';
+    // Exactly one address: a comma-separated list would reach several recipients
+    const userEmailAddress =
+      typeof answer === 'string' && SINGLE_EMAIL.test(answer.trim())
+        ? answer.trim()
+        : '';
+
+    if (sendConfirmationToAdmin) {
       const overwriteEmailAddress =
         widget?.config?.confirmation?.overwriteEmailAddress || '';
       const emailReceivers = overwriteEmailAddress
