@@ -92,8 +92,81 @@ const getFileUrl = (file, fileType = 'image') => {
   return url;
 };
 
+const MAX_EXTEND_PX = 3840; // matches image-steam's default maxSize
+
+/**
+ * Whether the file-name part of an image url stays a single file name inside
+ * the images directory. The name is decoded the way image-steam decodes it
+ * (decodeURI), so %2e%2e cannot hide a dot-dot segment.
+ */
+const isSafeImageFileName = (rawName) => {
+  let name;
+  try {
+    name = decodeURI(String(rawName).split('?')[0]);
+  } catch (e) {
+    return false;
+  }
+  return (
+    name.length > 0 && name !== '.' && name !== '..' && !/[\\/\0]/.test(name)
+  );
+};
+
+/**
+ * Whether the image-steam steps (the part after "/:/") are acceptable:
+ * no raw output and no extend larger than the maximum image size per axis.
+ * Unknown steps are left to image-steam, which rejects them itself.
+ */
+const isSafeImageSteps = (rawSteps) => {
+  let steps;
+  try {
+    steps = decodeURI(String(rawSteps).split('?')[0]);
+  } catch (e) {
+    return false;
+  }
+  for (const step of steps.split('/')) {
+    const [name, params = ''] = step.split('=');
+    const values = {};
+    for (const param of params.split(',')) {
+      const [key, value] = param.split(':');
+      values[key] = value;
+    }
+    if (name === 'fm' && String(values.f).toLowerCase() === 'raw') {
+      return false;
+    }
+    if (name === 'exd') {
+      for (const key of ['t', 'b', 'l', 'r']) {
+        if (values[key] === undefined) continue;
+        if (!/^\d{1,4}$/.test(values[key])) return false;
+      }
+      const sum = (a, b) =>
+        (parseInt(values[a] || 0) || 0) + (parseInt(values[b] || 0) || 0);
+      if (sum('t', 'b') > MAX_EXTEND_PX || sum('l', 'r') > MAX_EXTEND_PX) {
+        return false;
+      }
+    }
+  }
+  return true;
+};
+
+/**
+ * Whether a document path (already stripped of the /document/ prefix) can
+ * leave the documents/ prefix once decoded by the upstream URL parser.
+ */
+const isSafeDocumentPath = (rawPath) => {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(String(rawPath).split('?')[0]);
+  } catch (e) {
+    return false;
+  }
+  return !decoded.split(/[\\/]/).includes('..') && !decoded.includes('\0');
+};
+
 module.exports = {
   ALLOWED_IMAGE_EXTENSIONS,
+  isSafeImageFileName,
+  isSafeImageSteps,
+  isSafeDocumentPath,
   isAllowedImageUpload,
   sanitizeFileName,
   createFilename,
