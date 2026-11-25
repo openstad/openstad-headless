@@ -223,3 +223,94 @@ describe('POST / budgeting guards (4.34, 4.37, 4.38)', () => {
     expect(db.Vote.create).not.toHaveBeenCalled();
   });
 });
+
+describe('POST / count limits in toggle mode (4.38)', () => {
+  const countProject = (extra = {}) =>
+    makeProject({
+      voteType: 'count',
+      withExisting: 'error',
+      minResources: 2,
+      maxResources: 2,
+      ...extra,
+    });
+  const res = (id) => ({ id, statuses: [] });
+
+  it('allows adding a vote on a new resource below the maximum', async () => {
+    setupPost([res(2)], [{ id: 31, resourceId: 1 }]);
+    const app = createApp({ project: countProject(), user: member });
+    const r = await request(app).post('/').send({ resourceId: 2 });
+    expect(r.status).toBe(200);
+    expect(db.Vote.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows the first vote although minResources is higher', async () => {
+    setupPost([res(1)]);
+    const app = createApp({ project: countProject(), user: member });
+    const r = await request(app).post('/').send({ resourceId: 1 });
+    expect(r.status).toBe(200);
+  });
+
+  it('rejects adding a vote above the maximum', async () => {
+    setupPost(
+      [res(3)],
+      [
+        { id: 31, resourceId: 1 },
+        { id: 32, resourceId: 2 },
+      ]
+    );
+    const app = createApp({ project: countProject(), user: member });
+    const r = await request(app).post('/').send({ resourceId: 3 });
+    expect(r.status).toBe(403);
+    expect(db.Vote.create).not.toHaveBeenCalled();
+    expect(db.Vote.destroy).not.toHaveBeenCalled();
+  });
+
+  it('does not evict older votes when withExisting=replace', async () => {
+    setupPost(
+      [res(3)],
+      [
+        { id: 31, resourceId: 1 },
+        { id: 32, resourceId: 2 },
+      ]
+    );
+    const app = createApp({
+      project: countProject({ withExisting: 'replace' }),
+      user: member,
+    });
+    const r = await request(app).post('/').send({ resourceId: 3 });
+    expect(r.status).toBe(403);
+    expect(db.Vote.destroy).not.toHaveBeenCalled();
+  });
+
+  it('rejects a duplicate vote on the same resource', async () => {
+    setupPost([res(1)], [{ id: 31, resourceId: 1, opinion: 'selected' }]);
+    const app = createApp({ project: countProject(), user: member });
+    const r = await request(app)
+      .post('/')
+      .send({ resourceId: 1, opinion: 'selected' });
+    expect(r.status).toBe(403);
+    expect(db.Vote.destroy).not.toHaveBeenCalled();
+    expect(db.Vote.create).not.toHaveBeenCalled();
+  });
+
+  it('keeps replaceAll behaviour unchanged (min/max on the submitted set)', async () => {
+    setupPost([res(1)]);
+    const app = createApp({
+      project: countProject({ withExisting: 'replace' }),
+      user: member,
+    });
+    const r = await request(app)
+      .post('/?replaceAll=true')
+      .send([{ resourceId: 1 }]);
+    expect(r.status).toBe(400);
+  });
+
+  it('keeps budgeting unchanged', async () => {
+    setupPost([{ id: 1, statuses: [], budget: 50 }]);
+    const app = createApp({ project: makeProject(), user: member });
+    const r = await request(app)
+      .post('/')
+      .send([{ resourceId: 1 }]);
+    expect(r.status).toBe(200);
+  });
+});

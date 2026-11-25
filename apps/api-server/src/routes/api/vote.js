@@ -422,6 +422,18 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
                 actions.push({ action: 'delete', vote: vote })
               );
             } else {
+              // Toggle mode: 'error' forbids a second vote on the same resource
+              if (
+                req.project.config.votes.withExisting == 'error' &&
+                votes.some((vote) =>
+                  existingVotes.some(
+                    (entry) => entry.resourceId == vote.resourceId
+                  )
+                )
+              ) {
+                throw createError(403, 'Je hebt al gestemd');
+              }
+
               votes.forEach((vote) => {
                 let existingVote = existingVotes.find(
                   (entry) => entry.resourceId == vote.resourceId
@@ -438,8 +450,9 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
                 }
               });
 
+              // Never silently evict older votes: the per-user maximum is a hard limit.
+              // Per-tag maximums are not derivable here, see audit finding 4.36.
               const maxResources = req.project.config.votes.maxResources;
-              const withExisting = req.project.config.votes.withExisting;
               if (maxResources) {
                 const createCount = actions.filter(
                   (a) => a.action === 'create'
@@ -447,28 +460,14 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
                 const deleteCount = actions.filter(
                   (a) => a.action === 'delete'
                 ).length;
-                const newTotal =
-                  existingVotes.length + createCount - deleteCount;
-
-                if (newTotal > maxResources) {
-                  if (withExisting === 'error') {
-                    throw createError(
-                      403,
-                      'Je hebt het maximum aantal stemmen bereikt'
-                    );
-                  }
-
-                  const excess = newTotal - maxResources;
-                  const alreadyHandled = new Set(
-                    actions.map((a) => a.vote.id).filter(Boolean)
+                if (
+                  existingVotes.length + createCount - deleteCount >
+                  maxResources
+                ) {
+                  throw createError(
+                    403,
+                    'Je hebt het maximum aantal stemmen bereikt'
                   );
-                  const candidates = existingVotes
-                    .filter((v) => !alreadyHandled.has(v.id))
-                    .sort((a, b) => a.id - b.id);
-
-                  for (let i = 0; i < excess && i < candidates.length; i++) {
-                    actions.push({ action: 'delete', vote: candidates[i] });
-                  }
                 }
               }
             }
