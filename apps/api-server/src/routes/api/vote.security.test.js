@@ -282,14 +282,14 @@ describe('POST / count limits in toggle mode (4.38)', () => {
     expect(db.Vote.destroy).not.toHaveBeenCalled();
   });
 
-  it('rejects a duplicate vote on the same resource', async () => {
+  it('keeps toggle-off via POST working in error mode', async () => {
     setupPost([res(1)], [{ id: 31, resourceId: 1, opinion: 'selected' }]);
     const app = createApp({ project: countProject(), user: member });
     const r = await request(app)
       .post('/')
       .send({ resourceId: 1, opinion: 'selected' });
-    expect(r.status).toBe(403);
-    expect(db.Vote.destroy).not.toHaveBeenCalled();
+    expect(r.status).toBe(200);
+    expect(db.Vote.destroy).toHaveBeenCalledTimes(1);
     expect(db.Vote.create).not.toHaveBeenCalled();
   });
 

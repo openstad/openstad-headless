@@ -422,18 +422,7 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
                 actions.push({ action: 'delete', vote: vote })
               );
             } else {
-              // Toggle mode: 'error' forbids a second vote on the same resource
-              if (
-                req.project.config.votes.withExisting == 'error' &&
-                votes.some((vote) =>
-                  existingVotes.some(
-                    (entry) => entry.resourceId == vote.resourceId
-                  )
-                )
-              ) {
-                throw createError(403, 'Je hebt al gestemd');
-              }
-
+              // Toggle mode: a repeat POST on the same resource is the toggle-off
               votes.forEach((vote) => {
                 let existingVote = existingVotes.find(
                   (entry) => entry.resourceId == vote.resourceId
