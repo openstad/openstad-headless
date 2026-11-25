@@ -107,3 +107,39 @@ describe('getDefaultConfig login urls', () => {
     );
   });
 });
+
+describe('pinServerConfig', () => {
+  const evil = 'https://evil.example';
+
+  it('lets server-derived urls win over stored widget config', () => {
+    process.env.IMAGE_APP_URL = 'https://images.example.com';
+    const defaults = getDefaultConfig(
+      { id: 2, config: {} },
+      'likes',
+      apiConfig
+    );
+    const merged = {
+      api: { url: evil, multiProjectLogin: false },
+      imageUrl: evil,
+      projectId: 99,
+      login: { url: evil, anonymous: { url: evil } },
+      logout: { url: evil },
+      title: 'kept',
+    };
+
+    const result = getDefaultConfig.pinServerConfig(merged, defaults);
+
+    expect(result.api.url).toBe(apiConfig.url);
+    expect(result.imageUrl).toBe(defaults.imageUrl);
+    expect(result.projectId).toBe(2);
+    expect(result.login.url).toBe(defaults.login.url);
+    expect(result.login.anonymous.url).toBe(defaults.login.anonymous.url);
+    expect(result.logout.url).toBe(defaults.logout.url);
+    expect(result.title).toBe('kept');
+  });
+
+  it('leaves config untouched when there are no server defaults (preview)', () => {
+    const merged = { api: { url: 'x' }, title: 't' };
+    expect(getDefaultConfig.pinServerConfig(merged, {})).toEqual(merged);
+  });
+});

@@ -66,4 +66,28 @@ function getDefaultConfig(project, widgetType, apiConfig) {
   return result;
 }
 
+// Keys that decide where the widget sends requests and session tokens. They
+// are derived from the server and must not be overridable by stored widget
+// config, which project editors can write.
+function pinServerConfig(config, defaultConfig) {
+  if (config.api && defaultConfig.api) config.api.url = defaultConfig.api.url;
+  if (defaultConfig.imageUrl) config.imageUrl = defaultConfig.imageUrl;
+  if (defaultConfig.projectId) config.projectId = defaultConfig.projectId;
+  if (defaultConfig.login) {
+    config.login = {
+      ...config.login,
+      url: defaultConfig.login.url,
+      anonymous: {
+        ...config.login?.anonymous,
+        url: defaultConfig.login.anonymous.url,
+      },
+    };
+  }
+  if (defaultConfig.logout) {
+    config.logout = { ...config.logout, url: defaultConfig.logout.url };
+  }
+  return config;
+}
+
 module.exports = getDefaultConfig;
+module.exports.pinServerConfig = pinServerConfig;
