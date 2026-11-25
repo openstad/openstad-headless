@@ -100,8 +100,7 @@ function sanitizeData(data, _seen) {
 
   const sanitized = {};
   for (const [key, value] of Object.entries(plain)) {
-    if (isSensitiveKey(key) || IGNORED_FIELDS.includes(key))
-      continue;
+    if (isSensitiveKey(key) || IGNORED_FIELDS.includes(key)) continue;
 
     if (typeof value === 'string') {
       sanitized[key] = toJsonSafeString(value);
@@ -126,8 +125,7 @@ function getChangedFields(previousData, newData) {
   const changed = {};
   const prevKeys = new Set(Object.keys(previousData));
   for (const key of Object.keys(newData)) {
-    if (isSensitiveKey(key) || IGNORED_FIELDS.includes(key))
-      continue;
+    if (isSensitiveKey(key) || IGNORED_FIELDS.includes(key)) continue;
     if (!prevKeys.has(key)) continue;
 
     if (JSON.stringify(previousData[key]) !== JSON.stringify(newData[key])) {
