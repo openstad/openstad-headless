@@ -479,6 +479,10 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
       stepsIndex === -1 ? unsafePath : unsafePath.slice(0, stepsIndex);
     const steps = stepsIndex === -1 ? '' : unsafePath.slice(stepsIndex);
 
+    if (/\\|%5c/i.test(req.url)) {
+      return res.status(400).send('Invalid image filename or path');
+    }
+
     // Keep the file name inside IMAGES_DIR and refuse unbounded step output
     if (
       !isSafeImageFileName(fileNamePart) ||
@@ -602,7 +606,10 @@ app.get('/document/*', rateLimiter(), async function (req, res, next) {
       .normalize(req.url)
       .replace(/^(\.\.(\/|\\|$))+/, '')
       .replace(/^\/+/, '');
-    if (sanitizedPath.includes('..') || !isSafeDocumentPath(sanitizedPath)) {
+    if (
+      sanitizedPath.includes('..') ||
+      !isSafeDocumentPath(sanitizedPath, getPublicS3BaseUrl())
+    ) {
       return res.status(403).send('Forbidden');
     }
     const extension = sanitizedPath.split('.').pop().toLowerCase();

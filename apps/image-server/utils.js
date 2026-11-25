@@ -117,6 +117,8 @@ const isSafeImageFileName = (rawName) => {
  * Unknown steps are left to image-steam, which rejects them itself.
  */
 const isSafeImageSteps = (rawSteps) => {
+  // url.parse may treat a backslash as a path separator
+  if (/\\|%5c/i.test(String(rawSteps))) return false;
   let steps;
   try {
     steps = decodeURI(String(rawSteps).split('?')[0]);
@@ -152,14 +154,26 @@ const isSafeImageSteps = (rawSteps) => {
  * Whether a document path (already stripped of the /document/ prefix) can
  * leave the documents/ prefix once decoded by the upstream URL parser.
  */
-const isSafeDocumentPath = (rawPath) => {
+const isSafeDocumentPath = (rawPath, endpoint) => {
+  if (/#|%23/i.test(rawPath)) return false;
   let decoded;
   try {
     decoded = decodeURIComponent(String(rawPath).split('?')[0]);
   } catch (e) {
     return false;
   }
-  return !decoded.split(/[\\/]/).includes('..') && !decoded.includes('\0');
+  if (decoded.split(/[\\/]/).includes('..') || decoded.includes('\0')) {
+    return false;
+  }
+  if (endpoint === undefined) return true;
+  // Final check on what fetch() will actually request
+  try {
+    const prefix = new URL(`${endpoint}/documents/`).pathname;
+    const target = new URL(`${endpoint}/documents/${rawPath}`);
+    return target.pathname.startsWith(prefix) && !target.hash;
+  } catch (e) {
+    return false;
+  }
 };
 
 module.exports = {

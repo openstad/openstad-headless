@@ -112,6 +112,9 @@ test('isSafeImageSteps rejects raw output and oversized extend', () => {
   expect(isSafeImageSteps('exd=l:3000,r:900')).toBe(false);
   expect(isSafeImageSteps('exd=t:-5')).toBe(false);
   expect(isSafeImageSteps('rs=w:1/exd=t:1e9')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1\\fm=f:raw')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1%5Cfm=f:raw')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1%5cexd=t:9999')).toBe(false);
 });
 
 test('isSafeDocumentPath rejects percent-encoded dot-dot segments', () => {
@@ -123,9 +126,18 @@ test('isSafeDocumentPath rejects percent-encoded dot-dot segments', () => {
     '..%2fx.pdf',
     '%2e%2e%5cx.pdf',
     '%zz',
+    'a#/../x.pdf',
+    'a%23b.pdf',
   ]) {
     expect(isSafeDocumentPath(p), p).toBe(false);
   }
   expect(isSafeDocumentPath('report-1.pdf')).toBe(true);
   expect(isSafeDocumentPath('my%20file.pdf')).toBe(true);
+  expect(isSafeDocumentPath('x.pdf', 'https://b.s3.example.com')).toBe(true);
+  expect(isSafeDocumentPath('x.pdf', 'https://s3.example.com/bucket')).toBe(
+    true
+  );
+  expect(
+    isSafeDocumentPath('%2e%2e/x.pdf', 'https://s3.example.com/bucket')
+  ).toBe(false);
 });
