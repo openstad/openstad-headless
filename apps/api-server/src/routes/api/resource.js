@@ -15,6 +15,7 @@ const {
   restrictModeratorOnlyBody,
 } = require('../../lib/restrict-moderator-only-body');
 const ctrl = require('../../controllers/resourceController');
+const requireBodyUserInProject = require('../../lib/require-body-user-in-project');
 const { anonymizeForeignRows } = require('../../lib/resource-list-scope');
 
 const router = express.Router({ mergeParams: true });
@@ -99,6 +100,7 @@ router
   .post(auth.can('Resource', 'create'))
   .post(ctrl.requireProject)
   .post(ctrl.requireCanAddResources)
+  .post(requireBodyUserInProject)
   .post(rateLimiter(), ctrl.createResource)
   .post(ctrl.stripStatusesIfCannotMutate)
   .post(ctrl.applyDefaultStatuses)
@@ -125,6 +127,7 @@ router
   // -----------
   .put(auth.useReqUser)
   .put(restrictModeratorOnlyBody)
+  .put(requireBodyUserInProject)
   .put(ctrl.checkResourceEditable)
   .put(ctrl.captureTags)
   .put(ctrl.detectChangedToPublished)
