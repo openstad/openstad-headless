@@ -43,7 +43,11 @@ router
         },
       });
 
-      // console.log('FOUND: ', openStadUser && openStadUser.id);
+      if (!openStadUser && !req.project?.config?.users?.canCreateNewUsers)
+        throw createError(
+          403,
+          'Users mogen niet aangemaakt worden op deze project'
+        );
 
       openStadUser = await db.User.upsert({
         ...mappedUserData,

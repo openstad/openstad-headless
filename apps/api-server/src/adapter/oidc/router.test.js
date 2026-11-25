@@ -14,10 +14,11 @@ process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 const require = createRequire(import.meta.url);
 const oidcRouter = require('./router');
 
-function createApp(router) {
+function createApp(router, projectConfig = {}) {
   const app = express();
+  app.use(express.json());
   app.use((req, res, next) => {
-    req.project = { id: 1, config: {} };
+    req.project = { id: 1, config: projectConfig };
     req.authConfig = {
       provider: 'oidc',
       clientId: 'client',
@@ -86,5 +87,43 @@ describe('digest-login error handling', () => {
 
     expect(res.status).toBe(401);
     expect(unhandled).toEqual([]);
+  });
+});
+
+describe('connect-user', () => {
+  const db = require('../../db');
+  let upsert;
+
+  const connect = (users) => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ sub: 'abc' }) }))
+    );
+    db.User.findOne = vi.fn(async () => null);
+    upsert = db.User.upsert = vi.fn(async () => ({ id: 5, role: 'member' }));
+
+    return request(createApp(oidcRouter, { users }))
+      .post('/auth/project/1/connect-user')
+      .send({ iss: 'https://idp.example', access_token: 't' });
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('refuses to create a user when canCreateNewUsers is off', async () => {
+    const res = await connect({ canCreateNewUsers: false });
+
+    expect(res.status).toBe(403);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('creates the user when canCreateNewUsers is on', async () => {
+    const res = await connect({ canCreateNewUsers: true });
+
+    expect(res.status).toBe(200);
+    expect(upsert).toHaveBeenCalled();
   });
 });
