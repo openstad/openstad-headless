@@ -38,11 +38,11 @@ const getClientIdFromRequest = require('../utils/getClientIdFromRequest');
 //MODELS
 const db = require('../db');
 
-const loginBruteForce = bruteForce.user;
+const loginBruteForce = bruteForce.userByEmail;
 const uniqueCodeBruteForce = bruteForce.user;
-const phonenumberBruteForce = bruteForce.userVeryRestricted;
+const phonenumberBruteForce = bruteForce.phoneByNumber;
 const smsCodeBruteForce = bruteForce.user;
-const emailUrlBruteForce = bruteForce.userVeryRestricted;
+const emailUrlBruteForce = bruteForce.urlLoginByEmail;
 
 const csurf = require('csurf');
 

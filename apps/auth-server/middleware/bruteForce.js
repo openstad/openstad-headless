@@ -14,73 +14,64 @@ const failCallback = function (req, res, next, options) {
   ); // brute force protection triggered, send them back to the login page
 };
 
-// Key on IP, client and (when submitted) the targeted e-mail or phone number.
-// Never key on the session id: a client can drop its cookie to get a fresh one.
-const bruteKeyFor = (req) => {
-  const body = req.body || {};
-  const identifier = [body.email, body.phoneNumber].find(
-    (value) => typeof value === 'string' && value
-  );
-  return [req.ip, req.client?.id || '', (identifier || '').trim()].join('|');
-};
+// Keys never use the session id (a client can drop its cookie to get a fresh
+// one) and never an attacker-chosen body field unless the route says that
+// field is the account being targeted.
+const normalizeIdentifier = (value) =>
+  typeof value === 'string' ? value.trim().toLowerCase() : '';
+
+const bruteKeyFor = (req, field) =>
+  [
+    req.ip,
+    req.client?.id || '',
+    field ? normalizeIdentifier(req.body && req.body[field]) : '',
+  ].join('|');
 exports.bruteKeyFor = bruteKeyFor;
 
-//CONFIGURE BRUTE FORCE PROTECT
-let userLimiter = rateLimit({
-  keyGenerator: (req, res) => req.bruteKey,
-  windowMs: 15 * 60 * 1000,
-  max: 50,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message:
-    'U heeft te vaak gepoogd in te loggen, probeer het weer over 15 minuten',
-  handler: failCallback,
-});
-exports.user = [
-  function (req, res, next) {
-    req.brute = userLimiter;
-    req.bruteKey = bruteKeyFor(req);
-    return next();
-  },
-  userLimiter,
-];
+const buildLimiter = (max) =>
+  rateLimit({
+    keyGenerator: (req, res) => req.bruteKey,
+    windowMs: 15 * 60 * 1000,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message:
+      'U heeft te vaak gepoogd in te loggen, probeer het weer over 15 minuten',
+    handler: failCallback,
+  });
 
-//CONFIGURE BRUTE FORCE PROTECT
-let userVeryRestrictedLimiter = rateLimit({
-  keyGenerator: (req, res) => req.bruteKey,
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message:
-    'U heeft te vaak gepoogd in te loggen, probeer het weer over 15 minuten',
-  handler: failCallback,
-});
-exports.userVeryRestricted = [
-  function (req, res, next) {
-    req.brute = userVeryRestrictedLimiter;
-    req.bruteKey = bruteKeyFor(req);
-    return next();
-  },
-  userVeryRestrictedLimiter,
-];
+// Limiter keyed on ip|client only. A successful login must not reset this
+// bucket (an attacker with an own account could), so resetKey is a no-op.
+const keepBucket = { resetKey() {} };
+const byClient = (max) => {
+  const limiter = buildLimiter(max);
+  return [
+    function (req, res, next) {
+      req.brute = keepBucket;
+      req.bruteKey = bruteKeyFor(req);
+      return next();
+    },
+    limiter,
+  ];
+};
 
-//CONFIGURE BRUTE FORCE PROTECT
-let globalLimiter = rateLimit({
-  keyGenerator: (req, res) => req.bruteKey,
-  windowMs: 15 * 60 * 1000,
-  max: 1000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message:
-    'U heeft te vaak gepoogd in te loggen, probeer het weer over 15 minuten',
-  handler: failCallback,
-});
-exports.global = [
-  function (req, res, next) {
-    req.brute = globalLimiter;
-    req.bruteKey = bruteKeyFor(req);
-    return next();
-  },
-  globalLimiter,
-];
+// Extra limiter keyed on ip|client|identifier; only meant to be chained after
+// a byClient limiter, so rotating the identifier never escapes that one.
+const byIdentifier = (max, field) => {
+  const limiter = buildLimiter(max);
+  return function (req, res, next) {
+    if (!normalizeIdentifier(req.body && req.body[field])) return next();
+    req.brute = limiter;
+    req.bruteKey = bruteKeyFor(req, field);
+    return limiter(req, res, next);
+  };
+};
+
+exports.user = byClient(50);
+exports.userVeryRestricted = byClient(5);
+exports.global = byClient(1000);
+
+// Routes where the body field is the account being guessed against.
+exports.userByEmail = [...exports.user, byIdentifier(50, 'email')];
+exports.urlLoginByEmail = [...exports.user, byIdentifier(5, 'email')];
+exports.phoneByNumber = [...exports.user, byIdentifier(5, 'phoneNumber')];
