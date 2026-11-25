@@ -30,7 +30,10 @@ function targetWidget(type = 'resourceoverview') {
     config: { rawInput: '<p>ok</p>' },
   });
   widget.update = async (values) => {
-    updated = values;
+    // Run the model's save hooks like a real update, without touching a database.
+    widget.set(values);
+    await db.Widget.runHooks('beforeSave', widget, {});
+    updated = { ...values, config: widget.config };
     return { ...widget.dataValues, ...values };
   };
   return widget;

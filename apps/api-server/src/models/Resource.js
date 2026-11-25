@@ -624,7 +624,7 @@ module.exports = function (db, sequelize, DataTypes) {
 						v.checked  = 1
 					) AND
 					v.resourceId     = resource.id AND
-					v.opinion    = "${opinion}")
+					v.opinion    = ${sequelize.escape(opinion)})
 			`),
           opinion,
         ];
@@ -641,7 +641,7 @@ module.exports = function (db, sequelize, DataTypes) {
 						v.checked  = 1
 					) AND
 					v.resourceId     = resource.id AND
-					v.opinion    = "${opinion}")
+					v.opinion    = ${sequelize.escape(opinion)})
 			`),
           opinion,
         ];

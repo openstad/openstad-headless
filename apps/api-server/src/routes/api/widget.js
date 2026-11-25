@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const auth = require('../../middleware/sequelize-authorization-middleware');
 const db = require('../../db');
-const sanitize = require('../../util/sanitize');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const getWidgetSettings = require('../widget/widget-settings');
 const createError = require('http-errors');
@@ -222,12 +221,6 @@ router
 
       const config = { ...widget.config, ...(req.body?.config || {}) };
       const description = req.body?.description ?? widget.description;
-      const typesToSanitize = ['rawresource', 'resourceoverview'];
-
-      if (typesToSanitize.includes(widget.type) && config.rawInput) {
-        config.rawInput = sanitize.rawInput(config.rawInput);
-      }
-
       const result = await db.sequelize.transaction(async (transaction) => {
         const updated = await widget.update(
           { config, description },
