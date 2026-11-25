@@ -1,5 +1,6 @@
 import { humanizeDate } from '@openstad-headless/lib/humanize-date';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
+import { sanitizeUrl } from '@openstad-headless/lib/sanitize-url';
 
 import { RawResourceWidgetProps } from '../src/raw-resource';
 import stringFilters from './nunjucks-filters';
@@ -198,6 +199,11 @@ function resolveExpression(
   return String(newValue ?? '');
 }
 
+// Attributes whose value is a URL; a substitution at the very start of
+// their quoted value must not become a javascript: or data: URL.
+const URL_ATTRIBUTE_START =
+  /(?:^|[\s"'])(?:href|src|action|formaction|xlink:href|poster|data)\s*=\s*["']\s*$/i;
+
 function escapeAttributeValue(value: string) {
   return value
     .replaceAll('&', '&amp;')
@@ -233,7 +239,10 @@ function substituteVars(
       const end = template.indexOf('}}', pos);
       if (end === -1) break;
 
-      const value = resolve(template.slice(pos + 2, end));
+      let value = resolve(template.slice(pos + 2, end));
+      if (inTag && URL_ATTRIBUTE_START.test(out)) {
+        value = sanitizeUrl(value);
+      }
       out += inTag ? escapeAttributeValue(value) : sanitizeHtml(value);
       pos = end + 2;
       continue;
