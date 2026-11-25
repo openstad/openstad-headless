@@ -14,6 +14,17 @@ const failCallback = function (req, res, next, options) {
   ); // brute force protection triggered, send them back to the login page
 };
 
+// Key on IP, client and (when submitted) the targeted e-mail or phone number.
+// Never key on the session id: a client can drop its cookie to get a fresh one.
+const bruteKeyFor = (req) => {
+  const body = req.body || {};
+  const identifier = [body.email, body.phoneNumber].find(
+    (value) => typeof value === 'string' && value
+  );
+  return [req.ip, req.client?.id || '', (identifier || '').trim()].join('|');
+};
+exports.bruteKeyFor = bruteKeyFor;
+
 //CONFIGURE BRUTE FORCE PROTECT
 let userLimiter = rateLimit({
   keyGenerator: (req, res) => req.bruteKey,
@@ -28,7 +39,7 @@ let userLimiter = rateLimit({
 exports.user = [
   function (req, res, next) {
     req.brute = userLimiter;
-    req.bruteKey = (req.session && req.session.id) || req.ip;
+    req.bruteKey = bruteKeyFor(req);
     return next();
   },
   userLimiter,
@@ -48,7 +59,7 @@ let userVeryRestrictedLimiter = rateLimit({
 exports.userVeryRestricted = [
   function (req, res, next) {
     req.brute = userVeryRestrictedLimiter;
-    req.bruteKey = (req.session && req.session.id) || req.ip;
+    req.bruteKey = bruteKeyFor(req);
     return next();
   },
   userVeryRestrictedLimiter,
@@ -68,7 +79,7 @@ let globalLimiter = rateLimit({
 exports.global = [
   function (req, res, next) {
     req.brute = globalLimiter;
-    req.bruteKey = (req.session && req.session.id) || req.ip;
+    req.bruteKey = bruteKeyFor(req);
     return next();
   },
   globalLimiter,

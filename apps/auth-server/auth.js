@@ -152,7 +152,11 @@ passport.use(
       varName: 'token',
     },
     function (token, done) {
-      // put your check logic here
+      // Only SMS codes are accepted; e-mail login tokens (32 hex chars) must
+      // never confirm a phone number.
+      if (typeof token !== 'string' || !/^[0-9a-z]{5}$/i.test(token)) {
+        return done('Token not found');
+      }
 
       const minutes = 60;
       const msForAMinute = 60000;

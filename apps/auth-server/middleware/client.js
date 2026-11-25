@@ -8,6 +8,7 @@ const configAuthTypes = require('../config/auth.js').types;
 const configAdminTypes = require('../config/auth.js').adminTypes;
 const clientAuth = require('../utils/clientAuth');
 const { validateRedirectUri } = require('../utils/redirectUri');
+const { codeExistsForClient } = require('./access-code');
 
 exports.withAll = (req, res, next) => {
   db.Client.findAll()
@@ -316,7 +317,7 @@ exports.check2FA = (req, res, next) => {
 /**
  * Check if required fields is set
  */
-exports.checkRequiredUserFields = (req, res, next) => {
+exports.checkRequiredUserFields = async (req, res, next) => {
   const requiredFields = req.client.requiredUserFields;
   const user = req.user;
   let error;
@@ -350,6 +351,19 @@ exports.checkRequiredUserFields = (req, res, next) => {
       // if at least one required field is empty, set to error
       error = error || !req.user[field];
     });
+  }
+
+  // A stored access code only counts while it is a valid code of this client;
+  // otherwise clear it so the required-fields form asks for it again.
+  if (!error && requiredFields && requiredFields.includes('accessCode')) {
+    try {
+      if (!(await codeExistsForClient(user.accessCode, req.client.id))) {
+        await user.update({ accessCode: null });
+        error = true;
+      }
+    } catch (err) {
+      return next(err);
+    }
   }
 
   // if error redirect to register

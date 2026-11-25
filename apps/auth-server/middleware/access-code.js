@@ -29,16 +29,30 @@ exports.withAll = (req, res, next) => {
     });
 };
 
-exports.validate = (req, res, next) => {
-  const codeId = req.body.codeId ? req.body.codeId : req.params.codeId;
+// Only a plain string code that belongs to the given client counts.
+exports.codeExistsForClient = async (code, clientDbId) => {
+  if (typeof code !== 'string' || !code || !clientDbId) return false;
+  const codeObj = await db.AccessCode.findOne({
+    where: { code, clientId: clientDbId, deletedAt: null },
+  });
+  return !!codeObj;
+};
 
-  db.AccessCode.findOne({ where: { code: codeId, deletedAt: null } })
-    .then((codeObj) => {
-      res.json({ data: codeObj?.code });
-    })
-    .catch((err) => {
-      res.json({ data: null });
-    });
+exports.validate = async (req, res, next) => {
+  const codeId = req.body.codeId ? req.body.codeId : req.params.codeId;
+  const clientId = req.body.clientId;
+
+  try {
+    if (typeof codeId !== 'string' || typeof clientId !== 'string') {
+      return res.json({ data: null });
+    }
+
+    const client = await db.Client.findOne({ where: { clientId } });
+    const exists = await exports.codeExistsForClient(codeId, client?.id);
+    res.json({ data: exists ? codeId : null });
+  } catch (err) {
+    res.json({ data: null });
+  }
 };
 
 exports.create = async (req, res, next) => {

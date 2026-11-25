@@ -1,4 +1,4 @@
-import { describe, expect, it, test, vi } from 'vitest';
+import { afterEach, describe, expect, it, test, vi } from 'vitest';
 
 import { check2FA } from './client.js';
 
@@ -149,5 +149,37 @@ describe('check2FA', () => {
     check2FA(req, res, next);
 
     expect(next).toHaveBeenCalledWith();
+  });
+});
+
+describe('client.checkRequiredUserFields accessCode', () => {
+  const db = require('../db');
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const run = async (accessCode) => {
+    const update = vi.fn().mockResolvedValue();
+    const req = {
+      client: { id: 5, clientId: 'abc', requiredUserFields: ['accessCode'] },
+      user: { accessCode, update },
+    };
+    const res = { redirect: vi.fn() };
+    const next = vi.fn();
+    await clientMw.checkRequiredUserFields(req, res, next);
+    return { update, res, next };
+  };
+
+  it('sends a user with a stored but unknown code back to the form', async () => {
+    vi.spyOn(db.AccessCode, 'findOne').mockResolvedValue(null);
+    const { update, res, next } = await run('bogus');
+    expect(next).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith({ accessCode: null });
+    expect(res.redirect).toHaveBeenCalled();
+  });
+
+  it('passes a user whose stored code is valid for the client', async () => {
+    vi.spyOn(db.AccessCode, 'findOne').mockResolvedValue({ code: 'good' });
+    const { next } = await run('good');
+    expect(next).toHaveBeenCalled();
   });
 });

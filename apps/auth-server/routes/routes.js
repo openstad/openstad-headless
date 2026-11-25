@@ -189,6 +189,7 @@ module.exports = function (app) {
   app.post(
     '/auth/local/login/:priviligedRoute?',
     [...localSharedMW],
+    clientMw.validate,
     csrfProtection,
     loginBruteForce,
     authMw.validateLogin,
@@ -197,6 +198,7 @@ module.exports = function (app) {
   app.get(
     '/auth/local/register',
     [...localSharedMW],
+    clientMw.validate,
     csrfProtection,
     addCsrfGlobal,
     authLocal.register
@@ -204,6 +206,7 @@ module.exports = function (app) {
   app.post(
     '/auth/local/register',
     [...localSharedMW],
+    clientMw.validate,
     csrfProtection,
     addCsrfGlobal,
     userMw.validateUser,
@@ -255,6 +258,7 @@ module.exports = function (app) {
   app.post(
     '/auth/url/login/:priviligedRoute?',
     clientMw.setAuthType('Url'),
+    clientMw.validate,
     csrfProtection,
     emailUrlBruteForce,
     authUrl.postLogin

@@ -656,7 +656,7 @@ service.validateAccessCode = async function ({ authConfig, code }) {
       {
         method: 'post',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ codeId: code }),
+        body: JSON.stringify({ codeId: code, clientId: authConfig.clientId }),
       }
     );
   } catch (err) {
