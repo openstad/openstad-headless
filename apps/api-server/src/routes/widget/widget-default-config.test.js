@@ -138,6 +138,36 @@ describe('pinServerConfig', () => {
     expect(result.title).toBe('kept');
   });
 
+  it('drops alias keys, pins zip code urls and survives non-object values', () => {
+    process.env.IMAGE_APP_URL = 'https://images.example.com';
+    delete process.env.ZIPCODE_API_URL;
+    const defaults = getDefaultConfig(
+      { id: 2, config: {} },
+      'likes',
+      apiConfig
+    );
+    const result = getDefaultConfig.pinServerConfig(
+      {
+        apiUrl: evil,
+        loginUrl: evil,
+        logoutUrl: evil,
+        zipCodeApiUrl: evil,
+        zipCodeAutofillApiUrl: evil,
+        api: 'nope',
+        login: null,
+      },
+      defaults
+    );
+
+    expect(result.apiUrl).toBeUndefined();
+    expect(result.loginUrl).toBeUndefined();
+    expect(result.logoutUrl).toBeUndefined();
+    expect(result.zipCodeApiUrl).toBe('');
+    expect(result.zipCodeAutofillApiUrl).toBe('');
+    expect(result.api.url).toBe(apiConfig.url);
+    expect(result.login.url).toBe(defaults.login.url);
+  });
+
   it('leaves config untouched when there are no server defaults (preview)', () => {
     const merged = { api: { url: 'x' }, title: 't' };
     expect(getDefaultConfig.pinServerConfig(merged, {})).toEqual(merged);

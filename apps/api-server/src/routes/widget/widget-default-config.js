@@ -66,25 +66,46 @@ function getDefaultConfig(project, widgetType, apiConfig) {
   return result;
 }
 
-// Keys that decide where the widget sends requests and session tokens. They
-// are derived from the server and must not be overridable by stored widget
-// config, which project editors can write.
-function pinServerConfig(config, defaultConfig) {
-  if (config.api && defaultConfig.api) config.api.url = defaultConfig.api.url;
-  if (defaultConfig.imageUrl) config.imageUrl = defaultConfig.imageUrl;
-  if (defaultConfig.projectId) config.projectId = defaultConfig.projectId;
-  if (defaultConfig.login) {
-    config.login = {
-      ...config.login,
-      url: defaultConfig.login.url,
-      anonymous: {
-        ...config.login?.anonymous,
-        url: defaultConfig.login.anonymous.url,
-      },
-    };
+// Server-owned keys: they decide where the widget sends requests and session
+// tokens, so stored widget config (writable by project editors) must not
+// override them. Each entry is a path into the config.
+const SERVER_OWNED_PATHS = [
+  ['api', 'url'],
+  ['imageUrl'],
+  ['projectId'],
+  ['login', 'url'],
+  ['login', 'anonymous', 'url'],
+  ['logout', 'url'],
+  ['zipCodeApiUrl'],
+  ['zipCodeAutofillApiUrl'],
+];
+// Aliases read by the data-store and widgets as request base URLs. The server
+// never emits them, so any stored value is dropped.
+const SERVER_OWNED_ALIASES = ['apiUrl', 'loginUrl', 'logoutUrl'];
+
+const isPlainObject = (v) =>
+  v !== null && typeof v === 'object' && !Array.isArray(v);
+
+const getPath = (obj, path) =>
+  path.reduce((o, k) => (isPlainObject(o) ? o[k] : undefined), obj);
+
+function setPath(obj, path, value) {
+  let target = obj;
+  for (const key of path.slice(0, -1)) {
+    if (!isPlainObject(target[key])) target[key] = {};
+    target = target[key];
   }
-  if (defaultConfig.logout) {
-    config.logout = { ...config.logout, url: defaultConfig.logout.url };
+  target[path[path.length - 1]] = value;
+}
+
+function pinServerConfig(config, defaultConfig) {
+  // Without server defaults (admin preview without a project) nothing is pinned.
+  if (!isPlainObject(defaultConfig) || !Object.keys(defaultConfig).length)
+    return config;
+  for (const alias of SERVER_OWNED_ALIASES) delete config[alias];
+  for (const path of SERVER_OWNED_PATHS) {
+    const value = getPath(defaultConfig, path);
+    if (value !== undefined) setPath(config, path, value);
   }
   return config;
 }
