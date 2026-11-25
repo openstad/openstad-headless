@@ -10,6 +10,7 @@ import { focusFirstTabbableAfter } from '@openstad-headless/leaflet-map/src/lib/
 import { MapAccessibleName } from '@openstad-headless/leaflet-map/src/map-accessible-name';
 import MarkerIcon from '@openstad-headless/leaflet-map/src/marker-icon';
 import { getResourceId } from '@openstad-headless/lib/get-resource-id';
+import { getHashBackPath } from '@openstad-headless/lib/hash-back-path';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
 import { LikeWidgetProps, Likes } from '@openstad-headless/likes/src/likes';
@@ -604,15 +605,9 @@ function DocumentMap({
 
   useEffect(() => {
     setRandomId(generateRandomId());
-    if (window.location.hash.includes('#doc')) {
-      setBackUrl(
-        relativePathPrepend +
-          '/' +
-          window.location.hash.split('=')[1] +
-          (window.location.hash.split('=')[2] !== undefined
-            ? '=' + window.location.hash.split('=')[2]
-            : '')
-      );
+    const backPath = getHashBackPath(window.location.hash);
+    if (backPath) {
+      setBackUrl(relativePathPrepend + backPath);
     }
   }, [relativePathPrepend]);
 
