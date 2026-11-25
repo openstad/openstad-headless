@@ -2,6 +2,7 @@ const merge = require('merge');
 const {
   processResourceQA,
   processSubmissionQA,
+  inProject,
 } = require('../services/qa-processor');
 const {
   buildPdfAttachment,
@@ -291,7 +292,10 @@ module.exports = (db, sequelize, DataTypes) => {
                 project.emailConfig?.notifications?.projectadminAddress;
             }
             if (!instance.to && instance.data?.userId) {
-              user = await db.User.findByPk(instance.data?.userId);
+              user = inProject(
+                await db.User.findByPk(instance.data?.userId),
+                instance.projectId
+              );
               instance.to = user?.email;
               if (instance.engine == 'sms') {
                 instance.to = user?.phoneNumber;
