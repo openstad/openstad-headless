@@ -317,7 +317,7 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
           .map((entry) => entry.resourceId)
           .sort((a, b) => a - b);
         // Only resources the voter may view are votable (same predicate as the resource list)
-        const resources = await db.Resource.scope({
+        const resources = await db.Resource.scope('defaultScope', {
           method: ['onlyVisible', req.user.id, req.user.role],
         }).findAll({
           where: { id: ids, projectId: req.project.id },

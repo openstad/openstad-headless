@@ -173,9 +173,26 @@ describe('POST / budgeting guards (4.34, 4.37, 4.38)', () => {
     await request(app)
       .post('/')
       .send([{ resourceId: 1 }]);
-    expect(db.Resource.scope).toHaveBeenCalledWith({
+    // 'defaultScope' keeps the statuses include needed for the canLike check
+    expect(db.Resource.scope).toHaveBeenCalledWith('defaultScope', {
       method: ['onlyVisible', 1, 'member'],
     });
+  });
+
+  it('still rejects a resource with a canLike:false status (4.37)', async () => {
+    setupPost([
+      {
+        id: 1,
+        statuses: [{ extraFunctionality: { canLike: false } }],
+        budget: 50,
+      },
+    ]);
+    const app = createApp({ project: makeProject(), user: member });
+    const res = await request(app)
+      .post('/')
+      .send([{ resourceId: 1 }]);
+    expect(res.status).toBe(403);
+    expect(db.Vote.create).not.toHaveBeenCalled();
   });
 
   it('refuses a vote on a resource the voter cannot see (4.37)', async () => {
