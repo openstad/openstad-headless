@@ -65,6 +65,13 @@ router
     return next();
   })
 
+  // closed voting also freezes withdrawing votes (editors and up may still clean up)
+  .delete(function (req, res, next) {
+    if (!req.project.isVoteActive() && !hasRole(req.user, 'editor'))
+      return next(createError(403, 'Stemmen is gesloten'));
+    return next();
+  })
+
   // scopes
   .all(function (req, res, next) {
     req.scope = [{ method: ['forProjectId', req.project.id] }];
@@ -162,6 +169,18 @@ router
       order.push([req.query.sortBy, direction]);
     }
 
+    // The generic ?sort= param (sorting middleware) may only use public columns for non-moderators
+    const sortedQuery = { ...dbQuery };
+    if (Array.isArray(sortedQuery.order) && !hasModeratorRights) {
+      sortedQuery.order = sortedQuery.order.filter(
+        (entry) =>
+          !Array.isArray(entry) || PUBLIC_SORT_FIELDS.includes(entry[0])
+      );
+    }
+    if (!sortedQuery.order || !sortedQuery.order.length) {
+      sortedQuery.order = order;
+    }
+
     if (hasModeratorRights) {
       req.scope.push('includeUser');
     }
@@ -178,7 +197,7 @@ router
         where,
         order,
         ...whereExtras,
-        ...dbQuery,
+        ...sortedQuery,
       })
       .then(function (result) {
         req.results = result.rows;
@@ -242,8 +261,15 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
         const existingVotes = existing.map((entry) => entry.toJSON());
         const replaceAll = req.query.replaceAll === 'true';
 
+        // Budgeting types always replace the full selection, so 'error' applies without replaceAll
+        const replacesSelection =
+          replaceAll ||
+          ['budgeting', 'budgetingPerTag'].includes(
+            req.project.config.votes.voteType
+          );
+
         if (
-          replaceAll &&
+          replacesSelection &&
           req.project.config.votes.voteType !== 'likes' &&
           req.project.config.votes.withExisting == 'error' &&
           existing &&
@@ -290,7 +316,10 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
         const ids = votes
           .map((entry) => entry.resourceId)
           .sort((a, b) => a - b);
-        const resources = await db.Resource.findAll({
+        // Only resources the voter may view are votable (same predicate as the resource list)
+        const resources = await db.Resource.scope({
+          method: ['onlyVisible', req.user.id, req.user.role],
+        }).findAll({
           where: { id: ids, projectId: req.project.id },
           transaction,
           lock: true,
@@ -362,6 +391,10 @@ router.route('/*').post(rateLimiter(), async function (req, res, next) {
             const resource = resources.find(
               (resource) => resource.id == vote.resourceId
             );
+            // Negative budgets would let a selection exceed maxBudget
+            if (resource.budget < 0) {
+              throw createError(400, 'Budget klopt niet');
+            }
             budget += resource.budget;
           });
 

@@ -251,6 +251,7 @@ module.exports = function (db, sequelize, DataTypes) {
           updateableBy: ['admin', 'editor', 'owner', 'moderator'],
         },
         allowNull: true,
+        validate: { min: 0 },
         set: function (budget) {
           budget = budget ? budget : null;
           this.setDataValue('budget', parseInt(budget, 10) || null);
