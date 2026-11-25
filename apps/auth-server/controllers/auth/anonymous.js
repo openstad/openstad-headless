@@ -45,7 +45,8 @@ exports.register = (req, res, next) => {
   } else {
     req.session.createAnonymousUser = false;
 
-    db.User.create({ email: req.body.email })
+    // Never take an e-mail from the request: it would be unverified
+    db.User.create({})
       .then((user) => {
         if (!user) {
           req.flash('error', { msg: authAnonymousConfig.errorMessage });
@@ -85,7 +86,7 @@ exports.register = (req, res, next) => {
 
           logAuthEvent(req, 'register', {
             userId: user.id,
-            data: { method: 'anonymous', email: req.body.email },
+            data: { method: 'anonymous' },
           });
 
           try {

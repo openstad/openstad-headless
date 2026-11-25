@@ -26,6 +26,7 @@ const normalizeEmailMw = require('../middleware/normalizeEmail');
 const reuseSessionForAdminLogin = require('../middleware/adminLoginSessionReuse');
 const endCodeOnlySessionForOtherClients = require('../middleware/codeOnlySessionGuard');
 const authMw = require('../middleware/auth');
+const twoFactorLimiter = require('../middleware/twoFactorLimiter');
 const passwordResetMw = require('../middleware/passwordReset');
 const logMw = require('../middleware/log');
 const currentClientAuthMw = require('../middleware/currentClientAuth');
@@ -443,6 +444,7 @@ module.exports = function (app) {
     clientMw.withOne,
     csrfProtection,
     addCsrfGlobal,
+    twoFactorLimiter,
     authTwoFactor.post
   );
   app.get(
@@ -484,6 +486,7 @@ module.exports = function (app) {
     clientMw.withOne,
     clientMw.checkOAuthClientMatchesCurrentClient,
     currentClientAuthMw,
+    authMw.check,
     userMw.withRoleForClient,
     clientMw.checkPhonenumberAuth(),
     clientMw.checkUniqueCodeAuth(),

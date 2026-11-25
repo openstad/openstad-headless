@@ -185,10 +185,6 @@ const createUser = async (email) => {
   return db.User.create({ email: email });
 };
 
-const updateUser = async (user, email) => {
-  return user.update({ email });
-};
-
 const getUser = async (email) => {
   return db.User.findOne({ where: { email } });
 };
@@ -210,20 +206,9 @@ exports.postLogin = async (req, res, next) => {
       return handleSending(req, res, next);
     }
 
-    /**
-     * Format the URL and the Send it to the user
-     * If active user is already set, the user is already logged in
-     * If email is not set it means they as anonymous user
-     * Add the submitted email to anonymous user
-     * If already a user with that email, ignore the anonymous user and login via existing user
-     */
-    if (req.user && !req.user.email) {
-      user = await updateUser(req.user, req.body.email);
-
-      req.user = user;
-      return handleSending(req, res, next);
-    }
-
+    // Never write the submitted address onto an e-mail-less session user: it is
+    // unverified and would bind the address to whoever submitted it. A separate
+    // user is created below; only the mailed link logs into it.
     if (clientConfig.users && clientConfig.users.canCreateNewUsers === false)
       throw new Error('Cannot create new users');
     user = await createUser(req.body.email);

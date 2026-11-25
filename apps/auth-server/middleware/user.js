@@ -87,7 +87,14 @@ exports.withRoleForClient = (req, res, next) => {
       req.currentClientRole = role;
       req.user.role = role;
 
-      if (req.session && req.client) {
+      // Never create the admin client's auth entry here: only a login on the
+      // admin client may set its authenticatedAt.
+      const hasEntry = !!clientAuth.getClientAuth(req.session, req.client);
+      if (
+        req.session &&
+        req.client &&
+        (hasEntry || !isAdminClient(req.client))
+      ) {
         clientAuth.setClientAuth(req.session, req.client, { role });
         req.currentClientAuth = clientAuth.getClientAuth(
           req.session,
