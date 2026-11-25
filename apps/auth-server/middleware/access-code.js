@@ -2,6 +2,15 @@ const db = require('../db');
 const generateCode = require('../utils/generateCode');
 const Tasks = require('../memoryStorage/tasks');
 const { isAdminClient } = require('./admin');
+const rateLimiter = require('@openstad-headless/lib/rateLimiter');
+
+// The validation endpoint answers whether a code exists, so cap guessing per IP.
+// Internal (api-server) calls come from a private IP and are skipped by the limiter.
+exports.validateLimiter = rateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { data: null },
+});
 
 exports.withAll = (req, res, next) => {
   const limit = req.query.limit ? parseInt(req.query.limit, 10) : 1000;

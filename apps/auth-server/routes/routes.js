@@ -352,7 +352,11 @@ module.exports = function (app) {
   /**
    * Auth routes for AccessCode
    */
-  app.post('/api/validation/code/', accessCodeMw.validate);
+  app.post(
+    '/api/validation/code/',
+    accessCodeMw.validateLimiter,
+    accessCodeMw.validate
+  );
 
   /**
    * Auth routes for UniqueCode

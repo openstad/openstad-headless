@@ -108,9 +108,22 @@ if (process.env.MULTI_PROJECT_LOGIN === 'true') {
   router
     .route('/project/:projectId/uniquecode-login')
     .post(inlineLoginRateLimiter(), inlineLoginRoutes.uniqueCodeLogin);
+  // The auth server skips limits for this server's internal calls, so cap access code guesses here.
+  const accessCodeLimiter = rateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: { status: 'too_many_requests' },
+  });
   router
     .route('/project/:projectId/complete-fields')
-    .post(inlineLoginRateLimiter(), inlineLoginRoutes.completeFields);
+    .post(
+      inlineLoginRateLimiter(),
+      (req, res, next) =>
+        req.body?.fields?.accessCode !== undefined
+          ? accessCodeLimiter(req, res, next)
+          : next(),
+      inlineLoginRoutes.completeFields
+    );
   router
     .route('/project/:projectId/logout')
     .post(inlineLoginRateLimiter(), inlineLoginRoutes.logoutEverywhere);
