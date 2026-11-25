@@ -16,7 +16,8 @@ describe('TokenStrategy', () => {
     expect(verify).toHaveBeenCalledWith(
       'abcde',
       expect.any(Function),
-      undefined
+      undefined,
+      expect.objectContaining({ body: { token: 'abcde' } })
     );
     expect(success).toHaveBeenCalledWith({ id: 1 }, undefined);
   });

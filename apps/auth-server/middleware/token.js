@@ -11,6 +11,13 @@ exports.addUser = (req, res, next) => {
       status: 404,
     });
   }
+  if (!req.client || !req.client.id) {
+    return next({
+      name: 'LoginTokenNotFound',
+      msg: 'No token found.',
+      status: 404,
+    });
+  }
   const minutes = 60;
   const msForAMinute = 60000;
   const date = new Date();
@@ -20,6 +27,8 @@ exports.addUser = (req, res, next) => {
   db.LoginToken.findOne({
     where: {
       token: tokenToQuery,
+      clientId: req.client.id,
+      authType: 'Url',
       valid: true,
       createdAt: { [db.Sequelize.Op.gte]: timeAgo },
     },

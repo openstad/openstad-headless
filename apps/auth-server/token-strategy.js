@@ -35,7 +35,7 @@ TokenStrategy.prototype.authenticate = function (req, options) {
     return verified('Invalid token');
   }
 
-  this._verify(token, verified, req.client);
+  this._verify(token, verified, req.client, req);
 };
 
 module.exports = TokenStrategy;

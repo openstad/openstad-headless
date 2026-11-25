@@ -50,8 +50,9 @@ passport.use(
       varName: 'token',
       session: true,
     },
-    function (token, done) {
-      // put your check logic here
+    function (token, done, client) {
+      // Only accept tokens issued for this client and login method
+      if (!client || !client.id) return done('Token not found');
 
       const minutes = 10;
       const msForAMinute = 60000;
@@ -62,6 +63,8 @@ passport.use(
       db.LoginToken.findOne({
         where: {
           token: token,
+          clientId: client.id,
+          authType: 'Url',
           valid: true,
           createdAt: {
             [db.Sequelize.Op.gte]: timeAgo,
@@ -151,10 +154,16 @@ passport.use(
       failRedirect: '/auth/phonenumber/login',
       varName: 'token',
     },
-    function (token, done) {
+    function (token, done, client, req) {
       // Only SMS codes are accepted; e-mail login tokens (32 hex chars) must
       // never confirm a phone number.
       if (typeof token !== 'string' || !/^[0-9a-z]{5}$/i.test(token)) {
+        return done('Token not found');
+      }
+
+      // Bound to the client and to the phone number requested in this session
+      const hashedPhoneNumber = req && req.session && req.session.smsPhoneHash;
+      if (!client || !client.id || !hashedPhoneNumber) {
         return done('Token not found');
       }
 
@@ -167,6 +176,9 @@ passport.use(
       return db.LoginToken.findOne({
         where: {
           token: token,
+          clientId: client.id,
+          authType: 'Phonenumber',
+          hashedPhoneNumber,
           valid: true,
           createdAt: {
             [db.Sequelize.Op.gte]: timeAgo,
