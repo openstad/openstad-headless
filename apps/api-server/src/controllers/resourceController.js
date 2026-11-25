@@ -148,21 +148,18 @@ function setResourceScope(req, res, next) {
   ];
 
   // Moderator rights only apply to the URL project, not to projectIds.
-  const hasModeratorRights =
-    userhasModeratorRights(req.user) &&
-    !isCrossProject(req.query.projectIds, req.params.projectId);
+  const crossProject = isCrossProject(
+    req.query.projectIds,
+    req.params.projectId
+  );
+  const hasModeratorRights = userhasModeratorRights(req.user) && !crossProject;
+  // The URL project's votes.isViewable setting says nothing about other projects.
+  const votesViewable = !crossProject && req.project?.config?.votes?.isViewable;
 
   // in case the votes are archived don't use these queries
   // this means they can be cleaned up from the main table for performance reason
   if (!req.project.config.archivedVotes) {
-    if (
-      req.query.includeVoteCount &&
-      ((req.project &&
-        req.project.config &&
-        req.project.config.votes &&
-        req.project.config.votes.isViewable) ||
-        hasModeratorRights)
-    ) {
+    if (req.query.includeVoteCount && (votesViewable || hasModeratorRights)) {
       req.scope.push({
         method: ['includeVoteCount', req.project.config.votes],
       });
@@ -174,13 +171,7 @@ function setResourceScope(req, res, next) {
     }
   }
   // because includeVoteCount is used in other locations but should only be active if isViewable
-  if (
-    (req.project &&
-      req.project.config &&
-      req.project.config.votes &&
-      req.project.config.votes.isViewable) ||
-    hasModeratorRights
-  ) {
+  if (votesViewable || hasModeratorRights) {
     req.canIncludeVoteCount = true; // scope.push(undefined) would be easier but creates an error
   }
 
@@ -362,6 +353,16 @@ function listResources(req, res, next) {
   }
 
   if (dbQuery.hasOwnProperty('order')) {
+    // Sorting by hidden vote data would reveal the ranking.
+    if (!req.canIncludeVoteCount) {
+      dbQuery.order = dbQuery.order.filter(
+        (sortingQuery) =>
+          !['yes', 'no', 'score'].includes(
+            Array.isArray(sortingQuery) ? sortingQuery[0] : undefined
+          )
+      );
+    }
+
     /**
      * Handle yes/no sorting
      */
