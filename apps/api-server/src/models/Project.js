@@ -94,6 +94,8 @@ function authorizeConfig(value, action, user, self) {
   const sanitized = { ...value };
   // These select which Kubernetes Ingress and TLS secret the api-server manages
   for (const key of INFRA_CONFIG_KEYS) delete sanitized[key];
+  // allowedDomains decides which hosts receive login JWTs, so it is admin-only.
+  if (!userHasRole(user, 'admin')) delete sanitized.allowedDomains;
   if (sanitized.auth) sanitized.auth = sanitizeAuthWrite(value.auth, user);
   return sanitized;
 }
@@ -120,6 +122,10 @@ module.exports = function (db, sequelize, DataTypes) {
         defaultValue: null,
         set(value) {
           this.setDataValue('url', value ? value : null);
+        },
+        // The project url is an implicit allowed domain for login redirects.
+        auth: {
+          updateableBy: 'admin',
         },
       },
 

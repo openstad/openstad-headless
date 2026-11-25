@@ -165,3 +165,30 @@ describe('Project.config auth secrets on view', () => {
     ).toBeUndefined();
   });
 });
+
+describe('Project login redirect allowlist write protection', () => {
+  const write = (role) => {
+    const body = {
+      url: 'https://evil.example',
+      config: { allowedDomains: ['evil.example'], project: { x: 1 } },
+    };
+    buildProject({ role, id: 1 }).authorizeData(body, 'update', {
+      role,
+      id: 1,
+    });
+    return body;
+  };
+
+  it('editors cannot change allowedDomains or the project url', () => {
+    const body = write('editor');
+    expect(body.url).toBeUndefined();
+    expect(body.config.allowedDomains).toBeUndefined();
+    expect(body.config.project).toEqual({ x: 1 });
+  });
+
+  it('project admins can', () => {
+    const body = write('admin');
+    expect(body.url).toBe('https://evil.example');
+    expect(body.config.allowedDomains).toEqual(['evil.example']);
+  });
+});
