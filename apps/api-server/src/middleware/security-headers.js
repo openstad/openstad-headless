@@ -2,47 +2,44 @@ const config = require('config');
 const prefillAllowedDomains = require('../services/prefillAllowedDomains');
 const URL = require('url').URL;
 
-module.exports = function (req, res, next) {
-  let url = req.headers && req.headers.origin;
+const PUBLIC_PATH =
+  /^(\/api\/repo|\/api\/template|\/api\/area|\/api\/widget|\/api\/image|\/api\/document|\/api\/widget-type|\/widget|\/api\/project\/0\/tag|\/api\/pending-budget-vote|\/$)/;
 
-  let domain = '';
+const stripWww = (d) => (d && d.startsWith('www.') ? d.slice(4) : d);
+
+function isPublicPath(req) {
+  return (
+    PUBLIC_PATH.test(req.path) ||
+    /^\/api\/lock(\/[^/]*)?$/.test(req.path) ||
+    (/^\/api\/user/.test(req.path) && req.method == 'GET') ||
+    (/^\/api\/project$/.test(req.path) && req.method == 'GET')
+  );
+}
+
+function allowedOrigin(req) {
+  const origin = req.headers && req.headers.origin;
+  if (!origin || origin === 'null') return null;
+
+  let host;
   try {
-    domain = new URL(url).host;
-  } catch (err) {}
+    host = new URL(origin).host;
+  } catch (err) {
+    return null;
+  }
 
-  let allowedDomains =
+  const allowedDomains = prefillAllowedDomains(
     (req.project && req.project.config && req.project.config.allowedDomains) ||
-    config.allowedDomains;
-  allowedDomains = prefillAllowedDomains(
-    allowedDomains || [],
+      config.allowedDomains ||
+      [],
     req.project?.url
   );
 
-  const stripWww = (d) => (d && d.startsWith('www.') ? d.slice(4) : d);
-  const normalizedDomain = stripWww(domain);
-  const isDomainAllowed =
-    allowedDomains &&
-    allowedDomains.some((d) => stripWww(d) === normalizedDomain);
+  return allowedDomains.some((d) => stripWww(d) === stripWww(host))
+    ? origin
+    : null;
+}
 
-  if (!isDomainAllowed) {
-    url = config.url || req.protocol + '://' + req.host;
-
-    // Exception for URLs without project - we allow all origins
-    // see project middleware for list of exceptions
-    if (
-      req.headers &&
-      req.headers.origin &&
-      (req.path.match(
-        '^(/api/repo|/api/template|/api/area|/api/widget|/api/image|/api/document|/api/widget-type|/widget|/api/project/0/tag|/api/pending-budget-vote|/$)'
-      ) ||
-        req.path.match('^(/api/lock(/[^/]*)?)$') ||
-        (req.path.match('^(/api/user)') && req.method == 'GET') ||
-        (req.path.match('^(/api/project)$') && req.method == 'GET'))
-    ) {
-      url = req.headers.origin;
-    }
-  }
-
+module.exports = function (req, res, next) {
   if (
     config.dev &&
     config.dev['Header-Access-Control-Allow-Origin'] &&
@@ -53,7 +50,18 @@ module.exports = function (req, res, next) {
       config.dev['Header-Access-Control-Allow-Origin']
     );
   } else {
-    res.header('Access-Control-Allow-Origin', url);
+    const origin = allowedOrigin(req);
+    if (origin) {
+      res.header('Access-Control-Allow-Origin', origin);
+      res.vary('Origin');
+    } else if (isPublicPath(req)) {
+      res.header('Access-Control-Allow-Origin', '*');
+    } else {
+      res.header(
+        'Access-Control-Allow-Origin',
+        config.url || req.protocol + '://' + req.host
+      );
+    }
   }
   res.header(
     'Access-Control-Allow-Methods',
@@ -63,7 +71,6 @@ module.exports = function (req, res, next) {
     'Access-Control-Allow-Headers',
     'Content-Type, Authorization, Content-Length, X-Requested-With, x-http-method-override'
   );
-  res.header('Access-Control-Allow-Credentials', 'true');
   res.header('Access-Control-Expose-Headers', 'WWW-Authenticate');
 
   if (process.env.NODE_ENV != 'development') {
