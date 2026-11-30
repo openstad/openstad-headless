@@ -201,6 +201,17 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
     }
   }
 
+  if (!jwt && req.nextUrl.pathname.startsWith('/api/openstad')) {
+    return NextResponse.json(
+      {
+        status: 401,
+        message:
+          'Je bent niet meer ingelogd. Ververs de pagina om opnieuw in te loggen.',
+      },
+      { status: 401 }
+    );
+  }
+
   // api requests: add jwt
   if (jwt && req.nextUrl.pathname.startsWith('/api/openstad')) {
     let path = req.nextUrl.pathname.replace('/api/openstad', '');
