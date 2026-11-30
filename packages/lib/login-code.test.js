@@ -164,6 +164,23 @@ describe('exchangeLoginCode', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  test('waits 15 seconds for an answer by default', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { jwt: 'session.jwt' }));
+
+    await exchangeLoginCode({
+      apiUrl: 'http://api.internal',
+      projectId: 2,
+      code,
+      fetchImpl,
+    });
+
+    expect(timeout).toHaveBeenCalledWith(15000);
+    timeout.mockRestore();
+  });
+
   test('does not retry another server error', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(500, {}));
 

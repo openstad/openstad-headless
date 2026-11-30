@@ -2,7 +2,7 @@ const LOGIN_CODE_PATTERN = /^olc1_([1-9][0-9]{0,9})_[A-Za-z0-9_-]{43}$/;
 const EXCHANGES_KEY = '__openstadLoginCodeExchangesV1';
 const RETRY_STATUSES = [404, 502, 503];
 const RETRY_DELAY_MS = 500;
-const ATTEMPT_TIMEOUT_MS = 5000;
+const ATTEMPT_TIMEOUT_MS = 15000;
 
 export function loginCodeProjectId(value) {
   if (typeof value !== 'string') return null;

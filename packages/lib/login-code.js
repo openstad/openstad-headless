@@ -1,7 +1,7 @@
 const LOGIN_CODE_PATTERN = /^olc1_([1-9][0-9]{0,9})_[A-Za-z0-9_-]{43}$/;
 const RETRY_STATUSES = [404, 502, 503];
 const DEFAULT_RETRY_DELAY_MS = 500;
-const DEFAULT_TIMEOUT_MS = 5000;
+const DEFAULT_TIMEOUT_MS = 15000;
 
 const parseLoginCode = (value) => {
   if (typeof value !== 'string') return null;

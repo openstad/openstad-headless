@@ -148,6 +148,32 @@ describe('exchangeLoginCode', () => {
     await expect(exchange()).resolves.toBeNull();
   });
 
+  test('keeps waiting for an answer that takes 10 seconds', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fetchMock.mockImplementation(
+        (url, init) =>
+          new Promise((resolve, reject) => {
+            init.signal.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError'))
+            );
+            setTimeout(
+              () => resolve(jsonResponse(200, { jwt: 'session.jwt' })),
+              10000
+            );
+          })
+      );
+
+      const pending = exchange(codeFor(2, 'S'));
+      await vi.advanceTimersByTimeAsync(15000);
+
+      await expect(pending).resolves.toMatchObject({ jwt: 'session.jwt' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('never logs the code or the jwt', async () => {
     await exchange();
     fetchMock.mockResolvedValue(jsonResponse(400, {}));
