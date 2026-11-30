@@ -193,7 +193,7 @@ export function ContactBlock({
     return () => {
       cancelled = true;
     };
-  }, [projectId, resourceId]);
+  }, [projectId, resourceId, currentUser?.id]);
 
   useEffect(() => {
     if (!formOpen || !ownResourceEnabled) return;
