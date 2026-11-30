@@ -148,7 +148,7 @@ export default function WidgetResourceDetailLinks(
         consentLabel: contact.consentLabel || '',
         consentDescription: contact.consentDescription || '',
         privacyUrl: contact.privacyUrl || '',
-        showOwnResource: contact.showOwnResource || false,
+        showOwnResource: contact.showOwnResource ?? true,
         ownResourceLabel: contact.ownResourceLabel || '',
         ownResourceDescription: contact.ownResourceDescription || '',
         ownResourceTags: contact.ownResourceTags || '',

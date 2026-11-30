@@ -125,7 +125,7 @@ export function ContactBlock({
   consentLabel,
   privacyUrl,
   privacyConsent,
-  showOwnResource = false,
+  showOwnResource = true,
   ownResourceLabel = 'Kies een eigen inzending',
   ownResourceDescription,
   ownResourceTags,
