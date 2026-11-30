@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { middleware } = require('./index');
 
@@ -170,5 +170,155 @@ describe('aposAuthenticate', () => {
 
     expect(req.login).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalledWith(expect.any(Error));
+  });
+});
+
+describe('authenticate picks up a login from the url', () => {
+  const code = `olc1_1_${'H'.repeat(43)}`;
+  const env = { ...process.env };
+
+  function setupPickup({ query, originalUrl, session = {}, sitePrefix }) {
+    const self = { apos: { permissions: { can: () => true } } };
+    const req = {
+      query,
+      headers: {},
+      get: () => 'cms.example.org',
+      protocol: 'https',
+      originalUrl,
+      url: originalUrl,
+      project: { id: 1 },
+      sitePrefix,
+      data: {},
+      session: {
+        save: vi.fn((cb) => cb()),
+        destroy: vi.fn((cb) => cb()),
+        ...session,
+      },
+    };
+    const res = { redirect: vi.fn() };
+    const next = vi.fn();
+    return { self, req, res, next };
+  }
+
+  beforeEach(() => {
+    process.env.API_URL_INTERNAL = 'http://api.internal';
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    process.env = { ...env };
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const loginCodeFetch = (status, body) =>
+    vi.fn(
+      async () =>
+        new Response(JSON.stringify(body), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        })
+    );
+
+  it('exchanges a login code of its project and stores the jwt in the session', async () => {
+    const fetchMock = loginCodeFetch(200, { jwt: 'session.jwt' });
+    vi.stubGlobal('fetch', fetchMock);
+    const { self, req, res, next } = setupPickup({
+      query: { openstadlogintoken: code, openstadprojectid: '1' },
+      originalUrl: `/page?foo=bar&openstadlogintoken=${code}&openstadprojectid=1`,
+      session: { openStadlastJWTCheck: Date.now() },
+    });
+
+    await middleware(self).authenticate(req, res, next);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://api.internal/auth/project/1/login-code');
+    expect(JSON.parse(init.body)).toEqual({ code });
+    expect(req.session.openstadLoginToken).toBe('session.jwt');
+    expect(req.session.openStadlastJWTCheck).toBe(0);
+    expect(res.redirect).toHaveBeenCalledWith('/page?foo=bar');
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('keeps the existing session when the code is refused', async () => {
+    vi.stubGlobal('fetch', loginCodeFetch(400, { status: 'invalid_code' }));
+    const { self, req, res, next } = setupPickup({
+      query: { openstadlogintoken: code, openstadprojectid: '1' },
+      originalUrl: `/page?openstadlogintoken=${code}&openstadprojectid=1`,
+      session: { openstadLoginToken: 'existing.jwt' },
+    });
+
+    await middleware(self).authenticate(req, res, next);
+
+    expect(req.session.openstadLoginToken).toBe('existing.jwt');
+    expect(req.session.destroy).not.toHaveBeenCalled();
+    expect(res.redirect).toHaveBeenCalledWith('/page');
+  });
+
+  it('leaves a login code of another project in the url for its widget', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const otherCode = `olc1_2_${'H'.repeat(43)}`;
+    const { self, req, res, next } = setupPickup({
+      query: { openstadlogintoken: otherCode, openstadprojectid: '2' },
+      originalUrl: `/page?openstadlogintoken=${otherCode}&openstadprojectid=2`,
+    });
+
+    await middleware(self).authenticate(req, res, next);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(res.redirect).not.toHaveBeenCalled();
+    expect(req.session.openstadLoginToken).toBeUndefined();
+    expect(next).toHaveBeenCalled();
+  });
+
+  it('ignores a jwt in the url and keeps the session', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { self, req, res } = setupPickup({
+      query: { openstadlogintoken: 'some.jwt.value', openstadprojectid: '1' },
+      originalUrl:
+        '/page?foo=bar&openstadlogintoken=some.jwt.value&openstadprojectid=1',
+      session: { openstadLoginToken: 'existing.jwt' },
+    });
+
+    await middleware(self).authenticate(req, res, vi.fn());
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(req.session.openstadLoginToken).toBe('existing.jwt');
+    expect(req.session.destroy).not.toHaveBeenCalled();
+    expect(res.redirect).toHaveBeenCalledWith('/page?foo=bar');
+    const logged = console.log.mock.calls.map((call) => call.join(' '));
+    expect(logged.some((line) => line.includes('not a login code'))).toBe(true);
+  });
+
+  it('removes the site prefix from the return path', async () => {
+    vi.stubGlobal('fetch', loginCodeFetch(200, { jwt: 'session.jwt' }));
+    const { self, req, res } = setupPickup({
+      query: { openstadlogintoken: code },
+      originalUrl: `/site/page?openstadlogintoken=${code}`,
+      sitePrefix: 'site',
+    });
+
+    await middleware(self).authenticate(req, res, vi.fn());
+
+    expect(res.redirect).toHaveBeenCalledWith('/page');
+  });
+
+  it('never logs the code or the jwt', async () => {
+    vi.stubGlobal('fetch', loginCodeFetch(200, { jwt: 'session.jwt' }));
+    const { self, req, res } = setupPickup({
+      query: { openstadlogintoken: code },
+      originalUrl: `/page?openstadlogintoken=${code}`,
+    });
+
+    await middleware(self).authenticate(req, res, vi.fn());
+
+    const logged = console.log.mock.calls
+      .map((call) => call.join(' '))
+      .join('\n');
+    expect(logged).not.toContain(code.split('_')[2]);
+    expect(logged).not.toContain('session.jwt');
   });
 });

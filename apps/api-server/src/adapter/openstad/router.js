@@ -11,10 +11,10 @@ const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const prefillAllowedDomains = require('../../services/prefillAllowedDomains');
 const sessionDuration = require('../../util/session-duration');
 const { canSendJwtTo, setQueryParam } = require('./return-to');
+const loginCodeService = require('../../services/login-code');
 const {
   applyClientConsents,
   upsertProjectUser,
-  mintJwt,
   shouldForceNewLogin,
 } = require('./inline-login');
 const inlineLoginRoutes = require('./inline-login-routes');
@@ -378,34 +378,38 @@ router
     return next();
   })
   .get(async function (req, res, next) {
-    if (!req.redirectUrl.match('[[jwt]]')) return next();
-    let token;
+    if (!req.redirectUrl.includes('[[jwt]]')) return next();
+    const expireOnClose = sessionDuration.shouldExpireOnClose(
+      req.userData.role
+    );
+    let code;
     try {
-      token = await mintJwt({
-        authConfig: req.authConfig,
+      code = await loginCodeService.createLoginCode({
+        projectId: req.project.id,
         userId: req.userData.id,
-        role: req.userData.role,
-        projectId: parseInt(req.params.projectId, 10),
+        authProvider: req.authConfig.provider,
+        jwtExpiresIn: sessionDuration.getJwtExpiresInForRole(req.userData.role),
+        expireOnClose,
       });
     } catch (err) {
       console.log(
-        `[${new Date().toISOString()}][digest-login] JWT sign error: userId=${req.userData?.id} projectId=${req.project?.id} error=${err?.message}`
+        `[${new Date().toISOString()}][digest-login] login code error: userId=${req.userData?.id} projectId=${req.project?.id} error=${err?.message}`
       );
       return next(err);
     }
-    req.loginJwt = token;
-    req.redirectUrl = req.redirectUrl.replace('[[jwt]]', token);
-    if (sessionDuration.shouldExpireOnClose(req.userData.role)) {
+    req.loginCode = code;
+    req.redirectUrl = req.redirectUrl.split('[[jwt]]').join(code);
+    if (expireOnClose) {
       req.redirectUrl +=
         (req.redirectUrl.includes('?') ? '&' : '?') + 'expireOnClose=1';
     }
     console.log(
-      `[${new Date().toISOString()}][digest-login] complete: userId=${req.userData?.id} projectId=${req.project?.id} role=${req.userData?.role} redirect=${req.redirectUrl?.substring(0, 80)}`
+      `[${new Date().toISOString()}][digest-login] complete: userId=${req.userData?.id} projectId=${req.project?.id} role=${req.userData?.role} redirectHost=${new URL(req.redirectUrl).host}`
     );
     return next();
   })
   .get(function (req, res, next) {
-    if (!isPopupLogin(req) || !req.loginJwt) {
+    if (!isPopupLogin(req) || !req.loginCode) {
       return res.redirect(req.redirectUrl);
     }
     res.set('Cache-Control', 'no-store');
@@ -413,7 +417,7 @@ router
       popupLoginPage({
         origin: new URL(req.redirectUrl).origin,
         projectId: req.project.id,
-        jwt: req.loginJwt,
+        code: req.loginCode,
         fallbackUrl: req.redirectUrl,
       })
     );

@@ -65,12 +65,16 @@ export function waitForPopupLogin({
   projectId,
   win = window,
   readJwt = () => null,
+  exchangeCode,
 }) {
   const jwtBeforePopup = readJwt();
   return new Promise((resolve) => {
-    const finish = (jwt) => {
+    const stopWaiting = () => {
       win.removeEventListener('message', onMessage);
       win.clearInterval(timer);
+    };
+    const finish = (jwt) => {
+      stopWaiting();
       resolve(jwt);
     };
     const onMessage = (event) => {
@@ -78,8 +82,12 @@ export function waitForPopupLogin({
       if (event.source !== popup || event.origin !== apiOrigin) return;
       if (data.type !== 'openstad-login') return;
       if (String(data.projectId) !== String(projectId)) return;
-      if (typeof data.jwt !== 'string') return;
-      finish(data.jwt);
+      if (typeof data.code !== 'string') return;
+      stopWaiting();
+      exchangeCode(data.code).then(
+        (jwt) => resolve(jwt || null),
+        () => resolve(null)
+      );
     };
     const timer = win.setInterval(() => {
       const storedJwt = readJwt();

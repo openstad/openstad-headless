@@ -6,8 +6,8 @@ const page = (overrides = {}) =>
   popupLoginPage({
     origin: 'https://site.example.com',
     projectId: 7,
-    jwt: 'jwt-7',
-    fallbackUrl: 'https://site.example.com/page?openstadlogintoken=jwt-7',
+    code: 'olc1_7_code',
+    fallbackUrl: 'https://site.example.com/page?openstadlogintoken=olc1_7_code',
     ...overrides,
   });
 
@@ -23,21 +23,25 @@ describe('popupLoginPage', () => {
     expect(html).not.toContain('"*"');
   });
 
-  it('includes the project id and jwt in the message', () => {
+  it('includes the project id and the login code in the message', () => {
     expect(page()).toContain(
-      '{"type":"openstad-login","projectId":7,"jwt":"jwt-7"}'
+      '{"type":"openstad-login","projectId":7,"code":"olc1_7_code"}'
     );
+  });
+
+  it('never puts a jwt in the page', () => {
+    expect(page()).not.toContain('"jwt"');
   });
 
   it('redirects to the fallback url without an opener', () => {
     expect(page()).toContain(
-      'window.location.replace("https://site.example.com/page?openstadlogintoken=jwt-7");'
+      'window.location.replace("https://site.example.com/page?openstadlogintoken=olc1_7_code");'
     );
   });
 
   it('escapes values that try to close the script tag', () => {
     const html = page({
-      jwt: '</script><script>alert(1)</script>',
+      code: '</script><script>alert(1)</script>',
       fallbackUrl: 'https://site.example.com/</script>',
     });
 

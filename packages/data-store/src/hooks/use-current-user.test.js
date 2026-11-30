@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalStorage } from '../../../lib/local-storage';
 import {
   applyJwt,
-  consumeLoginToken,
   consumeLoginTokenFromUrl,
   pickInitialUser,
   refreshCurrentUser,
@@ -58,56 +57,84 @@ function unexpiredJwt(name) {
 }
 
 describe('consumeLoginTokenFromUrl', () => {
-  test('consumes the token when openstadprojectid matches the widget project', () => {
+  const codeFor = (projectId) => `olc1_${projectId}_${'N'.repeat(43)}`;
+
+  test('returns the code of this project and the url without it', () => {
     const result = consumeLoginTokenFromUrl({
-      search: '?openstadlogintoken=jwt-x&openstadprojectid=2',
+      search: `?foo=bar&openstadlogintoken=${codeFor(2)}&openstadprojectid=2`,
       projectId: 2,
     });
 
-    expect(result.jwt).toBe('jwt-x');
-    expect(result.search).toBe('');
-  });
-
-  test('leaves the token alone for a widget of another project', () => {
-    const search = '?openstadlogintoken=jwt-x&openstadprojectid=2';
-    const result = consumeLoginTokenFromUrl({ search, projectId: 1 });
-
-    expect(result.jwt).toBeNull();
-    expect(result.search).toBe(search);
-  });
-
-  test('consumes the token without openstadprojectid (backwards compatible)', () => {
-    const resultOne = consumeLoginTokenFromUrl({
-      search: '?openstadlogintoken=jwt-x',
-      projectId: 1,
-    });
-    const resultTwo = consumeLoginTokenFromUrl({
-      search: '?openstadlogintoken=jwt-x',
-      projectId: 2,
-    });
-
-    expect(resultOne.jwt).toBe('jwt-x');
-    expect(resultTwo.jwt).toBe('jwt-x');
-  });
-
-  test('keeps unrelated query params when consuming', () => {
-    const result = consumeLoginTokenFromUrl({
-      search: '?foo=bar&openstadlogintoken=jwt-x&openstadprojectid=2',
-      projectId: '2',
-    });
-
-    expect(result.jwt).toBe('jwt-x');
-    expect(result.search).toBe('?foo=bar');
-  });
-
-  test('returns no token when the url has none', () => {
-    const result = consumeLoginTokenFromUrl({
+    expect(result).toEqual({
+      code: codeFor(2),
+      ignored: false,
       search: '?foo=bar',
-      projectId: 1,
     });
+  });
 
-    expect(result.jwt).toBeNull();
-    expect(result.search).toBe('?foo=bar');
+  test('takes a code without openstadprojectid by its own project id', () => {
+    expect(
+      consumeLoginTokenFromUrl({
+        search: `?openstadlogintoken=${codeFor(2)}`,
+        projectId: '2',
+      }).code
+    ).toBe(codeFor(2));
+  });
+
+  test('leaves the code of another project alone', () => {
+    const search = `?openstadlogintoken=${codeFor(3)}&openstadprojectid=3`;
+
+    expect(consumeLoginTokenFromUrl({ search, projectId: 2 })).toEqual({
+      code: null,
+      ignored: false,
+      search,
+    });
+  });
+
+  test('does not trust a project id that contradicts the code', () => {
+    const search = `?openstadlogintoken=${codeFor(3)}&openstadprojectid=2`;
+
+    expect(consumeLoginTokenFromUrl({ search, projectId: 2 })).toEqual({
+      code: null,
+      ignored: false,
+      search,
+    });
+  });
+
+  test('ignores a jwt for this project and returns the url without it', () => {
+    expect(
+      consumeLoginTokenFromUrl({
+        search: '?foo=bar&openstadlogintoken=jwt-x&openstadprojectid=2',
+        projectId: 2,
+      })
+    ).toEqual({ code: null, ignored: true, search: '?foo=bar' });
+  });
+
+  test('ignores a jwt without openstadprojectid for every project', () => {
+    for (const projectId of [1, 2]) {
+      expect(
+        consumeLoginTokenFromUrl({
+          search: '?openstadlogintoken=jwt-x',
+          projectId,
+        })
+      ).toEqual({ code: null, ignored: true, search: '' });
+    }
+  });
+
+  test('leaves a jwt for another project to that project', () => {
+    const search = '?openstadlogintoken=jwt-x&openstadprojectid=2';
+
+    expect(consumeLoginTokenFromUrl({ search, projectId: 1 })).toEqual({
+      code: null,
+      ignored: false,
+      search,
+    });
+  });
+
+  test('returns nothing when the url has no token', () => {
+    expect(
+      consumeLoginTokenFromUrl({ search: '?foo=bar', projectId: 1 })
+    ).toEqual({ code: null, ignored: false, search: '?foo=bar' });
   });
 });
 
@@ -132,10 +159,11 @@ describe('removeExpireOnCloseFromUrl', () => {
     );
   });
 
-  test('leaves the login token readable after removing expireOnClose', () => {
+  test('leaves the login code readable after removing expireOnClose', () => {
+    const code = `olc1_3_${'S'.repeat(43)}`;
     const cleaned = new URL(
       removeExpireOnCloseFromUrl(
-        'http://x/w.html?expireOnClose=1&openstadlogintoken=jwt-x&openstadprojectid=3'
+        `http://x/w.html?expireOnClose=1&openstadlogintoken=${code}&openstadprojectid=3`
       )
     );
 
@@ -144,7 +172,7 @@ describe('removeExpireOnCloseFromUrl', () => {
       projectId: 3,
     });
 
-    expect(result.jwt).toBe('jwt-x');
+    expect(result.code).toBe(code);
   });
 });
 
@@ -183,99 +211,6 @@ describe('pickInitialUser', () => {
     expect(pickInitialUser({ globalUser, propsUser, projectId: 2 })).toBe(
       propsUser
     );
-  });
-});
-
-describe('project-scoped token pickup with namespaced storage', () => {
-  let originalWindow;
-
-  beforeEach(() => {
-    originalWindow = global.window;
-    const stored = {};
-    global.window = {
-      localStorage: {
-        getItem: (key) => (key in stored ? stored[key] : null),
-        setItem: (key, value) => {
-          stored[key] = String(value);
-        },
-        removeItem: (key) => {
-          delete stored[key];
-        },
-      },
-    };
-  });
-
-  afterEach(() => {
-    global.window = originalWindow;
-  });
-
-  function fakeLocation(search, hash = '') {
-    return { pathname: '/page', search, hash };
-  }
-
-  function recordingHistory(sink) {
-    return { replaceState: (state, title, url) => sink.push(url) };
-  }
-
-  test('only the target project namespace receives the token', () => {
-    const location = fakeLocation(
-      '?openstadlogintoken=jwt-x&openstadprojectid=2'
-    );
-    const replaced = [];
-    const history = recordingHistory(replaced);
-    const storageOne = new LocalStorage({ projectId: '1' });
-    const storageTwo = new LocalStorage({ projectId: '2' });
-
-    const resultOne = consumeLoginToken({
-      storage: storageOne,
-      projectId: '1',
-      location,
-      history,
-    });
-    const resultTwo = consumeLoginToken({
-      storage: storageTwo,
-      projectId: '2',
-      location,
-      history,
-    });
-
-    expect(resultOne).toBeNull();
-    expect(resultTwo).toBe('jwt-x');
-    expect(storageOne.get('openStadUser')).toBeUndefined();
-    expect(storageTwo.get('openStadUser')).toEqual({ jwt: 'jwt-x' });
-    expect(replaced).toEqual(['/page']);
-  });
-
-  test('leaves the url untouched for a widget of another project', () => {
-    const replaced = [];
-    const storage = new LocalStorage({ projectId: '1' });
-
-    const result = consumeLoginToken({
-      storage,
-      projectId: '1',
-      location: fakeLocation('?openstadlogintoken=jwt-x&openstadprojectid=2'),
-      history: recordingHistory(replaced),
-    });
-
-    expect(result).toBeNull();
-    expect(replaced).toEqual([]);
-  });
-
-  test('keeps unrelated params and the hash when rewriting the url', () => {
-    const replaced = [];
-    const storage = new LocalStorage({ projectId: '2' });
-
-    consumeLoginToken({
-      storage,
-      projectId: '2',
-      location: fakeLocation(
-        '?foo=bar&openstadlogintoken=jwt-x&openstadprojectid=2',
-        '#section'
-      ),
-      history: recordingHistory(replaced),
-    });
-
-    expect(replaced).toEqual(['/page?foo=bar#section']);
   });
 });
 
@@ -443,7 +378,7 @@ describe('useCurrentUser logout and cross-tab writes', () => {
     JSON.parse(global.window.localStorage.getItem('openstad'));
 
   function setup({ search = '', projects }) {
-    global.history = { replaceState: vi.fn() };
+    global.history = { state: null, replaceState: vi.fn() };
     global.window = {
       location: {
         search,
@@ -666,7 +601,7 @@ describe('useCurrentUser logout and cross-tab writes', () => {
     expect(global.document.cookie).toBe('openstad_logout=1');
   });
 
-  test('a fresh login token in the url wins over an earlier logout signal cookie', async () => {
+  test('a jwt in the url does not override an earlier logout signal cookie', async () => {
     setup({
       search: '?openstadlogintoken=jwt-new&openstadprojectid=6',
       projects: { 7: { openStadUser: { jwt: 'jwt-7' } } },
@@ -683,15 +618,27 @@ describe('useCurrentUser logout and cross-tab writes', () => {
         { projectId: 6, api, refresh: vi.fn() },
         { projectId: 6, multiProjectLogin: true }
       )
-    ).resolves.toEqual({ id: 12, role: 'member' });
+    ).resolves.toEqual({});
 
-    expect(stored()[6].openStadUser.jwt).toBe('jwt-new');
+    expect(api.user.fetchMe).not.toHaveBeenCalled();
+    expect(stored()[6]?.openStadUser).toBeUndefined();
+    expect(stored()[7]).toBeUndefined();
+    expect(global.history.replaceState).toHaveBeenCalledWith(null, '', '/');
     expect(global.document.cookie).toBe('openstad_logout=; path=/; max-age=0');
   });
 
   test('keeps a login from the url when an old cms user is cleared during the same load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ jwt: 'jwt-from-code' }), {
+            status: 200,
+          })
+      )
+    );
     setup({
-      search: '?openstadlogintoken=jwt-url&openstadprojectid=6',
+      search: `?openstadlogintoken=olc1_6_${'R'.repeat(43)}&openstadprojectid=6`,
       projects: { 6: { cmsUser: { access_token: 'old-cms-token' } } },
     });
     const api = {
@@ -700,12 +647,17 @@ describe('useCurrentUser logout and cross-tab writes', () => {
       user: { fetchMe: vi.fn().mockResolvedValue({ id: 12, role: 'member' }) },
     };
 
-    await expect(
-      runGetCurrentUser(
-        { projectId: 6, api, refresh: vi.fn() },
-        { projectId: 6, multiProjectLogin: true }
-      )
-    ).resolves.toEqual({ id: 12, role: 'member' });
+    try {
+      await expect(
+        runGetCurrentUser(
+          { projectId: 6, api, refresh: vi.fn() },
+          { projectId: 6, multiProjectLogin: true }
+        )
+      ).resolves.toEqual({ id: 12, role: 'member' });
+      expect(api.currentUserJWT).toBe('jwt-from-code');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -877,5 +829,298 @@ describe('useCurrentUser logout', () => {
       url: 'https://example.com/after',
     });
     expect(stored()).toEqual({});
+  });
+});
+
+describe('useCurrentUser with a login code in the url', () => {
+  const codeFor = (projectId, fill = 'P') =>
+    `olc1_${projectId}_${fill.repeat(43)}`;
+  let originalWindow;
+  let originalDocument;
+  let originalHistory;
+  let fetchMock;
+
+  const stored = () =>
+    JSON.parse(global.window.localStorage.getItem('openstad') || '{}');
+
+  function setup({ search = '', projects = {} }) {
+    global.history = { state: null, replaceState: vi.fn() };
+    global.window = {
+      location: {
+        search,
+        href: `https://example.com/page${search}`,
+        pathname: '/page',
+        hash: '',
+      },
+      history: global.history,
+      localStorage: createLocalStorage({ openstad: JSON.stringify(projects) }),
+    };
+  }
+
+  function apiFor() {
+    const api = {
+      currentUserJWT: null,
+      apiUrl: API_URL,
+      user: {
+        fetchMe: vi.fn(async () => {
+          api.jwtSeenByMe = api.currentUserJWT;
+          return { id: 12, role: 'member' };
+        }),
+      },
+    };
+    return api;
+  }
+
+  const exchangeCalls = () =>
+    fetchMock.mock.calls.filter(([url]) => url.endsWith('/login-code'));
+
+  beforeEach(() => {
+    originalWindow = global.window;
+    originalDocument = global.document;
+    originalHistory = global.history;
+    global.document = { cookie: '' };
+    fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ jwt: 'jwt-from-code' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    global.window = originalWindow;
+    global.document = originalDocument;
+    global.history = originalHistory;
+    delete global.globalOpenStadUser;
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  test('exchanges the code, stores the jwt and removes the code from the url', async () => {
+    setup({ search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6` });
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6 }
+      )
+    ).resolves.toEqual({ id: 12, role: 'member' });
+
+    expect(exchangeCalls()).toHaveLength(1);
+    expect(exchangeCalls()[0][0]).toBe(`${API_URL}/auth/project/6/login-code`);
+    expect(api.jwtSeenByMe).toBe('jwt-from-code');
+    expect(stored()[6].openStadUser.jwt).toBe('jwt-from-code');
+    expect(global.history.replaceState).toHaveBeenCalledWith(null, '', '/page');
+  });
+
+  test('three widgets of the project share one exchange', async () => {
+    setup({ search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6` });
+    const api = apiFor();
+
+    const results = await Promise.all(
+      [1, 2, 3].map(() =>
+        runGetCurrentUser(
+          { projectId: 6, api, refresh: vi.fn() },
+          { projectId: 6 }
+        )
+      )
+    );
+
+    expect(exchangeCalls()).toHaveLength(1);
+    results.forEach((result) =>
+      expect(result).toEqual({ id: 12, role: 'member' })
+    );
+  });
+
+  test('keeps the stored login of the project when the code is refused', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ status: 'invalid_code' }), { status: 400 })
+    );
+    setup({
+      search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6`,
+      projects: { 6: { openStadUser: { jwt: 'jwt-stored' } } },
+    });
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6 }
+      )
+    ).resolves.toEqual({ id: 12, role: 'member' });
+
+    expect(api.jwtSeenByMe).toBe('jwt-stored');
+    expect(global.history.replaceState).toHaveBeenCalledWith(null, '', '/page');
+  });
+
+  test('continues anonymously when the code is refused and nothing is stored', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 400 }));
+    setup({ search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6` });
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6 }
+      )
+    ).resolves.toEqual({});
+    expect(api.user.fetchMe).not.toHaveBeenCalled();
+  });
+
+  test('leaves the code of another project in the url', async () => {
+    setup({
+      search: `?openstadlogintoken=${codeFor(7)}&openstadprojectid=7`,
+      projects: { 6: { openStadUser: { jwt: 'jwt-stored' } } },
+    });
+    const api = apiFor();
+
+    await runGetCurrentUser(
+      { projectId: 6, api, refresh: vi.fn() },
+      { projectId: 6 }
+    );
+
+    expect(exchangeCalls()).toHaveLength(0);
+    expect(global.history.replaceState).not.toHaveBeenCalled();
+    expect(api.jwtSeenByMe).toBe('jwt-stored');
+  });
+
+  test('applies expireOnClose from the exchange', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({ jwt: 'jwt-from-code', expireOnClose: true }),
+        { status: 200 }
+      )
+    );
+    setup({ search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6` });
+    vi.stubGlobal('location', { protocol: 'https:' });
+
+    await runGetCurrentUser(
+      { projectId: 6, api: apiFor(), refresh: vi.fn() },
+      { projectId: 6 }
+    );
+
+    expect(stored()[6].expireOnClose).toBe(true);
+    expect(global.document.cookie).toContain('openstad_active=1');
+  });
+
+  test('a fresh code wins over an expired expireOnClose session', async () => {
+    setup({
+      search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6`,
+      projects: {
+        6: { openStadUser: { jwt: 'jwt-old' }, expireOnClose: true },
+      },
+    });
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6 }
+      )
+    ).resolves.toEqual({ id: 12, role: 'member' });
+
+    expect(api.jwtSeenByMe).toBe('jwt-from-code');
+  });
+
+  test('an expired expireOnClose session without a fresh login still ends', async () => {
+    setup({
+      projects: {
+        6: { openStadUser: { jwt: 'jwt-old' }, expireOnClose: true },
+      },
+    });
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6 }
+      )
+    ).resolves.toEqual({});
+    expect(api.user.fetchMe).not.toHaveBeenCalled();
+    expect(stored()[6].openStadUser).toBeUndefined();
+  });
+
+  test('a fresh code wins over an earlier logout signal cookie', async () => {
+    setup({
+      search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6`,
+      projects: { 7: { openStadUser: { jwt: 'jwt-7' } } },
+    });
+    global.document = { cookie: 'openstad_logout=1' };
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api: apiFor(), refresh: vi.fn() },
+        { projectId: 6, multiProjectLogin: true }
+      )
+    ).resolves.toEqual({ id: 12, role: 'member' });
+    expect(global.document.cookie).toBe('openstad_logout=; path=/; max-age=0');
+    expect(stored()[6].openStadUser.jwt).toBe('jwt-from-code');
+    expect(stored()[7]).toBeUndefined();
+  });
+
+  test('a refused code after a cms logout keeps every project logged out', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 400 }));
+    setup({
+      search: `?openstadlogintoken=${codeFor(6)}&openstadprojectid=6`,
+      projects: {
+        6: { openStadUser: { jwt: 'jwt-6-before-logout' } },
+        7: { openStadUser: { jwt: 'jwt-7-before-logout' } },
+      },
+    });
+    global.document = { cookie: 'openstad_logout=1' };
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6, multiProjectLogin: true }
+      )
+    ).resolves.toEqual({});
+    expect(api.user.fetchMe).not.toHaveBeenCalled();
+    expect(stored()[6]?.openStadUser).toBeUndefined();
+    expect(stored()[7]).toBeUndefined();
+    expect(global.document.cookie).toBe('openstad_logout=; path=/; max-age=0');
+  });
+
+  test('ignores a jwt in the url, removes it and keeps the stored login', async () => {
+    setup({
+      search: '?foo=bar&openstadlogintoken=jwt-in-url&openstadprojectid=6',
+      projects: { 6: { openStadUser: { jwt: 'jwt-stored' } } },
+    });
+    const api = apiFor();
+
+    await runGetCurrentUser(
+      { projectId: 6, api, refresh: vi.fn() },
+      { projectId: 6 }
+    );
+
+    expect(exchangeCalls()).toHaveLength(0);
+    expect(api.jwtSeenByMe).toBe('jwt-stored');
+    expect(stored()[6].openStadUser.jwt).toBe('jwt-stored');
+    expect(global.history.replaceState).toHaveBeenCalledWith(
+      null,
+      '',
+      '/page?foo=bar'
+    );
+    const logged = console.log.mock.calls.map((call) => call.join(' '));
+    expect(logged.some((line) => line.includes('not a login code'))).toBe(true);
+  });
+
+  test('stays anonymous with only a jwt in the url', async () => {
+    setup({ search: '?openstadlogintoken=jwt-in-url&openstadprojectid=6' });
+    const api = apiFor();
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 6, api, refresh: vi.fn() },
+        { projectId: 6 }
+      )
+    ).resolves.toEqual({});
+    expect(api.user.fetchMe).not.toHaveBeenCalled();
+    expect(stored()[6]?.openStadUser).toBeUndefined();
   });
 });

@@ -175,15 +175,17 @@ describe('popupLoginUrl', () => {
 
 describe('waitForPopupLogin', () => {
   const apiOrigin = 'https://api.example.com';
+  const code = `olc1_2_${'J'.repeat(43)}`;
   let listeners;
   let win;
   let popup;
+  let exchangeCode;
 
   const send = (event) => listeners.forEach((listener) => listener(event));
   const message = (overrides = {}) => ({
     source: popup,
     origin: apiOrigin,
-    data: { type: 'openstad-login', projectId: 2, jwt: 'jwt-2' },
+    data: { type: 'openstad-login', projectId: 2, code },
     ...overrides,
   });
 
@@ -191,6 +193,7 @@ describe('waitForPopupLogin', () => {
     vi.useFakeTimers();
     listeners = new Set();
     popup = { closed: false };
+    exchangeCode = vi.fn().mockResolvedValue('jwt-2');
     win = {
       addEventListener: (type, listener) => listeners.add(listener),
       removeEventListener: (type, listener) => listeners.delete(listener),
@@ -204,14 +207,48 @@ describe('waitForPopupLogin', () => {
   });
 
   const wait = () =>
-    waitForPopupLogin({ popup, apiOrigin, projectId: '2', win });
+    waitForPopupLogin({ popup, apiOrigin, projectId: '2', win, exchangeCode });
 
-  test('resolves with the jwt from the popup', async () => {
+  test('exchanges the code from the popup and resolves with the jwt', async () => {
     const result = wait();
     send(message());
 
     expect(await result).toBe('jwt-2');
+    expect(exchangeCode).toHaveBeenCalledWith(code);
     expect(listeners.size).toBe(0);
+  });
+
+  test('keeps waiting for the exchange when the popup closes itself', async () => {
+    let finishExchange;
+    exchangeCode.mockReturnValue(
+      new Promise((resolve) => {
+        finishExchange = resolve;
+      })
+    );
+    const result = wait();
+    send(message());
+    popup.closed = true;
+    vi.advanceTimersByTime(2000);
+    finishExchange('jwt-2');
+
+    expect(await result).toBe('jwt-2');
+  });
+
+  test('resolves with null when the exchange fails', async () => {
+    exchangeCode.mockResolvedValue(null);
+    const result = wait();
+    send(message());
+
+    expect(await result).toBe(null);
+  });
+
+  test('exchanges only the first code', async () => {
+    const result = wait();
+    send(message());
+    send(message());
+
+    await result;
+    expect(exchangeCode).toHaveBeenCalledTimes(1);
   });
 
   test.each([
@@ -219,12 +256,16 @@ describe('waitForPopupLogin', () => {
     ['another window', { source: {} }],
     [
       'another project',
-      { data: { type: 'openstad-login', projectId: 3, jwt: 'jwt-3' } },
+      { data: { type: 'openstad-login', projectId: 3, code } },
     ],
-    ['another type', { data: { type: 'other', projectId: 2, jwt: 'jwt-2' } }],
+    ['another type', { data: { type: 'other', projectId: 2, code } }],
     [
-      'a jwt that is not a string',
-      { data: { type: 'openstad-login', projectId: 2, jwt: { a: 1 } } },
+      'a code that is not a string',
+      { data: { type: 'openstad-login', projectId: 2, code: { a: 1 } } },
+    ],
+    [
+      'a jwt instead of a code',
+      { data: { type: 'openstad-login', projectId: 2, jwt: 'jwt-2' } },
     ],
     ['a message without data', { data: null }],
   ])('ignores a message from %s', async (label, overrides) => {
@@ -234,6 +275,7 @@ describe('waitForPopupLogin', () => {
     vi.advanceTimersByTime(500);
 
     expect(await result).toBe(null);
+    expect(exchangeCode).not.toHaveBeenCalled();
   });
 
   test('resolves with null when the popup is closed', async () => {

@@ -3,6 +3,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import hasRole from './lib/hasRole';
+import { resolveLoginHandoff } from './lib/login-handoff';
 import { Role } from './lib/roles';
 import { queryWithoutLoginParams } from './lib/strip-login-params';
 
@@ -88,7 +89,19 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
   const searchParams = req.nextUrl?.searchParams;
   let openstadlogintoken = searchParams.get('openstadlogintoken');
   if (openstadlogintoken) {
-    jwt = openstadlogintoken;
+    const handoff = await resolveLoginHandoff({
+      value: openstadlogintoken,
+      apiUrl: `${process.env.API_URL_INTERNAL || process.env.API_URL}`,
+    });
+    if (!handoff.ok) {
+      console.log(
+        `[${new Date().toISOString()}][admin-auth] login code refused: projectId=${targetProjectId} reason=${handoff.reason}`
+      );
+      return NextResponse.redirect(`${process.env.URL}/`, {
+        headers: res.headers,
+      });
+    }
+    jwt = handoff.jwt;
     session[`project-${targetProjectId}`] = jwt;
     session['project-1'] = jwt;
     await session.save();
@@ -97,7 +110,7 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
     const query = queryWithoutLoginParams(searchParams);
     let newUrl = `${process.env.URL}${path}${query}`;
     console.log(
-      `[${new Date().toISOString()}][admin-auth] login token received: projectId=${targetProjectId} redirect=${path}`
+      `[${new Date().toISOString()}][admin-auth] login code received: projectId=${targetProjectId} redirect=${path}`
     );
     return NextResponse.redirect(newUrl, { headers: res.headers });
   }

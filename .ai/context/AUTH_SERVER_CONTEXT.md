@@ -46,12 +46,15 @@ fields. Brute-force limiting and CSRF protection are applied on login routes.
 
 ## Login flow (openstad adapter)
 
-Three token types are involved:
+Four token types are involved:
 
-1. **Authorization code** — short-lived, from `/dialog/authorize`
-2. **Auth-server access token** — RSA-signed JWT from `/oauth/token`
-3. **API session JWT** (`openstadlogintoken`) — HS-signed by the api-server with
-   `AUTH_JWTSECRET`, carries `{userId, authProvider}`, used as `Bearer` on all API calls
+1. **Authorization code**: short-lived, from `/dialog/authorize`
+2. **Auth-server access token**: RSA-signed JWT from `/oauth/token`
+3. **Login code** (`openstadlogintoken`): single-use code `olc1_<projectId>_<43 chars>`,
+   valid for 2 minutes, only its sha256 is stored (`login_codes`). The session JWT never
+   goes in a URL; a JWT in `openstadlogintoken` is ignored and stripped by every consumer.
+4. **API session JWT**: HS-signed by the api-server with `AUTH_JWTSECRET`, carries
+   `{userId, authProvider, projectId}`, used as `Bearer` on all API calls
 
 ```mermaid
 sequenceDiagram
@@ -73,16 +76,24 @@ sequenceDiagram
     Auth-->>API: access_token
     API->>Auth: GET /api/userinfo (Bearer access_token)
     Auth-->>API: user data
-    API->>API: upsert User (idpUser), sign API JWT
-    API-->>B: 302 to returnTo with ?openstadlogintoken=JWT
-    B->>App: page load with token
+    API->>API: upsert User (idpUser), create login code
+    API-->>B: 302 to returnTo with ?openstadlogintoken=<login code>
+    B->>App: page load with code
+    App->>API: POST /auth/project/:id/login-code {code}
+    API-->>App: {jwt, expireOnClose} (code consumed)
     App->>API: GET /auth/project/:id/me (Bearer JWT)
     API-->>App: current user
 ```
 
+The admin-server and the cms-server exchange the code server-side; widgets (data-store)
+exchange it in the browser and share one exchange per page. A code for another project is
+left in the URL for that project's widget.
+
 The api-server side of this flow lives in `apps/api-server/src/adapter/openstad/`
 (`router.js` for login/digest-login/logout redirects, `service.js` for the HTTP calls to the
-auth-server) and `apps/api-server/src/middleware/user.js` (JWT verification on later requests).
+auth-server), `apps/api-server/src/services/login-code.js` and
+`src/routes/auth/login-code.js` (creating and exchanging login codes) and
+`apps/api-server/src/middleware/user.js` (JWT verification on later requests).
 
 ## Integration points
 
