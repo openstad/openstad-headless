@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/table';
 import { Heading, Paragraph } from '@/components/ui/typography';
 import { useProject } from '@/hooks/use-project';
+import { useSyncDraftForm } from '@/hooks/useWidgetDraft';
 import { YesNoSelect } from '@/lib/form-widget-helpers';
 import { EditFieldProps } from '@/lib/form-widget-helpers/EditFieldProps';
 import {
@@ -72,6 +73,11 @@ export default function BegrootmoduleVoteLinks(
   function onSubmit(values: Formdata) {
     props.updateConfig({ ...props, ...values });
   }
+
+  useSyncDraftForm(form, props.onFieldChanged, {
+    schema: formSchema,
+    label: 'Stemlinks',
+  });
 
   const { data: project } = useProject();
   const voteType = project?.config?.votes?.voteType || '';
@@ -181,9 +187,6 @@ export default function BegrootmoduleVoteLinks(
               </AlertDescription>
             </Alert>
           )}
-          <Button type="submit" className="w-fit col-span-full">
-            Opslaan
-          </Button>
         </form>
       </Form>
 

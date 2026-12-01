@@ -134,7 +134,11 @@ export default function WidgetBegrootModule({ apiUrl }: WithApiUrlProps) {
                   />
                 </TabsContent>
                 <TabsContent value="votelinks" className="p-0">
-                  <BegrootmoduleVoteLinks {...totalPropPackage} />
+                  <BegrootmoduleVoteLinks
+                    {...previewConfig}
+                    updateConfig={tabUpdateConfig}
+                    onFieldChanged={onFieldChanged}
+                  />
                 </TabsContent>
                 <TabsContent value="publish" className="p-0">
                   <WidgetPublish apiUrl={apiUrl} />
