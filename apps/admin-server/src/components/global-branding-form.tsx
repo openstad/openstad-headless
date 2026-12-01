@@ -71,6 +71,9 @@ export function GlobalBrandingForm() {
   useSyncFormDefaults(form, defaults, data);
 
   const save = useCallback(async () => {
+    if (!data) {
+      throw new Error('De instellingen zijn nog niet geladen.');
+    }
     const valid = await validateForSave(form);
     if (!valid) {
       throw new Error('Controleer de gemarkeerde velden.');
@@ -83,7 +86,7 @@ export function GlobalBrandingForm() {
         accentColor: values.accentColor || '',
       },
     });
-  }, [form, updateGlobalSettings]);
+  }, [data, form, updateGlobalSettings]);
 
   useRegisterFormSave(form, save);
 
