@@ -54,7 +54,13 @@ module.exports = (db, sequelize, DataTypes) => {
         },
 
         afterDestroy: async function (instance) {
-          await updateAuthClient(instance, { subject: '', body: '' });
+          if (instance.type != 'login email') return;
+          const { loadDefaultTemplate } = require('./NotificationMessage');
+          const defaultTemplate = await loadDefaultTemplate(instance.type);
+          await updateAuthClient(instance, {
+            subject: defaultTemplate.subject.trim(),
+            body: defaultTemplate.body.trim(),
+          });
         },
       },
     }

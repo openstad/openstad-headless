@@ -12,6 +12,7 @@ process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 const require = createRequire(import.meta.url);
 const db = require('../db');
 const authSettings = require('../util/auth-settings');
+const notificationMessage = require('./NotificationMessage');
 
 let updateClient;
 
@@ -45,7 +46,10 @@ function template(type) {
 }
 
 describe('NotificationTemplate and the auth client', () => {
-  it('clears the login mail on the auth client when the template is removed', async () => {
+  it('writes the default login mail to the auth client when the template is removed', async () => {
+    const defaultTemplate =
+      await notificationMessage.loadDefaultTemplate('login email');
+
     await db.NotificationTemplate.runHooks(
       'afterDestroy',
       template('login email'),
@@ -55,9 +59,10 @@ describe('NotificationTemplate and the auth client', () => {
     expect(updateClient).toHaveBeenCalledTimes(1);
     const { authConfig } = updateClient.mock.calls[0][0];
     expect(authConfig.config.Url).toEqual({
-      emailTemplate: '',
-      emailSubject: '',
+      emailTemplate: defaultTemplate.body.trim(),
+      emailSubject: 'Inloggen bij Voorbeeldproject',
     });
+    expect(authConfig.config.Url.emailTemplate).toContain('{{loginurl}}');
   });
 
   it('still sends the saved login mail to the auth client', async () => {
@@ -75,6 +80,11 @@ describe('NotificationTemplate and the auth client', () => {
   });
 
   it('leaves the auth client alone for other mail types', async () => {
+    const loadDefaultTemplate = vi.spyOn(
+      notificationMessage,
+      'loadDefaultTemplate'
+    );
+
     await db.NotificationTemplate.runHooks(
       'afterDestroy',
       template('user account about to expire'),
@@ -82,5 +92,6 @@ describe('NotificationTemplate and the auth client', () => {
     );
 
     expect(updateClient).not.toHaveBeenCalled();
+    expect(loadDefaultTemplate).not.toHaveBeenCalled();
   });
 });
