@@ -3,6 +3,7 @@ const path = require('path');
 const mjml2html = require('mjml');
 const sendMessage = require('../notifications/send-engines');
 const { authClientSettingsFor } = require('../services/auth-client-settings');
+const { inProject } = require('../services/qa-processor');
 const {
   createTemplateEnv,
   toPlainData,
@@ -23,6 +24,21 @@ async function readTemplateFile(templatePath) {
   } catch (err) {
     return null;
   }
+}
+
+// Templates are editor-written, so they get project data without credentials.
+function templateProject(project) {
+  if (!project) return project;
+  const strip = (value) => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (!value || typeof value !== 'object') return value;
+    const copy = {};
+    for (const [key, v] of Object.entries(value)) {
+      if (!/secret$/i.test(key)) copy[key] = strip(v);
+    }
+    return copy;
+  };
+  return strip(JSON.parse(JSON.stringify(project.get({ plain: true }))));
 }
 
 async function mailLogo(project) {
@@ -157,11 +173,20 @@ module.exports = (db, sequelize, DataTypes) => {
                 );
 
               templateData = options.data;
-              templateData.project = await db.Project.scope(
+              const project = await db.Project.scope(
                 'includeConfig',
                 'includeEmailConfig'
               ).findByPk(instance.projectId);
-              templateData.logo = await mailLogo(templateData.project);
+              templateData.project = templateProject(project);
+              templateData.logo = await mailLogo(project);
+              // Comments have no projectId of their own; they follow their resource.
+              const scoped = async (model, row) => {
+                if (model !== 'Comment' || !row) {
+                  return inProject(row, instance.projectId);
+                }
+                const resource = await db.Resource.findByPk(row.resourceId);
+                return inProject(resource, instance.projectId) ? row : null;
+              };
               let keys = ['resource', 'user', 'comment', 'submission'];
               for (let key of keys) {
                 let idkey = key + 'Id';
@@ -178,24 +203,29 @@ module.exports = (db, sequelize, DataTypes) => {
 
                   // If there are multiple IDs
                   if (Array.isArray(options.data[idkey])) {
-                    templateData[`${key}s`] = await db[model].findAll({
+                    const rows = await db[model].findAll({
                       where: { id: options.data[idkey] },
                     });
+                    const inScope = await Promise.all(
+                      rows.map((row) => scoped(model, row))
+                    );
+                    templateData[`${key}s`] = inScope.filter(Boolean);
                   } else {
                     // Special handling for 'Resource'
                     if (model === 'Resource') {
-                      templateData[key] = await db.Resource.findByPk(
-                        options.data[idkey],
-                        {
+                      templateData[key] = inProject(
+                        await db.Resource.findByPk(options.data[idkey], {
                           include: [
                             { model: db.Tag, attributes: ['name', 'type'] },
                           ],
-                        }
+                        }),
+                        instance.projectId
                       );
                     } else {
                       // Default behavior for other models
-                      templateData[key] = await db[model].findByPk(
-                        options.data[idkey]
+                      templateData[key] = await scoped(
+                        model,
+                        await db[model].findByPk(options.data[idkey])
                       );
                     }
                   }

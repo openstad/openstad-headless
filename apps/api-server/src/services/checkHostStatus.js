@@ -6,6 +6,8 @@ const {
   getCertificateConfig,
   buildIngressConfig,
   normalizeProjectUrlForIngress,
+  ownsIngress,
+  PROJECT_ID_LABEL,
 } = require('./checkHostStatusHelpers');
 
 const getK8sApi = async () => {
@@ -159,7 +161,8 @@ const createIngress = async (
   tlsSecretName,
   tlsExtraDomains,
   useClusterIssuer,
-  useExternalCerts = false
+  useExternalCerts,
+  projectId
 ) => {
   const { annotations, ingressClassName } = buildIngressConfig(
     useClusterIssuer,
@@ -224,7 +227,10 @@ const createIngress = async (
       metadata: {
         //name must be unique, lowercase, alphanumer, - is allowed
         name: `${name}`,
-        labels: { 'app.kubernetes.io/managed-by': 'Openstad' },
+        labels: {
+          'app.kubernetes.io/managed-by': 'Openstad',
+          [PROJECT_ID_LABEL]: String(projectId),
+        },
         annotations,
       },
       spec,
@@ -294,14 +300,21 @@ const checkHostStatus = async (conditions) => {
           );
         }
 
+        // Never update or delete an ingress that was not created for this project
+        if (ingress) {
+          if (!ownsIngress(ingress, project.id, ingressHost)) {
+            console.error(
+              `[checkHostStatus] Ingress ${project.config.uniqueId} is not owned by project ${project.id}, skipping`
+            );
+            continue;
+          }
+          // Labels ingresses created before the project label existed
+          ingress.metadata.labels[PROJECT_ID_LABEL] = String(project.id);
+        }
+
         // If projectToggle is off, remove the ingress and clean up hostStatus
         if (project.config?.project?.projectToggle === false) {
           if (ingress && project.config.uniqueId) {
-            const managedBy =
-              ingress.metadata?.labels?.['app.kubernetes.io/managed-by'];
-            if (managedBy !== 'Openstad') {
-              continue;
-            }
             try {
               await deleteIngress(k8sApi, project.config.uniqueId, namespace);
             } catch (error) {
@@ -388,7 +401,8 @@ const checkHostStatus = async (conditions) => {
                   secretName,
                   tlsExtraDomains,
                   false,
-                  true
+                  true,
+                  project.id
                 );
               } else {
                 await createIngress(
@@ -399,7 +413,8 @@ const checkHostStatus = async (conditions) => {
                   null,
                   tlsExtraDomains,
                   false,
-                  true
+                  true,
+                  project.id
                 );
               }
               hostStatus.ingress = true;
@@ -457,7 +472,9 @@ const checkHostStatus = async (conditions) => {
               namespace,
               tlsSecretName,
               tlsExtraDomains,
-              tlsUseClusterIssuer
+              tlsUseClusterIssuer,
+              false,
+              project.id
             );
             hostStatus.ingress = true;
           } catch (error) {

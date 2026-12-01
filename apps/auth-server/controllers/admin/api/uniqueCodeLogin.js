@@ -1,5 +1,7 @@
 const db = require('../../../db');
+const { resolveDefaultRoleId } = require('../../../config/auth');
 const authCodeConfig = require('../../../config/auth').get('UniqueCode');
+const { privilegedRoles } = require('../../../config/roles');
 const auditLog = require('../../../middleware/auditLog');
 const lockout = require('../../../utils/uniqueCodeLockout');
 const stripUserSecrets = require('../../../utils/stripUserSecrets');
@@ -20,8 +22,12 @@ exports.post = async (req, res, next) => {
   const code = req.body && req.body.code;
   const ip = req.body && req.body.ip;
 
-  if (!code) {
+  if (typeof code !== 'string' || !code) {
     return res.status(400).json({ error: 'code_required' });
+  }
+
+  if (!(client.authTypes || []).includes('UniqueCode')) {
+    return res.status(403).json({ error: 'auth_type_not_allowed' });
   }
 
   try {
@@ -79,17 +85,18 @@ exports.post = async (req, res, next) => {
     });
 
     if (!userRole) {
-      const defaultRoleId = client.config.defaultRoleId
-        ? client.config.defaultRoleId
-        : authCodeConfig.defaultRoleId;
       await db.UserRole.create({
         clientId: client.id,
-        roleId: defaultRoleId,
+        roleId: resolveDefaultRoleId(client, authCodeConfig.defaultRoleId),
         userId: user.id,
       });
     }
 
     const role = await user.getRoleForClient(client.id);
+
+    if (privilegedRoles.includes(role)) {
+      return res.status(409).json({ error: 'privileged_login_required' });
+    }
 
     auditLog.logAuthEvent(auditRequest(req, user), 'login', {
       data: { method: auditMethod },

@@ -6,6 +6,9 @@ const { sequelize } = require('../../../src/db');
 
 let router = express.Router({ mergeParams: true });
 
+const canViewVoteStats = (req) =>
+  req.project?.config?.votes?.isViewable || hasRole(req.user, 'editor');
+
 // for all get requests
 router.all('*', function (req, res, next) {
   return next();
@@ -16,13 +19,7 @@ router
 
   // count votes
   .get(rateLimiter(), async function (req, res, next) {
-    let isViewable =
-      req.project &&
-      req.project.config &&
-      req.project.config.votes &&
-      req.project.config.votes.isViewable;
-    isViewable = isViewable || hasRole(req.user, 'editor');
-    if (!isViewable)
+    if (!canViewVoteStats(req))
       return next(createError(401, 'Je kunt deze stats niet bekijken'));
 
     let query =
@@ -53,6 +50,9 @@ router
 
   // count unique users who voted
   .get(rateLimiter(), async function (req, res, next) {
+    if (!canViewVoteStats(req))
+      return next(createError(401, 'Je kunt deze stats niet bekijken'));
+
     let query =
       'SELECT count(DISTINCT votes.userId) AS counted FROM votes LEFT JOIN resources ON votes.resourceId = resources.id WHERE resources.projectId=? AND votes.deletedAt IS NULL AND (votes.checked IS NULL OR votes.checked = 1) AND resources.deletedAt IS NULL';
     let bindvars = [req.params.projectId];

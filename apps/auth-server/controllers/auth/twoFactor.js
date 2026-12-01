@@ -58,10 +58,13 @@ exports.index = (req, res, next) => {
 exports.post = async (req, res, next) => {
   const verified = twofactor.verifyToken(
     req.user.twoFactorToken,
-    req.body.twoFactorToken
+    req.body.twoFactorToken,
+    1
   );
 
   if (verified) {
+    // A correct code clears the failure budget of this user
+    if (req.twoFactorLimiter) req.twoFactorLimiter.resetKey(req.twoFactorKey);
     try {
       clientAuth.setClientAuth(req.session, req.client, {
         twoFactorValid: true,

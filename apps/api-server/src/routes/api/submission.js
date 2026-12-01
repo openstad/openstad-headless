@@ -13,6 +13,8 @@ const {
   removeSpamMetaFields,
 } = require('../../services/spam-detector');
 
+const SINGLE_EMAIL = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
+
 let router = express.Router({ mergeParams: true });
 
 router
@@ -119,19 +121,25 @@ router
       req.isSpamSubmission = false;
     }
 
+    const widgetId = req.body.widgetId || null;
+    if (widgetId !== null && !/^[1-9]\d*$/.test(String(widgetId))) {
+      return next(createError(400, 'Invalid widgetId'));
+    }
+
     const sanitizedSubmittedData = removeSpamMetaFields(
       req.body.submittedData || {}
     );
     let data = {
       submittedData: sanitizedSubmittedData,
       projectId: req.params.projectId,
-      widgetId: req.body.widgetId || null,
+      widgetId: widgetId === null ? null : parseInt(widgetId, 10),
       userId: req.user.id,
       isSpam: req.isSpamSubmission,
     };
 
     req.sendConfirmationToUser = data.submittedData.confirmationUser || false;
-    req.userEmailAddress = data.submittedData.userEmailAddress || '';
+    // The recipient is read from the widget's configured email field later on.
+    req.submittedAnswers = { ...data.submittedData };
     req.sendConfirmationToAdmin = data.submittedData.confirmationAdmin || false;
     req.widgetId = data.widgetId;
 
@@ -151,29 +159,57 @@ router
       data.submittedData.ipAddress = hashedIp;
     }
 
-    db.Submission.authorizeData(data, 'create', req.user)
-      .create(data)
+    // The widget must exist and belong to this project.
+    const widgetCheck = data.widgetId
+      ? db.Widget.findOne({
+          where: { id: data.widgetId, projectId: req.params.projectId },
+          attributes: ['id'],
+        })
+      : Promise.resolve(true);
+
+    widgetCheck
+      .then((widget) => {
+        if (!widget) throw createError(400, 'Invalid widgetId');
+        return db.Submission.authorizeData(data, 'create', req.user).create(
+          data
+        );
+      })
       .then((result) => {
         // Fresh instance: serialize against the requesting user explicitly.
         res.json(result.toJSON(req.user));
         req.results = result;
         return next();
-      });
+      })
+      .catch(next);
   })
   .post(async function (req, res, next) {
     if (req.isSpamSubmission) return next();
 
-    const sendConfirmationToUser = req.sendConfirmationToUser;
-    const userEmailAddress = req.userEmailAddress;
     const sendConfirmationToAdmin = req.sendConfirmationToAdmin;
 
-    if (sendConfirmationToAdmin) {
-      // recipients come from the widget config; the request must not pick them
-      const widget = req.widgetId
+    // Recipients and switches come from the widget config; the request must not pick them
+    const widget =
+      (req.sendConfirmationToUser || sendConfirmationToAdmin) && req.widgetId
         ? await db.Widget.findOne({
             where: { id: req.widgetId, projectId: req.project.id },
+          }).catch((err) => {
+            // Response is already sent; log instead of rejecting unhandled.
+            console.error('Error loading widget for submission:', err);
+            return null;
           })
         : null;
+    const sendConfirmationToUser =
+      req.sendConfirmationToUser &&
+      widget?.config?.confirmation?.confirmationUser === true;
+    const emailField = widget?.config?.confirmation?.userEmailAddress;
+    const answer = emailField ? req.submittedAnswers?.[emailField] : '';
+    // Exactly one address: a comma-separated list would reach several recipients
+    const userEmailAddress =
+      typeof answer === 'string' && SINGLE_EMAIL.test(answer.trim())
+        ? answer.trim()
+        : '';
+
+    if (sendConfirmationToAdmin) {
       const overwriteEmailAddress =
         widget?.config?.confirmation?.overwriteEmailAddress || '';
       const emailReceivers = overwriteEmailAddress

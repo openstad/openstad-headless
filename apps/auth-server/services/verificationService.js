@@ -73,7 +73,8 @@ exports.sendVerification = async (
       headerImage: emailHeaderImage,
       logo: emailLogo,
       loginurl: generatedTokenUrl,
-      user,
+      // The template can be edited by project editors; never expose secrets.
+      user: { id: user.id, name: user.name, email: user.email },
       imagePath: process.env.EMAIL_ASSETS_URL,
     },
     transporterConfig,

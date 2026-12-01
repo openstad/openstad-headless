@@ -17,7 +17,10 @@ $.validator.addMethod(
         isValid = response.data === value;
       },
       contentType: 'application/json',
-      data: JSON.stringify({ codeId: value }),
+      data: JSON.stringify({
+        codeId: value,
+        clientId: $(element.form).find('input[name="clientId"]').val(),
+      }),
     });
     return isValid;
   },

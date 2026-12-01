@@ -5,6 +5,7 @@ import {
   buildIngressConfig,
   getCertificateConfig,
   normalizeProjectUrlForIngress,
+  ownsIngress,
 } from './checkHostStatusHelpers.js';
 
 // ---- Env helpers ----
@@ -177,5 +178,56 @@ describe('normalizeProjectUrlForIngress', () => {
       host: 'site.openstad.nl',
       hasPath: true,
     });
+  });
+});
+
+// ---- ownsIngress ----
+describe('ownsIngress', () => {
+  const ingress = (labels, host = 'a.example') => ({
+    metadata: { labels },
+    spec: { rules: [{ host }] },
+  });
+  const managed = { 'app.kubernetes.io/managed-by': 'Openstad' };
+  const helm = { 'app.kubernetes.io/managed-by': 'Helm' };
+
+  test('rejects ingresses not created by Openstad (e.g. Helm platform ingresses)', () => {
+    expect(ownsIngress(ingress(helm), 1, 'a.example')).toBe(false);
+    expect(ownsIngress(ingress(undefined), 1, 'a.example')).toBe(false);
+    expect(
+      ownsIngress(
+        ingress({ ...helm, 'openstad.org/project-id': '1' }),
+        1,
+        'a.example'
+      )
+    ).toBe(false);
+  });
+
+  test('rejects an ingress that belongs to another project', () => {
+    expect(
+      ownsIngress(
+        ingress({ ...managed, 'openstad.org/project-id': '2' }),
+        1,
+        'a.example'
+      )
+    ).toBe(false);
+  });
+
+  test('accepts the own ingress, also after a url change', () => {
+    expect(
+      ownsIngress(
+        ingress({ ...managed, 'openstad.org/project-id': '1' }),
+        1,
+        'new.example'
+      )
+    ).toBe(true);
+  });
+
+  test('accepts a legacy Openstad ingress only when it serves the project host', () => {
+    expect(ownsIngress(ingress(managed), 1, 'a.example')).toBe(true);
+    expect(ownsIngress(ingress(managed), 1, 'other.example')).toBe(false);
+    expect(ownsIngress(ingress(managed), 1, undefined)).toBe(false);
+    expect(ownsIngress({ metadata: { labels: managed } }, 1, 'a.example')).toBe(
+      false
+    );
   });
 });

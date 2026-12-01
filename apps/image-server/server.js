@@ -27,6 +27,9 @@ const {
   createFilename,
   sanitizeFileName,
   getFileUrl,
+  isSafeImageFileName,
+  isSafeImageSteps,
+  isSafeDocumentPath,
 } = require('./utils');
 const {
   HEIC_EXTENSIONS,
@@ -375,6 +378,9 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
       ) {
         return res.status(400).send('Invalid image filename or path');
       }
+      if (!isSafeImageSteps(req.url.slice(stepsIndex + 3))) {
+        return res.status(400).send('Invalid image steps');
+      }
       req.url = '/images/' + req.url;
       return imageHandler(req, res);
     }
@@ -472,6 +478,18 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
     const fileNamePart =
       stepsIndex === -1 ? unsafePath : unsafePath.slice(0, stepsIndex);
     const steps = stepsIndex === -1 ? '' : unsafePath.slice(stepsIndex);
+
+    if (/\\|%5c/i.test(req.url)) {
+      return res.status(400).send('Invalid image filename or path');
+    }
+
+    // Keep the file name inside IMAGES_DIR and refuse unbounded step output
+    if (
+      !isSafeImageFileName(fileNamePart) ||
+      (stepsIndex !== -1 && !isSafeImageSteps(steps.slice(3)))
+    ) {
+      return res.status(400).send('Invalid image filename or path');
+    }
 
     if (path.basename(fileNamePart) === fileNamePart) {
       const imagesDir = process.env.IMAGES_DIR || 'images/';
@@ -588,7 +606,10 @@ app.get('/document/*', rateLimiter(), async function (req, res, next) {
       .normalize(req.url)
       .replace(/^(\.\.(\/|\\|$))+/, '')
       .replace(/^\/+/, '');
-    if (sanitizedPath.includes('..')) {
+    if (
+      sanitizedPath.includes('..') ||
+      !isSafeDocumentPath(sanitizedPath, getPublicS3BaseUrl())
+    ) {
       return res.status(403).send('Forbidden');
     }
     const extension = sanitizedPath.split('.').pop().toLowerCase();

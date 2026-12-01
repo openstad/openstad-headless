@@ -8,6 +8,7 @@ const createError = require('http-errors');
 
 const getWidgetSettings = require('./widget-settings');
 const getDefaultConfig = require('./widget-default-config');
+const { pinServerConfig } = getDefaultConfig;
 const widgetDefinitions = getWidgetSettings();
 
 const { getWidgetJavascriptOutput } = require('./widget-output');
@@ -266,6 +267,7 @@ function setConfigsToOutput(
     { widgetId }
   );
 
+  pinServerConfig(config, defaultConfig);
   config = JSON.stringify(config);
 
   return getWidgetJavascriptOutput(

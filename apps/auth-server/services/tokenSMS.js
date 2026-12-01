@@ -1,5 +1,6 @@
 const Promise = require('bluebird');
 const db = require('../db');
+const hashPhoneNumber = require('../utils/hashPhoneNumber');
 const generateSMSToken = require('../utils/generateSMSToken');
 
 exports.format = (client, user, redirectUrl) => {
@@ -8,6 +9,11 @@ exports.format = (client, user, redirectUrl) => {
 
     db.LoginToken.create({
       userId: user.id,
+      clientId: client.id,
+      authType: 'Phonenumber',
+      hashedPhoneNumber: user.phoneNumber
+        ? hashPhoneNumber(user.phoneNumber)
+        : null,
       token: token,
       valid: true,
     })

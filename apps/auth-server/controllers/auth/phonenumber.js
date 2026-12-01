@@ -5,7 +5,7 @@
 'use strict';
 
 const passport = require('passport');
-const crypto = require('crypto');
+const hashPhoneNumber = require('../../utils/hashPhoneNumber');
 const login = require('connect-ensure-login');
 const db = require('../../db');
 const authService = require('../../services/authService');
@@ -17,6 +17,7 @@ const verificationService = require('../../services/verificationService');
 const { logAuthEvent } = require('../../middleware/auditLog');
 const URL = require('url').URL;
 const clientAuth = require('../../utils/clientAuth');
+const normalizePhoneNumber = require('../../utils/normalizePhoneNumber');
 
 /**
  * Render the index.html or index-with-code.js depending on if query param has code or not
@@ -95,16 +96,6 @@ exports.login = (req, res) => {
  * Authenticate normal login = find or create user and send sms
  */
 
-const getSalt = () => process.env.PHONE_HASH_SALT || '';
-
-const hashPhoneNumber = (phoneNumber) => {
-  const salt = getSalt();
-  return crypto
-    .createHash('sha256')
-    .update(phoneNumber + salt)
-    .digest('hex');
-};
-
 //Todo: move these methods to the user service
 const createUser = async (phoneNumber) => {
   let hashedPhoneNumber = hashPhoneNumber(phoneNumber);
@@ -142,15 +133,8 @@ exports.postLogin = async (req, res, next) => {
 
   try {
     // phoneNumber
-    let phoneNumber = req.body.phoneNumber;
-    phoneNumber = phoneNumber.replace(/^\+/, '00');
-    phoneNumber = phoneNumber.replace(/[	 \-]/g, '');
-    phoneNumber = phoneNumber.replace(/^06/, '00316'); // default NL
-
-    if (!phoneNumber.match(/^[0-9]{7,16}$/))
-      throw new Error('Geen geldig telefoonnummer');
-
-    phoneNumber = phoneNumber.replace(/^00316/, '+316'); // default NL
+    const phoneNumber = normalizePhoneNumber(req.body.phoneNumber);
+    if (!phoneNumber) throw new Error('Geen geldig telefoonnummer');
 
     // find or create user
     let user = await getUser(phoneNumber);
@@ -172,6 +156,8 @@ exports.postLogin = async (req, res, next) => {
 
     // send sms
     req.user.phoneNumber = phoneNumber;
+    // The SMS code may only be redeemed in the session that requested it
+    req.session.smsPhoneHash = hashPhoneNumber(phoneNumber);
     await verificationService.sendSMS(req.user, req.client);
     req.flash('success', {
       msg: 'Een SMS met een code is verstuurd naar ' + phoneNumber,

@@ -2,6 +2,15 @@ const db = require('../db');
 const generateCode = require('../utils/generateCode');
 const Tasks = require('../memoryStorage/tasks');
 const { isAdminClient } = require('./admin');
+const rateLimiter = require('@openstad-headless/lib/rateLimiter');
+
+// The validation endpoint answers whether a code exists, so cap guessing per IP.
+// Internal (api-server) calls come from a private IP and are skipped by the limiter.
+exports.validateLimiter = rateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { data: null },
+});
 
 exports.withAll = (req, res, next) => {
   const limit = req.query.limit ? parseInt(req.query.limit, 10) : 1000;
@@ -29,16 +38,30 @@ exports.withAll = (req, res, next) => {
     });
 };
 
-exports.validate = (req, res, next) => {
-  const codeId = req.body.codeId ? req.body.codeId : req.params.codeId;
+// Only a plain string code that belongs to the given client counts.
+exports.codeExistsForClient = async (code, clientDbId) => {
+  if (typeof code !== 'string' || !code || !clientDbId) return false;
+  const codeObj = await db.AccessCode.findOne({
+    where: { code, clientId: clientDbId, deletedAt: null },
+  });
+  return !!codeObj;
+};
 
-  db.AccessCode.findOne({ where: { code: codeId, deletedAt: null } })
-    .then((codeObj) => {
-      res.json({ data: codeObj?.code });
-    })
-    .catch((err) => {
-      res.json({ data: null });
-    });
+exports.validate = async (req, res, next) => {
+  const codeId = req.body.codeId ? req.body.codeId : req.params.codeId;
+  const clientId = req.body.clientId;
+
+  try {
+    if (typeof codeId !== 'string' || typeof clientId !== 'string') {
+      return res.json({ data: null });
+    }
+
+    const client = await db.Client.findOne({ where: { clientId } });
+    const exists = await exports.codeExistsForClient(codeId, client?.id);
+    res.json({ data: exists ? codeId : null });
+  } catch (err) {
+    res.json({ data: null });
+  }
 };
 
 exports.create = async (req, res, next) => {

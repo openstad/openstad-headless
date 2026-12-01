@@ -8,6 +8,14 @@ export function elipsize(value: string, maxLength: number) {
   return value;
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 function truncateNode(
   node: Node,
   maxLength: number,
@@ -19,10 +27,10 @@ function truncateNode(
     const text = node.nodeValue || '';
     if (currentLength.value + text.length > maxLength) {
       truncatedHTML +=
-        text.substring(0, maxLength - currentLength.value) + '...';
+        escapeHtml(text.substring(0, maxLength - currentLength.value)) + '...';
       currentLength.value = maxLength;
     } else {
-      truncatedHTML += text;
+      truncatedHTML += escapeHtml(text);
       currentLength.value += text.length;
     }
   } else if (node.nodeType === Node.ELEMENT_NODE) {
@@ -32,7 +40,7 @@ function truncateNode(
 
     for (let i = 0; i < element.attributes.length; i++) {
       const attr = element.attributes[i];
-      truncatedHTML += ` ${attr.name}="${attr.value}"`;
+      truncatedHTML += ` ${attr.name}="${escapeHtml(attr.value)}"`;
     }
     truncatedHTML += '>';
 

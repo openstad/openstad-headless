@@ -10,6 +10,7 @@ import { MapPropsType } from '@openstad-headless/leaflet-map/src/types';
 import { ResourceDetailMapWidgetProps } from '@openstad-headless/leaflet-map/src/types/resource-detail-map-widget-props';
 import { ResourceOverviewMapWidgetProps } from '@openstad-headless/leaflet-map/src/types/resource-overview-map-widget-props';
 import { getResourceId } from '@openstad-headless/lib/get-resource-id';
+import { getHashBackPath } from '@openstad-headless/lib/hash-back-path';
 import { humanizeDate } from '@openstad-headless/lib/humanize-date';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
@@ -380,12 +381,7 @@ function ResourceDetail({
 
   const getPageHash = () => {
     if (window.location.hash.includes('#doc')) {
-      let url =
-        '/' +
-        window.location.hash.split('=')[1] +
-        (window.location.hash.split('=')[2] !== undefined
-          ? '=' + window.location.hash.split('=')[2]
-          : '');
+      let url = getHashBackPath(window.location.hash);
 
       if (backUrlIdRelativePath) {
         const backUrlId = getIdFromHash();
@@ -394,6 +390,8 @@ function ResourceDetail({
           url = backUrlIdRelativePath.replace('[id]', backUrlId);
         }
       }
+
+      if (!url) return null;
 
       return (
         <div className="back-url">

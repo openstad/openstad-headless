@@ -43,7 +43,11 @@ router
         },
       });
 
-      // console.log('FOUND: ', openStadUser && openStadUser.id);
+      if (!openStadUser && !req.project?.config?.users?.canCreateNewUsers)
+        throw createError(
+          403,
+          'Users mogen niet aangemaakt worden op deze project'
+        );
 
       openStadUser = await db.User.upsert({
         ...mappedUserData,
@@ -203,7 +207,7 @@ router
       })
       .catch((err) => {
         console.log(err);
-        throw createError(401, 'Login niet gelukt');
+        return next(createError(401, 'Login niet gelukt'));
       });
   })
   .get(async function (req, res, next) {
@@ -214,7 +218,7 @@ router
         accessToken: req.userAccessToken,
       });
     } catch (err) {
-      throw createError(err);
+      return next(createError(401, 'Login niet gelukt'));
     }
     return next();
   })

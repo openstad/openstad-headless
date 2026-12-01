@@ -12,6 +12,12 @@ const { escapeHtml, escapeAttr, stripHtml } = require('./pdf-service');
 const SKIPPED_ANSWER = 'skipped';
 const SKIPPED_LABEL = 'Overgeslagen';
 
+// Notification data ids come from the request; only use rows of the
+// notification's own project.
+function inProject(row, projectId) {
+  return row && String(row.projectId) === String(projectId) ? row : null;
+}
+
 function choiceLabel(id, index) {
   const number = Number(id);
   return `Keuze ${Number.isFinite(number) ? number + 1 : index + 1}`;
@@ -197,12 +203,15 @@ function buildQAHtmlTable(questionsAndAnswers) {
 async function processResourceQA(instance, db) {
   const result = { htmlContent: '', questionsAndAnswers: [], widgetItems: [] };
 
-  const resource = await db.Resource.findByPk(instance.data.resourceId, {
-    include: [{ model: db.Tag, attributes: ['name', 'type'] }],
-  });
+  const resource = inProject(
+    await db.Resource.findByPk(instance.data.resourceId, {
+      include: [{ model: db.Tag, attributes: ['name', 'type'] }],
+    }),
+    instance.projectId
+  );
 
   const widget = resource
-    ? await db.Widget.findByPk(resource.widgetId)
+    ? inProject(await db.Widget.findByPk(resource.widgetId), instance.projectId)
     : instance.widgetId || null;
 
   if (!widget || !widget.dataValues.config || !widget.dataValues.config.items) {
@@ -247,10 +256,16 @@ async function processResourceQA(instance, db) {
 async function processSubmissionQA(instance, db) {
   const result = { htmlContent: '', questionsAndAnswers: [] };
 
-  const submission = await db.Submission.findByPk(instance.data.submissionId);
+  const submission = inProject(
+    await db.Submission.findByPk(instance.data.submissionId),
+    instance.projectId
+  );
 
   const widget = instance.data.widgetId
-    ? await db.Widget.findByPk(instance.data.widgetId)
+    ? inProject(
+        await db.Widget.findByPk(instance.data.widgetId),
+        instance.projectId
+      )
     : null;
 
   if (
@@ -294,6 +309,7 @@ async function processSubmissionQA(instance, db) {
 module.exports = {
   processResourceQA,
   processSubmissionQA,
+  inProject,
   transformAnswer,
   buildQAHtmlTable,
 };

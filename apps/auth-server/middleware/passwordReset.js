@@ -3,6 +3,11 @@ const db = require('../db');
 exports.validate = (req, res, next) => {
   const queryToken = req.query.token ? req.query.token : req.body.token;
 
+  // Only accept a single string value, never a list of candidate tokens
+  if (typeof queryToken !== 'string' || !queryToken) {
+    return next(new Error('No token found'));
+  }
+
   /**
    * Only select tokens that are younger then 60 min
    */

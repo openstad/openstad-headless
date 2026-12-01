@@ -32,6 +32,18 @@ function createApp() {
   return app;
 }
 
+describe('digest-login returnTo handling', () => {
+  it.each(['%25', '%E0%A4%A'])(
+    'responds 400 for malformed returnTo %s',
+    async (returnTo) => {
+      const res = await request(createApp()).get(
+        `/project/4/digest-login?returnTo=${returnTo}`
+      );
+      expect(res.status).toBe(400);
+    }
+  );
+});
+
 describe('GET digest-login', () => {
   it('answers 403 instead of crashing when the auth code is missing', async () => {
     const res = await request(createApp())

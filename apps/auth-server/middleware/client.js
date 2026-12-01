@@ -5,8 +5,10 @@ const privilegedRoles = require('../config/roles').privilegedRoles;
 const defaultRole = require('../config/roles').defaultRole;
 const getClientIdFromRequest = require('../utils/getClientIdFromRequest');
 const configAuthTypes = require('../config/auth.js').types;
+const configAdminTypes = require('../config/auth.js').adminTypes;
 const clientAuth = require('../utils/clientAuth');
 const { validateRedirectUri } = require('../utils/redirectUri');
+const { codeExistsForClient } = require('./access-code');
 
 exports.withAll = (req, res, next) => {
   db.Client.findAll()
@@ -135,11 +137,15 @@ exports.validate = (req, res, next) => {
     throw new Error('No auth types selected');
   }
 
+  // The privileged route only opens the admin login methods, never the others
+  const isAdminType = configAdminTypes.some(
+    (type) => type.key === req.authType
+  );
+
   /**
-   * Check if auth type is allowed for client
-   * This is only for cosmetics, the safe checks are done in the handling
+   * Check if auth type is allowed for client, on display and on submission
    */
-  if (!isPriviligedRoute && !allowedType && req.method === 'GET') {
+  if (!(isPriviligedRoute && isAdminType) && !allowedType) {
     throw new Error('Auth types not allowed');
   }
 
@@ -153,7 +159,32 @@ exports.validate = (req, res, next) => {
 // yet on another site sms is required
 // we still have checks to ensure that, but this is an extra security check on that
 // in future it would be great to add something like "user requirements" to  a site
-exports.checkIfAccessTokenBelongToCurrentClient = async (req, res, next) => {
+exports.checkIfAccessTokenBelongToCurrentClient = (req, res, next) => {
+  const tokenClientId = req.authInfo?.clientID;
+
+  if (
+    tokenClientId == null ||
+    !req.client ||
+    Number(tokenClientId) !== Number(req.client.id)
+  ) {
+    return res.status(401).json({ error: 'invalid_token' });
+  }
+
+  return next();
+};
+
+// The per-client gates run against req.client (resolved from clientId first), while
+// oauth2orize issues the code for client_id; both must refer to the same client.
+exports.checkOAuthClientMatchesCurrentClient = (req, res, next) => {
+  const oauthClientId = req.query?.client_id;
+
+  if (
+    oauthClientId !== undefined &&
+    (!req.client || oauthClientId !== req.client.clientId)
+  ) {
+    return res.status(400).json({ error: 'invalid_client' });
+  }
+
   return next();
 };
 
@@ -286,7 +317,7 @@ exports.check2FA = (req, res, next) => {
 /**
  * Check if required fields is set
  */
-exports.checkRequiredUserFields = (req, res, next) => {
+exports.checkRequiredUserFields = async (req, res, next) => {
   const requiredFields = req.client.requiredUserFields;
   const user = req.user;
   let error;
@@ -320,6 +351,19 @@ exports.checkRequiredUserFields = (req, res, next) => {
       // if at least one required field is empty, set to error
       error = error || !req.user[field];
     });
+  }
+
+  // A stored access code only counts while it is a valid code of this client;
+  // otherwise clear it so the required-fields form asks for it again.
+  if (!error && requiredFields && requiredFields.includes('accessCode')) {
+    try {
+      if (!(await codeExistsForClient(user.accessCode, req.client.id))) {
+        await user.update({ accessCode: null });
+        error = true;
+      }
+    } catch (err) {
+      return next(err);
+    }
   }
 
   // if error redirect to register

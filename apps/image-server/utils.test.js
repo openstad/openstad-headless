@@ -4,6 +4,9 @@ import {
   ALLOWED_IMAGE_EXTENSIONS,
   createFilename,
   isAllowedImageUpload,
+  isSafeDocumentPath,
+  isSafeImageFileName,
+  isSafeImageSteps,
   sanitizeFileName,
 } from './utils';
 
@@ -75,4 +78,66 @@ test('isAllowedImageUpload rejects non image mime types', () => {
   expect(isAllowedImageUpload('script.jpg', 'application/javascript')).toBe(
     false
   );
+});
+
+test('isSafeImageFileName rejects traversal in any encoding', () => {
+  for (const name of [
+    '..',
+    '%2e%2e/x.json',
+    '%2E%2E',
+    '../x.json',
+    '/abs/x.json',
+    'a/b.jpg',
+    'a%5Cb.jpg',
+    '%2e%2e%5cx',
+    'a%00.jpg',
+    '%zz',
+    '',
+  ]) {
+    expect(isSafeImageFileName(name), name).toBe(false);
+  }
+  expect(isSafeImageFileName('photo-1_a.jpg')).toBe(true);
+  expect(isSafeImageFileName('my%20photo.jpg?cache=false')).toBe(true);
+});
+
+test('isSafeImageSteps rejects raw output and oversized extend', () => {
+  expect(isSafeImageSteps('rs=w:350,h:250')).toBe(true);
+  expect(isSafeImageSteps('cr=l:10%25,t:10%25,w:50%25,h:50%25')).toBe(true);
+  expect(isSafeImageSteps('exd=t:10,b:10/fm=f:webp')).toBe(true);
+  expect(isSafeImageSteps('fm=f:raw')).toBe(false);
+  expect(isSafeImageSteps('rs=w:10/fm=f:RAW')).toBe(false);
+  expect(isSafeImageSteps('%66m=f:raw')).toBe(false);
+  expect(isSafeImageSteps('exd=t:100000,b:100000')).toBe(false);
+  expect(isSafeImageSteps('exd=t:2000,b:2000')).toBe(false);
+  expect(isSafeImageSteps('exd=l:3000,r:900')).toBe(false);
+  expect(isSafeImageSteps('exd=t:-5')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1/exd=t:1e9')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1\\fm=f:raw')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1%5Cfm=f:raw')).toBe(false);
+  expect(isSafeImageSteps('rs=w:1%5cexd=t:9999')).toBe(false);
+});
+
+test('isSafeDocumentPath rejects percent-encoded dot-dot segments', () => {
+  for (const p of [
+    '%2e%2e/x.pdf',
+    '%2E%2e/x.pdf',
+    '.%2e/x.pdf',
+    'a/%2e%2e/x.pdf',
+    '..%2fx.pdf',
+    '%2e%2e%5cx.pdf',
+    '%zz',
+    'a#/../x.pdf',
+    'a%23b.pdf',
+  ]) {
+    expect(isSafeDocumentPath(p), p).toBe(false);
+  }
+  expect(isSafeDocumentPath('report-1.pdf')).toBe(true);
+  expect(isSafeDocumentPath('my%20file.pdf')).toBe(true);
+  expect(isSafeDocumentPath('x.pdf', 'https://b.s3.example.com')).toBe(true);
+  expect(isSafeDocumentPath('x.pdf', 'https://s3.example.com/bucket')).toBe(
+    true
+  );
+  expect(
+    isSafeDocumentPath('%2e%2e/x.pdf', 'https://s3.example.com/bucket')
+  ).toBe(false);
 });

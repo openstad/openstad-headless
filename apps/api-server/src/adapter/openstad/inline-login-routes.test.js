@@ -238,6 +238,35 @@ describe('uniqueCodeLogin', () => {
     expect((await call(routes.uniqueCodeLogin, {})).status).toBe(400);
   });
 
+  it('rejects a code that is not a single string', async () => {
+    const login = vi.spyOn(service, 'loginWithUniqueCode');
+
+    const { status } = await call(routes.uniqueCodeLogin, { code: ['A', 'B'] });
+
+    expect(status).toBe(400);
+    expect(login).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, 'auth_type_not_allowed'],
+    [409, 'privileged_login_required'],
+  ])(
+    'sends the widget to the regular login when the auth server answers %s',
+    async (authStatus, error) => {
+      vi.spyOn(service, 'loginWithUniqueCode').mockResolvedValue({
+        status: authStatus,
+        data: { error },
+      });
+
+      const { status, body } = await call(routes.uniqueCodeLogin, {
+        code: 'X',
+      });
+
+      expect(status).toBe(409);
+      expect(body).toEqual({ status: error });
+    }
+  );
+
   it('maps an unknown code to 401 and passes the lockout through as 429', async () => {
     const login = vi
       .spyOn(service, 'loginWithUniqueCode')

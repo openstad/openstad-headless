@@ -2,7 +2,6 @@ const express = require('express');
 const router = express.Router({ mergeParams: true });
 const auth = require('../../middleware/sequelize-authorization-middleware');
 const db = require('../../db');
-const sanitize = require('../../util/sanitize');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const getWidgetSettings = require('../widget/widget-settings');
 const createError = require('http-errors');
@@ -42,46 +41,58 @@ router
   .post(auth.can('Widget', 'create'))
   .post(auth.useReqUser)
   .post(rateLimiter(), async function (req, res, next) {
-    const widget = req.body;
-    const projectId = req.params.projectId;
-    // Get the project to generate default config
-    const project = await db.Project.scope('includeAreas').findOne({
-      where: { id: projectId },
-    });
-
-    if (!project) {
-      return next(new Error('Project not found'));
-    }
-
-    // Get widget settings and generate default config
-    const widgetSettings = getWidgetSettings();
-    const widgetDefinition = widgetSettings[widget.type];
-
-    if (!widgetDefinition) {
-      return next(new Error('Invalid widget type'));
-    }
-
-    let widgetConfig = {};
     try {
-      // Clone to avoid mutating the shared widget definition object.
-      widgetConfig = JSON.parse(
-        JSON.stringify(widgetDefinition.defaultConfig || {})
-      );
-      if (widgetConfig && typeof widgetConfig === 'object') {
-        widgetConfig.projectId = projectId;
+      const widget = req.body;
+      if (
+        typeof widget.description !== 'string' ||
+        !widget.description.trim() ||
+        widget.description.length > 255
+      ) {
+        return next(createError(400, 'Invalid widget description'));
       }
+
+      const projectId = req.params.projectId;
+      // Get the project to generate default config
+      const project = await db.Project.scope('includeAreas').findOne({
+        where: { id: projectId },
+      });
+
+      if (!project) {
+        return next(new Error('Project not found'));
+      }
+
+      // Get widget settings and generate default config
+      const widgetSettings = getWidgetSettings();
+      const widgetDefinition = widgetSettings[widget.type];
+
+      if (!widgetDefinition) {
+        return next(new Error('Invalid widget type'));
+      }
+
+      let widgetConfig = {};
+      try {
+        // Clone to avoid mutating the shared widget definition object.
+        widgetConfig = JSON.parse(
+          JSON.stringify(widgetDefinition.defaultConfig || {})
+        );
+        if (widgetConfig && typeof widgetConfig === 'object') {
+          widgetConfig.projectId = projectId;
+        }
+      } catch (err) {
+        console.log('Error generating widget config', err);
+      }
+
+      const createdWidget = await db.Widget.create({
+        projectId,
+        description: widget.description,
+        type: widget.type,
+        config: widgetConfig,
+      });
+
+      return res.json(createdWidget);
     } catch (err) {
-      console.log('Error generating widget config', err);
+      return next(err);
     }
-
-    const createdWidget = await db.Widget.create({
-      projectId,
-      description: widget.description,
-      type: widget.type,
-      config: widgetConfig,
-    });
-
-    return res.json(createdWidget);
   });
 
 // Multiple widget routes
@@ -222,12 +233,6 @@ router
 
       const config = { ...widget.config, ...(req.body?.config || {}) };
       const description = req.body?.description ?? widget.description;
-      const typesToSanitize = ['rawresource', 'resourceoverview'];
-
-      if (typesToSanitize.includes(widget.type) && config.rawInput) {
-        config.rawInput = sanitize.rawInput(config.rawInput);
-      }
-
       const result = await db.sequelize.transaction(async (transaction) => {
         const updated = await widget.update(
           { config, description },
