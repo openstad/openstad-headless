@@ -51,11 +51,13 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     displaySearchText: 'Zoektekst weergeven',
     displaySorting: 'Sorteeropties weergeven',
     displayTagFilters: 'Filteren op tags weergeven?',
+    enableResourceVoteLink: 'Stemlinks per inzending gebruiken',
     filterBehavior: 'Kies de manier waarop je de filters wilt combineren',
     headingLevel: 'Kopniveau van de titel',
     hideReadMore: "Verberg de 'lees meer' knop bij de inzendingen?",
     hideTagsForResources: 'Verberg tags bij de inzendingen',
     itemsPerPage: 'Hoeveelheid items per pagina',
+    minResourcesRemainingTitle: "'Kies nog minimaal' tekst",
     newsLetterLink: 'Nieuws brief link',
     newsLetterTitle: 'Nieuws brief titel tekst',
     notEnoughBudgetText: 'Onbeschikbare buttons',
@@ -74,6 +76,7 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     searchPlaceholder: 'Tekst voor zoekveld placeholder',
     showConfetti: 'Toon confetti na het stemmen',
     showInfoMenu: 'Weergeef teller met informatie',
+    showMinResourcesRemaining: "Toon 'Kies nog minimaal' in de teller",
     showNewsletterButton:
       'Wordt de nieuwsbrief knop weergegeven na het stemmen?',
     showOriginalResource: 'Weergeef de URL van de originele inzending',
@@ -492,6 +495,7 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     displayTimeline: 'Tijdlijn weergeven',
     displayTitle: 'Titel weergeven',
     displayUser: 'Gebruiker weergeven',
+    displayVoteLinkButton: 'Toon een knop naar de stempagina',
     documentsDesc:
       'Welke beschrijving moet er boven de download knop(pen) komen?',
     documentsTitle: 'Welke titel moet er boven de download knop(pen) komen?',
@@ -502,6 +506,9 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     selectedSocialShareOptions: 'Gedeelde social media opties',
     urlWithResourceFormForEditing:
       'Wat is de URL van de pagina waar het formulier staat?',
+    voteLinkButtonText: 'Tekst op de knop',
+    voteLinkPageUrl: 'Wat is de URL van de pagina met de begrootmodule?',
+    voteLinkTitle: 'Titel boven de knop',
   },
   resourcedetailmap: {
     resourceId: 'Koppel aan een specifieke inzending',

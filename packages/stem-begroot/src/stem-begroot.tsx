@@ -2,6 +2,10 @@
 import DataStore from '@openstad-headless/data-store/src';
 import { canLikeResource, hasRole } from '@openstad-headless/lib';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
+import {
+  RESOURCE_VOTE_LINK_PARAM,
+  getResourceIdFromVoteLink,
+} from '@openstad-headless/lib/resource-vote-link';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
 import type { BaseProps, ProjectSettingProps } from '@openstad-headless/types';
 import {
@@ -33,6 +37,7 @@ import React, {
 import NotificationProvider from '../../lib/NotificationProvider/notification-provider';
 import NotificationService from '../../lib/NotificationProvider/notification-service';
 import { BudgetUsedList } from './reuseables/used-budget-component';
+import { VoteLinkBanner, VoteLinkResult } from './reuseables/vote-link-banner';
 import './stem-begroot.css';
 import { StemBegrootBudgetList } from './step-1/begroot-budget-list/stem-begroot-budget-list';
 import { StemBegrootResourceDetailDialog } from './step-1/begroot-detail-dialog/stem-begroot-detail-dialog';
@@ -41,6 +46,10 @@ import { BegrotenSelectedOverview } from './step-2/selected-overview';
 import { Step3 } from './step-3';
 import { Step3Success } from './step-3-success';
 import { Step4 } from './step-4';
+import {
+  decideVoteLinkOutcome,
+  removeVoteLinkParamFromUrl,
+} from './utils/resource-vote-link';
 import { createSelectedResourcesStorage } from './utils/selected-resources-storage';
 import { buildTagGroups } from './utils/tag-groups';
 import { createVoteCompletedStorage } from './utils/vote-completed-storage';
@@ -131,6 +140,9 @@ export type StemBegrootWidgetProps = BaseProps &
     displayModBreak?: boolean;
     randomSortRotationMs?: number;
     showConfetti?: boolean;
+    enableResourceVoteLink?: boolean;
+    showMinResourcesRemaining?: boolean;
+    minResourcesRemainingTitle?: string;
   };
 
 function StemBegroot({
@@ -187,10 +199,17 @@ function StemBegroot({
     type: '',
   });
 
-  async function fetchResourcesByIds(ids: number[]): Promise<any[]> {
+  async function fetchResourcesByIds(
+    ids: number[],
+    filters: { tags?: number[]; statuses?: number[] } = {}
+  ): Promise<any[]> {
     if (!ids.length || !props.api?.url) return [];
     const params = new URLSearchParams();
     ids.forEach((id) => params.append('ids', String(id)));
+    (filters.tags || []).forEach((id) => params.append('tags', String(id)));
+    (filters.statuses || []).forEach((id) =>
+      params.append('statuses', String(id))
+    );
     params.append('noPagination', 'true');
     params.append('includeTags', '1');
     try {
@@ -474,6 +493,58 @@ function StemBegroot({
       selectedResourcesStorage.setSelectedResources(selectedResources);
     }
   }, [selectedResources, selectedResourcesStorage, props.votes.voteType]);
+
+  const voteLinkEnabled = !!props.enableResourceVoteLink && !isPerTagVoting;
+  const [voteLinkResult, setVoteLinkResult] = useState<VoteLinkResult | null>(
+    null
+  );
+  const voteLinkHandledRef = useRef(false);
+  const currentStepRef = useRef(currentStep);
+  currentStepRef.current = currentStep;
+  const selectedResourcesRef = useRef(selectedResources);
+  selectedResourcesRef.current = selectedResources;
+
+  useEffect(() => {
+    if (!voteLinkEnabled || voteLinkHandledRef.current) return;
+    if (pendingUuidFromUrl) return;
+
+    const resourceId = getResourceIdFromVoteLink(window.location.search);
+    if (!resourceId) return;
+
+    voteLinkHandledRef.current = true;
+    // So a reload or the login redirect doesn't re-add a resource the voter removed.
+    removeVoteLinkParamFromUrl(RESOURCE_VOTE_LINK_PARAM);
+
+    fetchResourcesByIds([resourceId], {
+      tags: tagIdsToLimitResourcesTo,
+      statuses: statusIdsToLimitResourcesTo,
+    }).then((records) => {
+      if (currentStepRef.current !== 0) return;
+
+      const resource =
+        records.find((r: { id: number }) => r.id === resourceId) || null;
+      const outcome = decideVoteLinkOutcome({
+        resource,
+        selectedResources: selectedResourcesRef.current,
+        voteType: props.votes.voteType,
+        maxBudget: props.votes.maxBudget,
+        maxResources: props.votes.maxResources,
+      });
+
+      if (outcome === 'added' && resource) {
+        console.log(
+          `[stem-begroot] stemlink: resource=${resourceId} added to selection`
+        );
+        votePendingStorage.clearAllVotePending();
+        selectedResourcesStorage.clearSelectedResources();
+        setSelectedResources((prev) =>
+          prev.some((r) => r.id === resource.id) ? prev : [...prev, resource]
+        );
+      }
+
+      setVoteLinkResult({ outcome, resource });
+    });
+  }, [voteLinkEnabled]);
 
   useEffect(() => {
     if (props.isSimpleView && currentStep === 1 && lastStep > currentStep) {
@@ -1216,6 +1287,25 @@ function StemBegroot({
     );
   }, [activeTagTab]);
 
+  const voteLinkResourceId = voteLinkResult?.resource?.id;
+  const showVoteLinkResult =
+    currentStep === 0 &&
+    !!voteLinkResult &&
+    !(
+      (voteLinkResult.outcome === 'added' ||
+        voteLinkResult.outcome === 'alreadySelected') &&
+      !selectedResources.some((r) => r.id === voteLinkResourceId)
+    );
+  const voteLinkResourceIndex = voteLinkResourceId
+    ? resourcesToUse.findIndex(
+        (r: { id: number }) => r.id === voteLinkResourceId
+      )
+    : -1;
+
+  const minRemainingTitle = props.showMinResourcesRemaining
+    ? props.minResourcesRemainingTitle || 'Kies nog minimaal'
+    : '';
+
   return (
     <>
       <StemBegrootResourceDetailDialog
@@ -1306,6 +1396,21 @@ function StemBegroot({
         </div>
         <Spacer size={1} />
 
+        {voteLinkEnabled ? (
+          <VoteLinkBanner
+            result={showVoteLinkResult ? voteLinkResult : null}
+            voteType={props.votes.voteType}
+            onOpenResource={
+              voteLinkResourceIndex > -1
+                ? () => {
+                    setResourceDetailIndex(voteLinkResourceIndex);
+                    setOpenDetailDialog(true);
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+
         {(props.votes.voteType === 'budgeting' ||
           props?.votes?.voteType === 'budgetingPerTag') &&
         currentStep !== 4 ? (
@@ -1355,6 +1460,8 @@ function StemBegroot({
                 allResourceInList={resources?.records}
                 selectedResources={selectedResources}
                 maxNrOfResources={props.votes.maxResources || 0}
+                minNrOfResources={props.votes.minResources || 0}
+                minRemainingTitle={minRemainingTitle}
                 typeIsBudgeting={
                   props.votes.voteType === 'budgeting' ||
                   props.votes.voteType === 'budgetingPerTag'
@@ -1438,6 +1545,8 @@ function StemBegroot({
                 selectedResources={selectedResources}
                 maxBudget={props.votes.maxBudget}
                 maxNrOfResources={props.votes.maxResources || 0}
+                minNrOfResources={props.votes.minResources || 0}
+                minRemainingTitle={minRemainingTitle}
                 typeIsBudgeting={
                   props.votes.voteType === 'budgeting' ||
                   props.votes.voteType === 'budgetingPerTag'
