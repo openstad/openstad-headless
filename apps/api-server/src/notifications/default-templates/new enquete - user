@@ -5,7 +5,10 @@
   <mj-body background-color="#f6f6f7">
     <mj-section background-color="#ffffff" padding="20px">
       <mj-column>
-        <mj-text font-size="20px" color="#333333" font-family="Helvetica" align="center">
+        {% if logo %}
+        <mj-image src="{{ logo }}" width="150px"></mj-image>
+        {% endif %}
+        <mj-text font-size="20px" color="{{ styling.accentColor }}" font-family="Helvetica" align="center">
           Bedankt voor je Inzending
         </mj-text>
         <mj-divider border-color="#cccccc" border-width="1px"></mj-divider>
