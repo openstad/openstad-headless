@@ -72,6 +72,7 @@ const sourceJwt = (claims = {}) =>
   );
 
 beforeEach(() => {
+  delete process.env.MULTI_PROJECT_LOGIN;
   vi.spyOn(db.User, 'findOne').mockResolvedValue({
     id: 5,
     projectId: 1,
