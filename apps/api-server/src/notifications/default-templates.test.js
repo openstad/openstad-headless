@@ -235,6 +235,7 @@ describe.each([
   const data = {
     project: { name: 'Testproject' },
     enqueteContent: '<mj-text>Antwoord test ian</mj-text>',
+    styling: { accentColor: '#00325F' },
   };
 
   it('renders the submitted answers with a subject', async () => {
