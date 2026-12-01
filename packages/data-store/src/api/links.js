@@ -7,6 +7,7 @@ export default {
     exclude,
     limit,
     mine,
+    signal,
   }) {
     const params = new URLSearchParams(search ? { search } : {});
     if (mine) params.append('mine', '1');
@@ -16,7 +17,7 @@ export default {
     const url = `/api/project/${projectId}/link-options/${encodeURIComponent(
       source
     )}?${params.toString()}`;
-    return this.fetch(url);
+    return this.fetch(url, { signal });
   },
 
   fetchItems: async function ({ projectId, source, ids }) {
@@ -35,6 +36,11 @@ export default {
 
   fetchLinks: async function ({ projectId, resourceId }) {
     const url = `/api/project/${projectId}/resource/${resourceId}/links`;
+    return this.fetch(url);
+  },
+
+  fetchContactStatus: async function ({ projectId, resourceId }) {
+    const url = `/api/project/${projectId}/resource/${resourceId}/contact`;
     return this.fetch(url);
   },
 

@@ -67,17 +67,32 @@ const evaluateClientGates = ({
   return { ok: true };
 };
 
-const mintJwt = ({ authConfig, userId, role, projectId, pending = false }) => {
-  const payload = { userId, authProvider: authConfig.provider, projectId };
-  if (pending) payload.pending = true;
-
-  const expiresIn = pending
+const lifetimeFor = ({ role, pending, expiresIn }) => {
+  if (expiresIn !== undefined) return expiresIn;
+  return pending
     ? pendingJwtExpiresInSeconds
     : sessionDuration.getJwtExpiresInForRole(role);
+};
+
+const mintJwt = ({
+  authConfig,
+  userId,
+  role,
+  projectId,
+  pending = false,
+  expiresIn,
+  issuedAt,
+}) => {
+  const payload = { userId, authProvider: authConfig.provider, projectId };
+  if (pending) payload.pending = true;
+  if (issuedAt !== undefined) payload.iat = issuedAt;
 
   return new Promise((resolve, reject) => {
-    jwt.sign(payload, authConfig.jwtSecret, { expiresIn }, (err, token) =>
-      err ? reject(err) : resolve(token)
+    jwt.sign(
+      payload,
+      authConfig.jwtSecret,
+      { expiresIn: lifetimeFor({ role, pending, expiresIn }) },
+      (err, token) => (err ? reject(err) : resolve(token))
     );
   });
 };

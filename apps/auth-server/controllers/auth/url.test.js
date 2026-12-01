@@ -146,6 +146,26 @@ describe('url.postLogin (magic-login send path)', () => {
     );
   });
 
+  it('does not write the submitted e-mail onto an e-mail-less session user', async () => {
+    userFindOne.mockResolvedValue(null);
+    const created = { id: 2, email: 'victim@x.com' };
+    userCreate.mockResolvedValue(created);
+    const sessionUser = { id: 1, email: null, update: vi.fn() };
+    const req = makeReq({
+      body: { email: 'victim@x.com' },
+      user: sessionUser,
+    });
+
+    await url.postLogin(req, makeRes(), vi.fn());
+
+    expect(sessionUser.update).not.toHaveBeenCalled();
+    expect(sendVerification).toHaveBeenCalledWith(
+      created,
+      req.client,
+      expect.anything()
+    );
+  });
+
   it('refuses to create a user when canCreateNewUsers is false', async () => {
     userFindOne.mockResolvedValue(null);
     const req = makeReq({

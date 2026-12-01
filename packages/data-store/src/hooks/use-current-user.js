@@ -10,6 +10,11 @@ import {
   onAuthChange,
 } from '../../../lib/auth-broker';
 import { LocalStorage } from '../../../lib/local-storage';
+import {
+  exchangeLoginCode,
+  loginCodeProjectId,
+  stripLoginTokenFromUrl,
+} from '../login-code';
 
 const REVOKE_LOGINS_TIMEOUT_MS = 3000;
 
@@ -40,35 +45,23 @@ export function removeExpireOnCloseFromUrl(href) {
 export function consumeLoginTokenFromUrl({ search, projectId }) {
   const params = new URLSearchParams(search);
   const tokenProjectId = params.get('openstadprojectid');
-  let jwt = params.get('openstadlogintoken');
-  if (jwt && tokenProjectId && tokenProjectId !== String(projectId)) {
-    jwt = null;
-  }
-  if (!jwt) {
-    return { jwt: null, search };
+  const token = params.get('openstadlogintoken');
+  const codeProjectId = loginCodeProjectId(token);
+  const forThisProject =
+    !!token &&
+    (!tokenProjectId || tokenProjectId === String(projectId)) &&
+    (!codeProjectId || codeProjectId === String(projectId));
+  if (!forThisProject) {
+    return { code: null, ignored: false, search };
   }
   params.delete('openstadlogintoken');
   params.delete('openstadprojectid');
   const query = params.toString();
-  return { jwt, search: query ? `?${query}` : '' };
-}
-
-export function consumeLoginToken({ storage, projectId, location, history }) {
-  const pickup = consumeLoginTokenFromUrl({
-    search: location.search,
-    projectId,
-  });
-  if (!pickup.jwt) return null;
-
-  storage.set('openStadUser', { jwt: pickup.jwt });
-  markStoredLogin(projectId);
-  history.replaceState(
-    null,
-    '',
-    `${location.pathname}${pickup.search}${location.hash}`
-  );
-
-  return pickup.jwt;
+  return {
+    code: codeProjectId ? token : null,
+    ignored: !codeProjectId,
+    search: query ? `?${query}` : '',
+  };
 }
 
 export function pickInitialUser({ globalUser, propsUser, projectId }) {
@@ -148,15 +141,28 @@ export default function useCurrentUser(props) {
 
     const storage = new LocalStorage(props);
 
-    // jwt in url: use and remove from url
     const params = new URLSearchParams(window.location.search);
 
-    const freshLoginInUrl = !!consumeLoginTokenFromUrl({
+    const loginInUrl = consumeLoginTokenFromUrl({
       search: window.location.search,
       projectId,
-    }).jwt;
+    });
+    if (loginInUrl.ignored) {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${window.location.pathname}${loginInUrl.search}${window.location.hash}`
+      );
+      console.log(
+        '[osc-auth] login token in the url ignored, not a login code'
+      );
+    }
+    const freshLoginInUrl = !!loginInUrl.code;
     const logoutSignalCookie = multiProjectLogin && hasLogoutSignalCookie();
-    if (logoutSignalCookie && freshLoginInUrl) clearLogoutSignalCookie();
+    if (logoutSignalCookie && freshLoginInUrl) {
+      clearLogoutSignalCookie();
+      storage.destroy();
+    }
     const logoutSignalledByCms = logoutSignalCookie && !freshLoginInUrl;
     if (params.has('openstadlogout') || logoutSignalledByCms) {
       console.log('[osc-auth] logout detected, clearing session');
@@ -180,8 +186,10 @@ export default function useCurrentUser(props) {
       storage.remove('cmsUser');
       storage.remove('openStadUser');
       storage.remove('expireOnClose');
-      self.currentUser = null;
-      return {};
+      if (!freshLoginInUrl) {
+        self.currentUser = null;
+        return {};
+      }
     }
 
     // get user from props
@@ -204,15 +212,32 @@ export default function useCurrentUser(props) {
     }
 
     let jwt;
-    const jwtFromUrl = consumeLoginToken({
-      storage,
-      projectId,
-      location: window.location,
-      history: window.history,
-    });
+    let jwtFromUrl = null;
+    if (loginInUrl.code) {
+      const exchanged = await exchangeLoginCode({
+        apiUrl: self.api.apiUrl,
+        projectId,
+        code: loginInUrl.code,
+      });
+      stripLoginTokenFromUrl({
+        token: loginInUrl.code,
+        location: window.location,
+        history: window.history,
+      });
+      if (exchanged) {
+        jwtFromUrl = exchanged.jwt;
+        storage.set('openStadUser', { jwt: exchanged.jwt });
+        markStoredLogin(projectId);
+        if (exchanged.expireOnClose) {
+          activateExpireOnClose(storage);
+        }
+        console.log('[osc-auth] login code exchanged');
+      } else {
+        console.log('[osc-auth] login code not exchanged');
+      }
+    }
     if (jwtFromUrl) {
       jwt = jwtFromUrl;
-      console.log('[osc-auth] login token received from URL');
     }
 
     let cmsUser = {};

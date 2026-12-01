@@ -30,9 +30,9 @@ const {
 const getWidgetSettings = require('../routes/widget/widget-settings');
 
 const dup = require('../services/projectDuplication');
-const projectUsers = require('../services/projectUsers');
 const authClientSync = require('../services/authClientSync');
 const projectCertificates = require('../services/projectCertificates');
+const { INFRA_CONFIG_KEYS } = require('../services/checkHostStatusHelpers');
 
 const widgetDefinitions = getWidgetSettings();
 
@@ -437,6 +437,9 @@ async function prepareDuplicationPayload(req, res, next) {
   delete req.body.resources;
   delete req.body.resourceSettings;
   delete req.body.notificationTemplates;
+  if (!req.body.url) {
+    req.body.config = dup.clearInheritedSiteSettings(req.body.config);
+  }
   req.authProviderConfigForSync = {};
   if (isDuplicationPayload) {
     req.body.config = authClientSync.sanitizeAuthConfigForDuplication(
@@ -541,6 +544,11 @@ async function prepareDuplicationPayload(req, res, next) {
 }
 
 function createProjectRecord(req, res, next) {
+  // Create does not pass authorizeData, so drop the keys that select the
+  // managed Ingress and TLS secret here as well
+  if (req.body.config && !hasRole(req.user, 'superuser')) {
+    for (const key of INFRA_CONFIG_KEYS) delete req.body.config[key];
+  }
   db.Project.create(
     { emailConfig: {}, ...req.body },
     { skipDefaultStatuses: req.skipDefaultStatuses }
@@ -748,26 +756,56 @@ async function addCurrentUserAsAdmin(req, res, next) {
   });
 
   if (sourceUser && req.user) {
-    const authContext = await projectUsers.resolveAuthContext(project);
-    await projectUsers.upsertProjectUser(
-      sourceUser,
-      project,
-      undefined,
-      authContext
-    );
-  }
+    const userData = { ...sourceUser };
+    delete userData.id;
+    userData.projectId = project.id;
 
-  return next();
-}
+    const existingProjectUser = await db.User.findOne({
+      where: Sequelize.and(
+        {
+          idpUser: {
+            identifier:
+              sourceUser && sourceUser.idpUser && sourceUser.idpUser.identifier,
+            provider:
+              sourceUser && sourceUser.idpUser && sourceUser.idpUser.provider,
+          },
+        },
+        { projectId: project.id }
+      ),
+    });
 
-async function addAutoAdminUsers(req, res, next) {
-  // Give flagged admin-project users admin rights on the new project (#1738)
-  try {
-    const project = await db.Project.findOne({ where: { id: req.results.id } });
-    if (project) await projectUsers.addAutoAdminUsers(project);
-  } catch (err) {
-    // The project is already created; do not fail the request over this
-    console.error('Failed to add auto-admin users to new project:', err);
+    if (existingProjectUser) {
+      await existingProjectUser.update(userData);
+    } else {
+      await db.User.create(userData);
+    }
+
+    // Sync user role to auth server so user_roles entry is created
+    try {
+      const authConfig = await authSettings.config({
+        project,
+        useAuth: 'default',
+      });
+      const adapter = await authSettings.adapter({ authConfig });
+      if (
+        userData.idpUser &&
+        userData.idpUser.identifier &&
+        adapter.service.updateUser
+      ) {
+        await adapter.service.updateUser({
+          authConfig,
+          userData: {
+            id: userData.idpUser.identifier,
+            role: userData.role,
+          },
+        });
+      }
+    } catch (err) {
+      console.error(
+        'Failed to sync user role to auth server for new project:',
+        err
+      );
+    }
   }
 
   return next();
@@ -1290,7 +1328,6 @@ module.exports = {
   syncAuthProvidersAfterCreate,
   createDuplicatedData,
   addCurrentUserAsAdmin,
-  addAutoAdminUsers,
   publishNewProjectEvent,
   respondCreatedProject,
   // issues

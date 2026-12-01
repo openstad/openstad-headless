@@ -173,22 +173,7 @@ module.exports = {
     this.app.use(bodyParser.json({ limit: '10mb' }));
     this.app.use(bodyParser.urlencoded({ limit: '10mb', extended: true }));
     this.app.use(
-      methodOverride(function (req, res) {
-        var method;
-        if (req.body && req.body instanceof Object && '_method' in req.body) {
-          method = req.body._method;
-          delete req.body._method;
-        } else {
-          method =
-            req.get('X-HTTP-Method') ||
-            req.get('X-HTTP-Method-Override') ||
-            req.get('X-Method-Override');
-        }
-        if (method) {
-          log('method override: ' + method);
-        }
-        return method;
-      })
+      methodOverride(require('./middleware/method-override-getter'))
     );
   },
   _initSessionMiddleware: function () {

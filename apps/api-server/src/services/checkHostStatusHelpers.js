@@ -77,7 +77,30 @@ const normalizeProjectUrlForIngress = (projectUrl) => {
   }
 };
 
+// Project config keys that select which Ingress and TLS secret are managed;
+// only superusers may write them
+const INFRA_CONFIG_KEYS = ['uniqueId', 'tlsSecretName', 'tlsExtraDomains'];
+
+const PROJECT_ID_LABEL = 'openstad.org/project-id';
+
+// An ingress may only be changed or deleted by the project it was created for.
+// Ingresses created before the project label existed are only accepted (and
+// labeled by the caller) when Openstad created them and they already serve the
+// project's host, so a project cannot claim another project's ingress by name.
+const ownsIngress = (ingress, projectId, host) => {
+  const labels = ingress?.metadata?.labels || {};
+  if (labels['app.kubernetes.io/managed-by'] !== 'Openstad') return false;
+  if (PROJECT_ID_LABEL in labels)
+    return labels[PROJECT_ID_LABEL] === String(projectId);
+  return (
+    !!host && (ingress.spec?.rules || []).some((rule) => rule.host === host)
+  );
+};
+
 module.exports = {
+  INFRA_CONFIG_KEYS,
+  PROJECT_ID_LABEL,
+  ownsIngress,
   getCertificateConfig,
   buildIngressConfig,
   normalizeProjectUrlForIngress,

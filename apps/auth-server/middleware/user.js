@@ -33,7 +33,19 @@ exports.withAll = (req, res, next) => {
     where.email = normalizeEmail(req.query.email);
   }
 
-  db.User.findAll({ where, limit, offset, order: [['id', 'DESC']] })
+  // A non-admin client only lists users linked to itself. An exact e-mail
+  // lookup stays possible, so a project can add an existing account.
+  const scope =
+    req.query.email || isAdminClient(req.user)
+      ? Promise.resolve()
+      : linkedUserIds(req.user?.id).then((ids) => {
+          where.id = ids;
+        });
+
+  scope
+    .then(() =>
+      db.User.findAll({ where, limit, offset, order: [['id', 'DESC']] })
+    )
     .then((response) => {
       req.users = response;
       req.users = req.users.map((user) => {
@@ -75,7 +87,14 @@ exports.withRoleForClient = (req, res, next) => {
       req.currentClientRole = role;
       req.user.role = role;
 
-      if (req.session && req.client) {
+      // Never create the admin client's auth entry here: only a login on the
+      // admin client may set its authenticatedAt.
+      const hasEntry = !!clientAuth.getClientAuth(req.session, req.client);
+      if (
+        req.session &&
+        req.client &&
+        (hasEntry || !isAdminClient(req.client))
+      ) {
         clientAuth.setClientAuth(req.session, req.client, { role });
         req.currentClientAuth = clientAuth.getClientAuth(
           req.session,
@@ -199,21 +218,61 @@ const identityKeys = [
   'hashedPhoneNumber',
 ];
 
-// A non-admin client may only touch the identity of a user without roles on
-// other clients; otherwise it could take over accounts of other projects.
-const hasRolesOnOtherClients = (req) =>
-  !isAdminClient(req.user) &&
-  (req.userObject?.roles || []).some((role) => role.clientId !== req.user?.id);
+// Clients a user is linked to: roles, access tokens and logged logins.
+const linkedClientIds = async (user) => {
+  const [tokens, logs] = await Promise.all([
+    db.AccessToken.findAll({ where: { userID: user.id } }),
+    db.ActionLog.findAll({ where: { userId: user.id } }),
+  ]);
+  return new Set(
+    [
+      ...(user.roles || []).map((role) => role.clientId),
+      ...tokens.map((token) => token.clientID),
+      ...logs.map((log) => log.clientId),
+    ]
+      .filter((id) => id !== null && id !== undefined)
+      .map(Number)
+  );
+};
+
+// Users linked to a client: the inverse of linkedClientIds.
+const linkedUserIds = async (clientId) => {
+  const [roles, tokens, logs] = await Promise.all([
+    db.UserRole.findAll({ where: { clientId } }),
+    db.AccessToken.findAll({ where: { clientID: clientId } }),
+    db.ActionLog.findAll({
+      where: { clientId, userId: { [db.Sequelize.Op.ne]: null } },
+    }),
+  ]);
+  return [
+    ...new Set([
+      ...roles.map((role) => role.userId),
+      ...tokens.map((token) => token.userID),
+      ...logs.map((log) => log.userId),
+    ]),
+  ];
+};
+
+// A non-admin client may only touch the identity of, or delete, a user that is
+// linked to that client and to no other client; otherwise it could take over
+// accounts of other projects. Users without any link are refused as well.
+const ensureOwnedByClient = async (req) => {
+  if (isAdminClient(req.user)) return;
+  const linked = await linkedClientIds(req.userObject);
+  const ownId = Number(req.user?.id);
+  if (!linked.size || [...linked].some((id) => id !== ownId)) {
+    throw forbidden();
+  }
+};
 
 exports.ensureIdentityWriteAllowed = (req, res, next) => {
   const touchesIdentity = identityKeys.some((key) => isWritten(req.body[key]));
-  if (touchesIdentity && hasRolesOnOtherClients(req)) return next(forbidden());
-  next();
+  if (!touchesIdentity) return next();
+  ensureOwnedByClient(req).then(() => next(), next);
 };
 
 exports.ensureDeleteAllowed = (req, res, next) => {
-  if (hasRolesOnOtherClients(req)) return next(forbidden());
-  next();
+  ensureOwnedByClient(req).then(() => next(), next);
 };
 
 exports.update = async (req, res, next) => {

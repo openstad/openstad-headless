@@ -72,6 +72,28 @@ describe('user middleware with invalid tokens', () => {
     expect(next).toHaveBeenCalledWith();
   });
 
+  test('GET with a login code as bearer token continues anonymous', async () => {
+    const db = require('../db');
+    const req = createReq('GET', `Bearer olc1_1_${'A'.repeat(43)}`);
+    const { res, next } = await run(req);
+
+    expect(req.user).toEqual({ role: 'anonymous', id: null });
+    expect(res.set).toHaveBeenCalledWith(
+      'WWW-Authenticate',
+      'Bearer error="invalid_token"'
+    );
+    expect(db.User.findOne).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith();
+  });
+
+  test('POST with a login code as bearer token returns 401', async () => {
+    const req = createReq('POST', `Bearer olc1_1_${'A'.repeat(43)}`);
+    const { next } = await run(req);
+
+    expect(req.user).toBeUndefined();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 401 }));
+  });
+
   test.each(['POST', 'PUT', 'DELETE'])(
     '%s with expired token returns 401',
     async (method) => {

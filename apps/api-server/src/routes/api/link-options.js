@@ -5,10 +5,15 @@ const db = require('../../db');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const pluginExtensions = require('../../services/plugin-extensions');
 const { OPENSTAD_SOURCE } = require('../../services/resource-links');
+const {
+  consentingUserIds,
+  requiresContactConsent,
+} = require('../../services/contact-consent');
 
 const router = express.Router({ mergeParams: true });
 
-const MIN_SEARCH_LENGTH = 2;
+const MIN_SEARCH_LENGTH = { [OPENSTAD_SOURCE]: 1 };
+const DEFAULT_MIN_SEARCH_LENGTH = 2;
 const DEFAULT_LIMIT = 20;
 const BROWSE_LIMIT = 10;
 const MAX_LIMIT = 50;
@@ -72,10 +77,12 @@ router.get('/:source', rateLimiter(), async function (req, res, next) {
     }
     const browsing =
       req.params.source === OPENSTAD_SOURCE && search.length === 0;
-    if (!onlyMine && !browsing && search.length < MIN_SEARCH_LENGTH) {
+    const minSearchLength =
+      MIN_SEARCH_LENGTH[req.params.source] || DEFAULT_MIN_SEARCH_LENGTH;
+    if (!onlyMine && !browsing && search.length < minSearchLength) {
       throw createError(
         422,
-        `search must contain at least ${MIN_SEARCH_LENGTH} characters`
+        `search must contain at least ${minSearchLength} characters`
       );
     }
     const limit = parseLimit(
@@ -99,6 +106,13 @@ router.get('/:source', rateLimiter(), async function (req, res, next) {
       .map((id) => parseInt(id, 10))
       .filter(Number.isFinite);
     const words = search.split(/\s+/).filter(Boolean);
+    const contactableOwners =
+      !onlyMine && requiresContactConsent(req.project)
+        ? [
+            ...(req.user.id ? [req.user.id] : []),
+            ...(await consentingUserIds(req.project)),
+          ]
+        : null;
 
     const resources = await visibleResources(req, tagIds).findAll({
       where: {
@@ -110,6 +124,7 @@ router.get('/:source', rateLimiter(), async function (req, res, next) {
             title: { [Op.like]: `%${escapeLike(word)}%` },
           })),
           ...(excludeIds.length ? [{ id: { [Op.notIn]: excludeIds } }] : []),
+          ...(contactableOwners ? [{ userId: contactableOwners }] : []),
         ],
       },
       attributes: ['id', 'title', 'images', 'userId'],

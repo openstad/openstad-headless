@@ -22,6 +22,8 @@ exports.format = (client, user, redirectUrl, admin) => {
 
     db.LoginToken.create({
       userId: user.id,
+      clientId: client.id,
+      authType: 'Url',
       token: token,
       valid: true,
     })

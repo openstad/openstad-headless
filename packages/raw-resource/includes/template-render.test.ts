@@ -20,6 +20,20 @@ describe('renderRawTemplate', () => {
     expect(render(template)).toBe(template);
   });
 
+  test('blocks javascript: URLs substituted into href', () => {
+    const out = render('<a href="{{extraData.site}}">x</a>', {
+      extraData: { site: 'javascript:alert(1)' },
+    });
+    expect(out).not.toContain('javascript:');
+  });
+
+  test('keeps safe URLs substituted into href', () => {
+    const out = render('<a href="{{extraData.site}}">x</a>', {
+      extraData: { site: 'https://example.com/a?b=1' },
+    });
+    expect(out).toContain('href="https://example.com/a?b=1"');
+  });
+
   test('strips scripts from substituted variables', () => {
     const out = render('<h1>{{title}}</h1>', {
       title: 'Hallo<script>alert(1)</script>',

@@ -251,6 +251,7 @@ module.exports = function (db, sequelize, DataTypes) {
           updateableBy: ['admin', 'editor', 'owner', 'moderator'],
         },
         allowNull: true,
+        validate: { min: 0 },
         set: function (budget) {
           budget = budget ? budget : null;
           this.setDataValue('budget', parseInt(budget, 10) || null);
@@ -624,7 +625,7 @@ module.exports = function (db, sequelize, DataTypes) {
 						v.checked  = 1
 					) AND
 					v.resourceId     = resource.id AND
-					v.opinion    = "${opinion}")
+					v.opinion    = ${sequelize.escape(opinion)})
 			`),
           opinion,
         ];
@@ -641,7 +642,7 @@ module.exports = function (db, sequelize, DataTypes) {
 						v.checked  = 1
 					) AND
 					v.resourceId     = resource.id AND
-					v.opinion    = "${opinion}")
+					v.opinion    = ${sequelize.escape(opinion)})
 			`),
           opinion,
         ];
@@ -1313,7 +1314,6 @@ module.exports = function (db, sequelize, DataTypes) {
       delete data.hasResourceFormConfig;
       delete data.resourceFormFieldKeys;
       delete data.moderatorOnlyExtraDataKeys;
-      delete data.resourceFormFieldTypes;
       // dit zou nu dus gedefinieerd moeten worden op project.config, maar wegens backward compatible voor nu nog even hier:
       //
 

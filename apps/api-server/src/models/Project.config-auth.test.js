@@ -47,7 +47,7 @@ const attackBody = () => ({
           authTypes: ['Url', 'Local'],
           requiredUserFields: ['name'],
           twoFactorRoles: [],
-          config: { fromEmail: 'a@b.nl' },
+          config: { fromEmail: 'a@b.nl', defaultRoleId: '1' },
         },
       },
     },
@@ -81,18 +81,55 @@ describe('Project.config auth write protection', () => {
   it('project admin may also set twoFactorRoles but not adapter internals', () => {
     const openstad = authorize('admin').auth.provider.openstad;
     expect(openstad.twoFactorRoles).toEqual([]);
+    expect(openstad.config.defaultRoleId).toBe('1');
     expect(openstad.userMapping).toBeUndefined();
     expect(openstad.serverUrlInternal).toBeUndefined();
   });
 
-  it('superuser keeps full control over auth config', () => {
+  it('superuser keeps control over auth config except userMapping', () => {
     const cfg = authorize('superuser');
-    expect(cfg.auth.provider.openstad.userMapping).toBeDefined();
+    expect(cfg.auth.provider.openstad.userMapping).toBeUndefined();
+    expect(cfg.auth.provider.openstad.clientSecret).toBe('stolen');
     expect(cfg.auth.adapter.openstad.modulePath).toBe('evil');
   });
 
   it('member cannot write config at all', () => {
     expect(authorize('member')).toBeUndefined();
+  });
+});
+
+describe('Project.config infrastructure keys', () => {
+  const write = (role) => {
+    const body = {
+      config: {
+        uniqueId: 'openstad-api',
+        tlsSecretName: 'other-secret',
+        tlsExtraDomains: ['evil.example'],
+        project: { projectHasEnded: true },
+      },
+    };
+    buildProject({ role, id: 1 }).authorizeData(body, 'update', {
+      role,
+      id: 1,
+    });
+    return body.config;
+  };
+
+  it('editors and admins cannot choose which ingress or TLS secret is managed', () => {
+    for (const role of ['editor', 'admin']) {
+      const cfg = write(role);
+      expect(cfg.uniqueId).toBeUndefined();
+      expect(cfg.tlsSecretName).toBeUndefined();
+      expect(cfg.tlsExtraDomains).toBeUndefined();
+      expect(cfg.project).toEqual({ projectHasEnded: true });
+    }
+  });
+
+  it('superuser can still set them', () => {
+    const cfg = write('superuser');
+    expect(cfg.uniqueId).toBe('openstad-api');
+    expect(cfg.tlsSecretName).toBe('other-secret');
+    expect(cfg.tlsExtraDomains).toEqual(['evil.example']);
   });
 });
 
@@ -126,5 +163,32 @@ describe('Project.config auth secrets on view', () => {
     expect(
       buildProject({ role: 'member', id: 1 }).toJSON().config
     ).toBeUndefined();
+  });
+});
+
+describe('Project login redirect allowlist write protection', () => {
+  const write = (role) => {
+    const body = {
+      url: 'https://evil.example',
+      config: { allowedDomains: ['evil.example'], project: { x: 1 } },
+    };
+    buildProject({ role, id: 1 }).authorizeData(body, 'update', {
+      role,
+      id: 1,
+    });
+    return body;
+  };
+
+  it('editors cannot change allowedDomains or the project url', () => {
+    const body = write('editor');
+    expect(body.url).toBeUndefined();
+    expect(body.config.allowedDomains).toBeUndefined();
+    expect(body.config.project).toEqual({ x: 1 });
+  });
+
+  it('project admins can', () => {
+    const body = write('admin');
+    expect(body.url).toBe('https://evil.example');
+    expect(body.config.allowedDomains).toEqual(['evil.example']);
   });
 });

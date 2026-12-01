@@ -1,6 +1,55 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, test, vi } from 'vitest';
 
 import { check2FA } from './client.js';
+
+const clientMw = require('./client');
+
+const validate = ({ authTypes, authType, method, params = {}, query = {} }) => {
+  const req = { client: { authTypes }, authType, method, params, query };
+  let passed = false;
+  clientMw.validate(req, {}, () => {
+    passed = true;
+  });
+  return passed;
+};
+
+describe('client.validate', () => {
+  test('allows a login method the client has enabled, on GET and POST', () => {
+    for (const method of ['GET', 'POST']) {
+      expect(
+        validate({ authTypes: ['UniqueCode'], authType: 'UniqueCode', method })
+      ).toBe(true);
+    }
+  });
+
+  test('rejects submitting a login method the client has not enabled', () => {
+    expect(() =>
+      validate({ authTypes: ['Url'], authType: 'UniqueCode', method: 'POST' })
+    ).toThrow('Auth types not allowed');
+  });
+
+  test('the privileged route does not open non-admin login methods', () => {
+    expect(() =>
+      validate({
+        authTypes: ['Url'],
+        authType: 'UniqueCode',
+        method: 'POST',
+        query: { priviligedRoute: 'admin' },
+      })
+    ).toThrow('Auth types not allowed');
+  });
+
+  test('the privileged route still opens the admin login methods', () => {
+    expect(
+      validate({
+        authTypes: ['UniqueCode'],
+        authType: 'Url',
+        method: 'GET',
+        params: { priviligedRoute: 'admin' },
+      })
+    ).toBe(true);
+  });
+});
 
 function createReq(overrides = {}) {
   return {
@@ -100,5 +149,37 @@ describe('check2FA', () => {
     check2FA(req, res, next);
 
     expect(next).toHaveBeenCalledWith();
+  });
+});
+
+describe('client.checkRequiredUserFields accessCode', () => {
+  const db = require('../db');
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const run = async (accessCode) => {
+    const update = vi.fn().mockResolvedValue();
+    const req = {
+      client: { id: 5, clientId: 'abc', requiredUserFields: ['accessCode'] },
+      user: { accessCode, update },
+    };
+    const res = { redirect: vi.fn() };
+    const next = vi.fn();
+    await clientMw.checkRequiredUserFields(req, res, next);
+    return { update, res, next };
+  };
+
+  it('sends a user with a stored but unknown code back to the form', async () => {
+    vi.spyOn(db.AccessCode, 'findOne').mockResolvedValue(null);
+    const { update, res, next } = await run('bogus');
+    expect(next).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith({ accessCode: null });
+    expect(res.redirect).toHaveBeenCalled();
+  });
+
+  it('passes a user whose stored code is valid for the client', async () => {
+    vi.spyOn(db.AccessCode, 'findOne').mockResolvedValue({ code: 'good' });
+    const { next } = await run('good');
+    expect(next).toHaveBeenCalled();
   });
 });

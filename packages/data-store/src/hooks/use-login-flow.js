@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { getKnownIdentities } from '../../../lib/auth-broker';
+import { exchangeLoginCode } from '../login-code';
 import {
   exchangeKnownIdentities,
   outcomeFromCodeResult,
@@ -34,6 +35,13 @@ export default function useLoginFlow(props) {
       (identity) => identity.projectId === String(self.projectId)
     )?.jwt || null;
 
+  const exchangePopupCode = (code) =>
+    exchangeLoginCode({
+      apiUrl: self.api.apiUrl,
+      projectId: self.projectId,
+      code,
+    }).then((result) => (result ? result.jwt : null));
+
   const navigate = (current) => {
     if (current.onBeforeRedirect) current.onBeforeRedirect();
     document.location.href = current.resolvedLoginUrl;
@@ -60,12 +68,17 @@ export default function useLoginFlow(props) {
     else popup = openPopup(popupUrl);
 
     const openedAt = Date.now();
+    let popupSentCode = false;
     const jwt = popup
       ? await waitForPopupLogin({
           popup,
           apiOrigin: new URL(self.api.apiUrl).origin,
           projectId: self.projectId,
           readJwt: readOwnJwt,
+          exchangeCode: (code) => {
+            popupSentCode = true;
+            return exchangePopupCode(code);
+          },
         })
       : null;
     if (jwt) {
@@ -73,7 +86,8 @@ export default function useLoginFlow(props) {
       return;
     }
     const popupWasBlocked =
-      !popup || Date.now() - openedAt < POPUP_CLOSED_AS_IF_BLOCKED_WITHIN_MS;
+      !popupSentCode &&
+      (!popup || Date.now() - openedAt < POPUP_CLOSED_AS_IF_BLOCKED_WITHIN_MS);
     if (popupWasBlocked) {
       setDialog({ step: 'blocked', busy: false });
       return;

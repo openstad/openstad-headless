@@ -1,5 +1,6 @@
 'use strict';
 
+const db = require('../../db');
 const memoryStorage = require('../../memoryStorage');
 const validate = require('../../validate');
 
@@ -30,8 +31,7 @@ exports.info = (req, res) =>
     .then(() => memoryStorage.accessTokens.find(req.query.access_token))
     .then((token) => validate.tokenExistsForHttp(token))
     .then((token) =>
-      memoryStorage.clients
-        .find(token.clientID)
+      db.Client.findOne({ where: { id: token.clientID } })
         .then((client) => validate.clientExistsForHttp(client))
         .then((client) => ({ client, token }))
     )
@@ -42,7 +42,8 @@ exports.info = (req, res) =>
       res.json({ audience: client.clientId, expires_in: expirationLeft });
     })
     .catch((err) => {
-      res.status(err.status);
+      if (res.headersSent) return;
+      res.status(err.status || 500);
       res.json({ error: err.message });
     });
 
@@ -82,6 +83,7 @@ exports.revoke = (req, res) =>
       res.json({});
     })
     .catch((err) => {
-      res.status(err.status);
+      if (res.headersSent) return;
+      res.status(err.status || 500);
       res.json({ error: err.message });
     });

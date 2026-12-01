@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const required = require('./required');
 
@@ -71,5 +71,48 @@ describe('required-fields privacy consent label', () => {
       })
     );
     expect(field.privacyText).not.toContain('<script>');
+  });
+});
+
+describe('required-fields accessCode', () => {
+  const db = require('../../db');
+
+  afterEach(() => vi.restoreAllMocks());
+
+  const post = async (accessCode) => {
+    const update = vi.fn().mockResolvedValue();
+    const req = {
+      client: {
+        id: 5,
+        clientId: 'abc',
+        requiredUserFields: ['accessCode'],
+        redirectUrl: 'https://x.nl',
+      },
+      redirectUri: '',
+      user: { update },
+      body: { accessCode },
+      flash: vi.fn(),
+    };
+    const res = { redirect: vi.fn() };
+    await required.post(req, res, (e) => {
+      throw e;
+    });
+    return { update, res };
+  };
+
+  test('does not store an unknown code', async () => {
+    vi.spyOn(db.AccessCode, 'findOne').mockResolvedValue(null);
+    const { update, res } = await post('bogus');
+    expect(update).not.toHaveBeenCalled();
+    expect(res.redirect.mock.calls[0][0]).toMatch(/^\/auth\/required-fields/);
+  });
+
+  test('stores a code that belongs to the client', async () => {
+    const find = vi
+      .spyOn(db.AccessCode, 'findOne')
+      .mockResolvedValue({ code: 'good' });
+    const { update } = await post('good');
+    expect(find.mock.calls[0][0].where.clientId).toBe(5);
+    expect(update).toHaveBeenCalledWith({ accessCode: 'good' });
   });
 });

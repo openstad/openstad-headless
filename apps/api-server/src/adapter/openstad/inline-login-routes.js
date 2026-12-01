@@ -207,7 +207,7 @@ exports.exchange = async (req, res, next) => {
 exports.uniqueCodeLogin = async (req, res, next) => {
   try {
     const code = req.body && req.body.code;
-    if (!code) {
+    if (typeof code !== 'string' || !code) {
       return res.status(400).json({ status: 'code_required' });
     }
 
@@ -224,6 +224,9 @@ exports.uniqueCodeLogin = async (req, res, next) => {
       const status =
         result.data?.scope === 'client' ? 'client_locked' : 'too_many_attempts';
       return res.status(429).json({ status });
+    }
+    if (result.status === 403 || result.status === 409) {
+      return res.status(409).json({ status: result.data?.error });
     }
     if (result.status !== 200) {
       throw new Error(`Unique code login failed with status ${result.status}`);

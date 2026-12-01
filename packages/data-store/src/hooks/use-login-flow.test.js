@@ -125,6 +125,65 @@ describe('useLoginFlow popup login', () => {
     expect(hook.dialog.step).toBe('blocked');
   });
 
+  test('exchanges the code that the popup posts and applies the jwt', async () => {
+    const code = `olc1_2_${'K'.repeat(43)}`;
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ jwt: 'jwt-from-code' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const result = flow.requireLogin({ loginUrl });
+    await vi.advanceTimersByTimeAsync(0);
+    const onMessage = window.addEventListener.mock.calls.find(
+      ([type]) => type === 'message'
+    )[1];
+
+    onMessage({
+      source: popup,
+      origin: apiUrl,
+      data: { type: 'openstad-login', projectId: 2, code },
+    });
+    popup.closed = true;
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(await result).toBe(true);
+    expect(self.applyJwt).toHaveBeenCalledWith('jwt-from-code');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`${apiUrl}/auth/project/2/login-code`);
+    expect(init.credentials).toBe('omit');
+    expect(init.headers).not.toHaveProperty('Authorization');
+  });
+
+  test('does not call the popup blocked when its code is refused', async () => {
+    const code = `olc1_2_${'K'.repeat(43)}`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 400 }))
+    );
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const result = flow.requireLogin({ loginUrl });
+    await vi.advanceTimersByTimeAsync(0);
+    const onMessage = window.addEventListener.mock.calls.find(
+      ([type]) => type === 'message'
+    )[1];
+
+    onMessage({
+      source: popup,
+      origin: apiUrl,
+      data: { type: 'openstad-login', projectId: 2, code },
+    });
+    popup.closed = true;
+    await vi.advanceTimersByTimeAsync(600);
+
+    expect(await result).toBe(false);
+    expect(self.applyJwt).not.toHaveBeenCalled();
+    expect(hook.dialog).toBeNull();
+  });
+
   test('resolves when another tab stores a login for this project', async () => {
     const result = flow.requireLogin({ loginUrl });
     await vi.advanceTimersByTimeAsync(0);

@@ -38,7 +38,6 @@ const filterBody = (req, res, next) => {
     'firstname',
     'lastname',
     'emailNotificationConsent',
-    'autoAddToNewProjects',
   ];
 
   keys.forEach((key) => {
@@ -375,6 +374,10 @@ function requireCanCreateUsers(req, res, next) {
 
 async function loadReferenceUserFromIdp(req, res, next) {
   if (!req.body.idpUser) return next();
+  // Importing an identity that lives in other projects is a cross-project
+  // operation; project admins must not be able to pull in foreign identities.
+  if (!hasRole(req.user, 'superuser'))
+    return next(createError(403, 'Not allowed to import an existing user'));
   // new user is another instance of an existing user
   if (
     !req.body.idpUser?.identifier ||
@@ -913,7 +916,6 @@ async function updateUser(req, res, next) {
         'detailsViewableByRole',
         'lastLogin',
         'isNotifiedAboutAnonymization',
-        'autoAddToNewProjects',
       ]; // todo: dit moet natuurlijk niet hier, maar dat is nu minder relevant
       for (let userProjectSpecificField of userProjectSpecificFields) {
         delete synchronizedUpdatedUserData[userProjectSpecificField];

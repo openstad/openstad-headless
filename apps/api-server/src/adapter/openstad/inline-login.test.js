@@ -223,6 +223,26 @@ describe('mintJwt', () => {
     expect(claims.pending).toBe(true);
     expect(claims.exp - claims.iat).toBe(15 * 60);
   });
+
+  it('uses a given issue time and lifetime instead of the role based expiry', async () => {
+    const issuedAt = Math.floor(Date.now() / 1000) - 90;
+    const token = await mintJwt({
+      authConfig,
+      userId: 3,
+      projectId: 5,
+      expiresIn: 12 * 60 * 60,
+      issuedAt,
+    });
+    const claims = jwt.verify(token, 'test-secret');
+
+    expect(claims).toMatchObject({
+      userId: 3,
+      authProvider: 'openstad',
+      projectId: 5,
+      iat: issuedAt,
+      exp: issuedAt + 12 * 60 * 60,
+    });
+  });
 });
 
 const userData = {

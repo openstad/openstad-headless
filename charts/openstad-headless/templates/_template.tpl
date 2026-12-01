@@ -64,7 +64,7 @@
 {{- define "authCredSecret" -}}
   client_id: {{ .Values.secrets.database.auth.credentials.clientId | default "clientID" | b64enc }}
   client_secret: {{ .Values.secrets.database.auth.credentials.clientSecret | default ( randAlphaNum 12 | quote ) | b64enc }}
-  first_login_token: {{ .Values.secrets.database.auth.credentials.firstLoginToken | default "OPENSTAD_ADMIN" | b64enc }}
+  first_login_token: {{ .Values.secrets.database.auth.credentials.firstLoginToken | default ( randAlphaNum 32 ) | b64enc }}
   fixed_user_id: {{ .Values.secrets.database.auth.credentials.fixedUserId | default 2 | toString | b64enc }}
   fixed_token: {{ .Values.secrets.database.auth.credentials.fixedToken | default ( randAlphaNum 12 | quote ) | b64enc }}
   admin_client_id: {{ .Values.secrets.database.auth.credentials.adminClientId | default "adminClientID" | b64enc }}

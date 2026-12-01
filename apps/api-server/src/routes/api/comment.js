@@ -5,6 +5,7 @@ const auth = require('../../middleware/sequelize-authorization-middleware');
 const pagination = require('../../middleware/pagination');
 const searchInResults = require('../../middleware/search-in-results');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
+const requireBodyUserInProject = require('../../lib/require-body-user-in-project');
 
 const express = require('express');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
@@ -143,7 +144,8 @@ router
   .get(auth.useReqUser)
   .get(
     searchInResults({
-      searchfields: [
+      // Real author names are only searchable for moderators.
+      searchfields: (req) => [
         'id',
         'resourceId',
         'description',
@@ -152,7 +154,7 @@ router
         'yes',
         'no',
         'score',
-        'user.name',
+        hasRole(req.user, 'moderator') ? 'user.name' : 'user.displayName',
         'replies.description',
       ],
     })
@@ -166,6 +168,7 @@ router
   // ---------------
   .post(auth.can('Comment', 'create'))
   .post(auth.useReqUser)
+  .post(requireBodyUserInProject)
   .post(function (req, res, next) {
     if (!req.resource) return next(createError(400, 'Inzending niet gevonden'));
     if (!req.resource.auth.canComment(req.resource))
@@ -174,14 +177,25 @@ router
   })
   .post(function (req, res, next) {
     if (!req.body.parentId) return next();
+    const rawParentId = req.body.parentId;
+    const parentId =
+      typeof rawParentId === 'number' || typeof rawParentId === 'string'
+        ? Number(rawParentId)
+        : NaN;
+    if (!Number.isInteger(parentId) || parentId <= 0)
+      return next(createError(400, 'Invalid parentId'));
+    // The parent must live under the same resource (and thus project).
     db.Comment.scope('defaultScope', 'includeResource')
-      .findByPk(req.body.parentId)
+      .findOne({
+        where: { id: parentId, resourceId: req.resource.id },
+      })
       .then(function (comment) {
         req.parentComment = comment;
         if (!(comment && comment.can && comment.can('reply', req.user)))
           return next(new Error('You cannot reply to this comment'));
         return next();
-      });
+      })
+      .catch(next);
   })
   .post(rateLimiter(), function (req, res, next) {
     let userId = req.user.id;
@@ -436,10 +450,13 @@ router
   // update comment
   // ---------------
   .put(auth.useReqUser)
+  .put(requireBodyUserInProject)
   .put(rateLimiter(), function (req, res, next) {
     var comment = req.results;
     if (!(comment && comment.can && comment.can('update')))
       return next(new Error('You cannot update this comment'));
+    // A comment may not be moved under another thread.
+    if (req.body.parentId != comment.parentId) delete req.body.parentId;
     comment
       .authorizeData(req.body, 'update')
       .update(req.body)

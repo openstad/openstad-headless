@@ -1,5 +1,6 @@
 const userFields = require('../../config/user').fields;
 const sanitize = require('../../utils/sanitize');
+const { codeExistsForClient } = require('../../middleware/access-code');
 
 exports.index = (req, res, next) => {
   let requiredUserFields = req.client.requiredUserFields;
@@ -106,7 +107,7 @@ exports.index = (req, res, next) => {
   });
 };
 
-exports.post = (req, res, next) => {
+exports.post = async (req, res, next) => {
   const clientRequiredUserFields = req.client.requiredUserFields;
   const redirectUrl = req.redirectUri
     ? encodeURIComponent(req.redirectUri)
@@ -155,10 +156,27 @@ exports.post = (req, res, next) => {
       }
     } else if (field === 'email' && !!req.user.email) {
       //break;
+    } else if (field === 'accessCode') {
+      // validated below, against this client's access codes
+      if (req.body[field]) data[field] = req.body[field];
     } else if (req.body[field]) {
       data[field] = req.body[field];
     }
   });
+
+  try {
+    if (
+      Object.prototype.hasOwnProperty.call(data, 'accessCode') &&
+      !(await codeExistsForClient(data.accessCode, req.client.id))
+    ) {
+      req.flash('error', { msg: 'Code is niet geldig' });
+      return res.redirect(
+        `/auth/required-fields?clientId=${req.client.clientId}&redirect_uri=${redirectUrl}`
+      );
+    }
+  } catch (err) {
+    return next(err);
+  }
 
   req.user
     .update(data)

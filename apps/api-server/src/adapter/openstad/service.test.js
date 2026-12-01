@@ -75,6 +75,15 @@ describe('service.validateAccessCode', () => {
     ).toBe(true);
   });
 
+  it('sends the project clientId along with the code', async () => {
+    const fetchSpy = reply(200, { data: 'CODE1' });
+    await service.validateAccessCode({ authConfig, code: 'CODE1' });
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({
+      codeId: 'CODE1',
+      clientId: 'target-client',
+    });
+  });
+
   it('is false when the auth server does not know the code', async () => {
     reply(200, { data: null });
     expect(await service.validateAccessCode({ authConfig, code: 'NOPE' })).toBe(

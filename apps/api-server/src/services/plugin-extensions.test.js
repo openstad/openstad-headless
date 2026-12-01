@@ -55,7 +55,9 @@ describe('plugin extensions', () => {
     expect(extensions.getCapabilities()).toEqual({
       linkRequests: true,
       contactHandlers: [{ key: 'link-request', label: 'Koppelverzoek' }],
-      sources: [{ key: 'fixture-source', label: 'Fixture bron' }],
+      sources: [
+        { key: 'fixture-source', label: 'Fixture bron', direct: false },
+      ],
       notificationTypes: [
         { type: 'link invitation - user', label: 'Uitnodiging ontvangen' },
       ],
@@ -96,6 +98,30 @@ describe('plugin extensions', () => {
       pluginName: 'links-fixture',
       services,
     });
+  });
+
+  it('leaves linkRemoved out when the link request handler has none', () => {
+    const extensions = build([plugin()]);
+
+    expect(extensions.getLinkRequestHandler().linkRemoved).toBeUndefined();
+  });
+
+  it('passes a removed link to the link request handler when it supports it', async () => {
+    const extensions = build([
+      plugin({
+        api: {
+          linkRequestHandler: { handler: './link-requests-removed.js' },
+        },
+      }),
+    ]);
+
+    await extensions
+      .getLinkRequestHandler()
+      .linkRemoved({ project: { id: 1 }, linkId: 7 });
+
+    expect(extensions.getLinkRequestHandler().linkRemoved).toBeTypeOf(
+      'function'
+    );
   });
 
   it('keeps the first link request handler', () => {
@@ -252,6 +278,12 @@ describe('getPluginServices', () => {
     expect(pluginServices.db).toBe(require('../db'));
     expect(pluginServices.resourceLinks).toBe(require('./resource-links'));
   });
+
+  it('gives plugins the contact consent rule', () => {
+    expect(getPluginServices().contactConsent).toBe(
+      require('./contact-consent')
+    );
+  });
 });
 
 describe('widgetPluginCapabilities', () => {
@@ -261,8 +293,29 @@ describe('widgetPluginCapabilities', () => {
       expect(widgetPluginCapabilities(extensions, type)).toEqual({
         linkRequests: false,
         contactHandlers: [],
+        directSources: [],
       });
     }
+  });
+
+  it('lists the sources that link directly', () => {
+    const directPlugin = plugin({
+      api: {
+        ...fixtureManifest.api,
+        sources: [
+          ...fixtureManifest.api.sources,
+          {
+            ...fixtureManifest.api.sources[0],
+            key: 'direct-source',
+            direct: true,
+          },
+        ],
+      },
+    });
+    expect(
+      widgetPluginCapabilities(build([directPlugin]), 'resourceform')
+        .directSources
+    ).toEqual(['direct-source']);
   });
 
   it('lists the loaded contact handlers and link requests', () => {

@@ -26,6 +26,7 @@ const normalizeEmailMw = require('../middleware/normalizeEmail');
 const reuseSessionForAdminLogin = require('../middleware/adminLoginSessionReuse');
 const endCodeOnlySessionForOtherClients = require('../middleware/codeOnlySessionGuard');
 const authMw = require('../middleware/auth');
+const twoFactorLimiter = require('../middleware/twoFactorLimiter');
 const passwordResetMw = require('../middleware/passwordReset');
 const logMw = require('../middleware/log');
 const currentClientAuthMw = require('../middleware/currentClientAuth');
@@ -37,11 +38,11 @@ const getClientIdFromRequest = require('../utils/getClientIdFromRequest');
 //MODELS
 const db = require('../db');
 
-const loginBruteForce = bruteForce.user;
+const loginBruteForce = bruteForce.userByEmail;
 const uniqueCodeBruteForce = bruteForce.user;
-const phonenumberBruteForce = bruteForce.userVeryRestricted;
+const phonenumberBruteForce = bruteForce.phoneByNumber;
 const smsCodeBruteForce = bruteForce.user;
-const emailUrlBruteForce = bruteForce.userVeryRestricted;
+const emailUrlBruteForce = bruteForce.urlLoginByEmail;
 
 const csurf = require('csurf');
 
@@ -188,6 +189,7 @@ module.exports = function (app) {
   app.post(
     '/auth/local/login/:priviligedRoute?',
     [...localSharedMW],
+    clientMw.validate,
     csrfProtection,
     loginBruteForce,
     authMw.validateLogin,
@@ -196,6 +198,7 @@ module.exports = function (app) {
   app.get(
     '/auth/local/register',
     [...localSharedMW],
+    clientMw.validate,
     csrfProtection,
     addCsrfGlobal,
     authLocal.register
@@ -203,6 +206,7 @@ module.exports = function (app) {
   app.post(
     '/auth/local/register',
     [...localSharedMW],
+    clientMw.validate,
     csrfProtection,
     addCsrfGlobal,
     userMw.validateUser,
@@ -254,6 +258,7 @@ module.exports = function (app) {
   app.post(
     '/auth/url/login/:priviligedRoute?',
     clientMw.setAuthType('Url'),
+    clientMw.validate,
     csrfProtection,
     emailUrlBruteForce,
     authUrl.postLogin
@@ -347,7 +352,11 @@ module.exports = function (app) {
   /**
    * Auth routes for AccessCode
    */
-  app.post('/api/validation/code/', accessCodeMw.validate);
+  app.post(
+    '/api/validation/code/',
+    accessCodeMw.validateLimiter,
+    accessCodeMw.validate
+  );
 
   /**
    * Auth routes for UniqueCode
@@ -443,6 +452,7 @@ module.exports = function (app) {
     clientMw.withOne,
     csrfProtection,
     addCsrfGlobal,
+    twoFactorLimiter,
     authTwoFactor.post
   );
   app.get(
@@ -465,6 +475,7 @@ module.exports = function (app) {
   app.get(
     '/dialog/authorize',
     clientMw.withOne,
+    clientMw.checkOAuthClientMatchesCurrentClient,
     currentClientAuthMw,
     authMw.check,
     endCodeOnlySessionForOtherClients,
@@ -481,7 +492,9 @@ module.exports = function (app) {
   app.post(
     '/dialog/authorize/decision',
     clientMw.withOne,
+    clientMw.checkOAuthClientMatchesCurrentClient,
     currentClientAuthMw,
+    authMw.check,
     userMw.withRoleForClient,
     clientMw.checkPhonenumberAuth(),
     clientMw.checkUniqueCodeAuth(),
@@ -496,9 +509,9 @@ module.exports = function (app) {
     '/api/userinfo',
     passport.authenticate('bearer', { session: false }),
     clientMw.withOne,
+    clientMw.checkIfAccessTokenBelongToCurrentClient,
     currentClientAuthMw,
     userMw.withRoleForClient,
-    clientMw.checkIfAccessTokenBelongToCurrentClient,
     clientMw.checkPhonenumberAuth(),
     clientMw.checkUniqueCodeAuth(),
     userController.info

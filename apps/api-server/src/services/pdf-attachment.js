@@ -34,10 +34,12 @@ function shouldGeneratePdf(notificationType) {
 /**
  * Collect user contact details for the PDF header section.
  */
-async function collectUserDetails(userId, db) {
+async function collectUserDetails(userId, db, projectId) {
   if (!userId) return [];
 
-  const user = await db.User.findByPk(userId);
+  const found = await db.User.findByPk(userId);
+  const user =
+    found && String(found.projectId) === String(projectId) ? found : null;
   if (!user) return [];
 
   const details = [];
@@ -156,7 +158,11 @@ async function buildPdfAttachment(
   if (!questionsAndAnswers.length) return null;
 
   try {
-    const userDetails = await collectUserDetails(instance.data?.userId, db);
+    const userDetails = await collectUserDetails(
+      instance.data?.userId,
+      db,
+      instance.projectId
+    );
     const pdfItems = buildPdfItems(
       widgetItems,
       questionsAndAnswers,
