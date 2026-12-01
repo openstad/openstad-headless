@@ -6,7 +6,9 @@ export default function Map() {
   const router = useRouter();
   const { project } = router.query;
 
-  const { data, isLoading } = useSWR(`/api/openstad/api/project/${project}`);
+  const { data, isLoading } = useSWR(
+    project ? `/api/openstad/api/project/${project}` : null
+  );
   if (!data) return null;
 
   const Map = dynamic(() => import('../../../components/maps/base-map'), {

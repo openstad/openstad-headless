@@ -10,9 +10,9 @@ import {
   contactStatus,
   contactTextDefaults,
   effectiveContactHandler,
-  externalIdsBySource,
   filterByTags,
   relatedTagOptions,
+  showContactBlock,
   showsOwnResource,
   toRelatedItems,
   validateContact,
@@ -54,23 +54,10 @@ describe('buildItemLink', () => {
   });
 });
 
-describe('externalIdsBySource', () => {
-  it('collects external targets per source', () => {
-    expect(externalIdsBySource(links)).toEqual({ metkoos: ['k1'] });
-  });
-});
-
 describe('toRelatedItems', () => {
-  it('maps both directions and external items', () => {
+  it('maps both directions and leaves out external links', () => {
     const items = toRelatedItems(links, {
       itemLink: '/inzending/[id]',
-      externalItems: {
-        'metkoos:k1': {
-          id: 'k1',
-          label: 'Kunstlessen',
-          url: 'https://koos/k1',
-        },
-      },
     });
 
     expect(items).toEqual([
@@ -93,14 +80,6 @@ describe('toRelatedItems', () => {
         image: undefined,
         url: '/inzending/9',
         tags: [{ id: '20', name: '', type: undefined }],
-      },
-      {
-        key: 'metkoos:k1',
-        source: 'metkoos',
-        id: 'k1',
-        title: 'Kunstlessen',
-        image: undefined,
-        url: 'https://koos/k1',
       },
     ]);
   });
@@ -132,20 +111,7 @@ describe('toRelatedItems', () => {
     expect(items.map((item) => item.key)).toEqual(['openstad:2']);
   });
 
-  it('drops external urls that are not http or https', () => {
-    const items = toRelatedItems([links[2]], {
-      externalItems: {
-        'metkoos:k1': {
-          id: 'k1',
-          label: 'Kunstlessen',
-          url: 'javascript:alert(1)',
-        },
-      },
-    });
-    expect(items[0].url).toBeUndefined();
-  });
-
-  it('leaves out external links whose item could not be loaded', () => {
+  it('never shows external links, which have their own widget', () => {
     expect(toRelatedItems([links[2]], {}).map((item) => item.key)).toEqual([]);
   });
 });
@@ -428,22 +394,58 @@ describe('contactConsent', () => {
 describe('contactStatus', () => {
   const linked = 'De koppeling is gemaakt.';
   const sent = 'Het bericht is verstuurd.';
+  const notSent = 'Er is geen nieuwe uitnodiging verstuurd.';
 
   it('confirms a link that was made directly', () => {
-    expect(contactStatus({ linked: [{}], requested: [] }, linked, sent)).toBe(
-      linked
-    );
+    expect(
+      contactStatus({ linked: [{}], requested: [] }, linked, sent, notSent)
+    ).toBe(linked);
   });
 
   it('mentions both a direct link and a sent request', () => {
-    expect(contactStatus({ linked: [{}], requested: [{}] }, linked, sent)).toBe(
-      `${linked} ${sent}`
-    );
+    expect(
+      contactStatus({ linked: [{}], requested: [{}] }, linked, sent, notSent)
+    ).toBe(`${linked} ${sent}`);
   });
 
   it('falls back to the sent message', () => {
-    expect(contactStatus({ requested: [{}] }, linked, sent)).toBe(sent);
-    expect(contactStatus(undefined, linked, sent)).toBe(sent);
+    expect(contactStatus({ requested: [{}] }, linked, sent, notSent)).toBe(
+      sent
+    );
+    expect(contactStatus(undefined, linked, sent, notSent)).toBe(sent);
+  });
+
+  it('says nothing was sent when the request was skipped', () => {
+    expect(
+      contactStatus(
+        { requested: [], linked: [], skipped: [{}] },
+        linked,
+        sent,
+        notSent
+      )
+    ).toBe(notSent);
+  });
+
+  it('says nothing was sent when the request was invalid', () => {
+    expect(
+      contactStatus(
+        { requested: [], linked: [], invalid: [{}] },
+        linked,
+        sent,
+        notSent
+      )
+    ).toBe(notSent);
+  });
+
+  it('confirms a link when an open request the other way was accepted', () => {
+    expect(
+      contactStatus(
+        { requested: [], linked: [], accepted: [{}] },
+        linked,
+        sent,
+        notSent
+      )
+    ).toBe(linked);
   });
 });
 
@@ -489,5 +491,46 @@ describe('contactFieldsShown', () => {
       showMessage: false,
       showConsent: true,
     });
+  });
+});
+
+describe('showContactBlock', () => {
+  it('shows the block to visitors when the owner may be contacted', () => {
+    expect(
+      showContactBlock({
+        isOwner: false,
+        isDefaultHandler: true,
+        contactable: true,
+      })
+    ).toBe(true);
+  });
+
+  it.each([
+    ['the owner refused contact', false],
+    ['the status is still loading', null],
+  ])('hides the block from visitors when %s', (_label, contactable) => {
+    expect(
+      showContactBlock({ isOwner: false, isDefaultHandler: false, contactable })
+    ).toBe(false);
+  });
+
+  it('hides the message block from the owner', () => {
+    expect(
+      showContactBlock({
+        isOwner: true,
+        isDefaultHandler: true,
+        contactable: true,
+      })
+    ).toBe(false);
+  });
+
+  it('keeps a plugin block for the owner whatever the consent', () => {
+    expect(
+      showContactBlock({
+        isOwner: true,
+        isDefaultHandler: false,
+        contactable: false,
+      })
+    ).toBe(true);
   });
 });

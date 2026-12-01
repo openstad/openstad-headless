@@ -10,10 +10,12 @@ export default function BaseMap({
   areaId,
 }: {
   projectId: string;
-  areaId: string;
+  areaId?: string | null;
 }) {
   const { data, isLoading } = useSWR(
-    `/api/openstad/api/project/${projectId}/area/${areaId}`
+    projectId && areaId
+      ? `/api/openstad/api/project/${projectId}/area/${areaId}`
+      : null
   );
 
   if (!data) return null;

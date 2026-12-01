@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { authMiddleware, getSession } from './auth';
 import { HasAccess } from './lib/hasAccess';
+import { isCrossOriginProxyRequest } from './lib/is-cross-origin-proxy-request';
 
 export const config = {
   runtime: 'nodejs',
@@ -29,6 +30,16 @@ export default async function middleware(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith('/api/health')) return res;
   if (req.nextUrl.pathname.startsWith('/login-background')) return res;
   if (req.nextUrl.pathname.startsWith('/api/plugin-menu-items')) return res;
+
+  if (
+    req.nextUrl.pathname.startsWith('/api/openstad') &&
+    isCrossOriginProxyRequest(
+      req.headers,
+      new URL(process.env.URL as string).origin
+    )
+  ) {
+    return new NextResponse(null, { status: 403 });
+  }
 
   // default page
   if (req.nextUrl.pathname.match(/^\/?$/)) {

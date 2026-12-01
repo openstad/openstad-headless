@@ -5,7 +5,8 @@
 
 const Url = require('url');
 const expressSession = require('express-session');
-const { isLoginTokenForProject } = require('./lib/login-token');
+const { exchangeLoginCode } = require('@openstad-headless/lib/login-code');
+const { loginTokenForProject } = require('./lib/login-token');
 const { markLogoutForWidgets } = require('./lib/logout-signal');
 const { revokeLogin } = require('./lib/revoke-login');
 
@@ -78,7 +79,8 @@ module.exports = {
           return self.apos.permissions.can(req, permission);
         };
 
-        if (isLoginTokenForProject(req.query, req.project?.id)) {
+        const loginToken = loginTokenForProject(req.query, req.project?.id);
+        if (loginToken) {
           const thisHost = req.headers['x-forwarded-host'] || req.get('host');
           const protocol = req.headers['x-forwarded-proto'] || req.protocol;
           const fullUrl = protocol + '://' + thisHost + req.originalUrl;
@@ -95,7 +97,28 @@ module.exports = {
 
           returnTo = Url.parse(returnTo, true);
           returnTo = returnTo.path;
-          req.session.openstadLoginToken = req.query.openstadlogintoken;
+          if (loginToken.kind === 'code') {
+            const result = await exchangeLoginCode({
+              apiUrl: process.env.API_URL_INTERNAL || process.env.API_URL,
+              projectId: req.project.id,
+              code: loginToken.value,
+            });
+            if (result.ok) {
+              req.session.openstadLoginToken = result.jwt;
+              req.session.openStadlastJWTCheck = 0;
+              console.log(
+                `[${new Date().toISOString()}][cms-auth] login code exchanged: projectId=${req.project.id}`
+              );
+            } else {
+              console.log(
+                `[${new Date().toISOString()}][cms-auth] login code refused, keeping the session: projectId=${req.project.id} reason=${result.reason}`
+              );
+            }
+          } else {
+            console.log(
+              `[${new Date().toISOString()}][cms-auth] login token ignored, not a login code: projectId=${req.project?.id}`
+            );
+          }
           req.session.returnTo = null;
 
           if (req.sitePrefix && returnTo.startsWith(`/${req.sitePrefix}`)) {

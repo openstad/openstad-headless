@@ -31,6 +31,7 @@ import {
   contactStatus,
   contactTextDefaults,
   effectiveContactHandler,
+  showContactBlock,
   showsOwnResource,
   validateContact,
   withoutLinked,
@@ -63,6 +64,7 @@ export type ContactBlockProps = {
   loginButtonText?: string;
   successMessage?: string;
   linkedMessage?: string;
+  notSentMessage?: string;
 };
 
 type Props = ContactBlockProps & {
@@ -123,7 +125,7 @@ export function ContactBlock({
   consentLabel,
   privacyUrl,
   privacyConsent,
-  showOwnResource = false,
+  showOwnResource = true,
   ownResourceLabel = 'Kies een eigen inzending',
   ownResourceDescription,
   ownResourceTags,
@@ -133,6 +135,7 @@ export function ContactBlock({
   loginButtonText = 'Inloggen',
   successMessage = 'Het bericht is verstuurd.',
   linkedMessage = 'De koppeling is gemaakt.',
+  notSentMessage = 'Er is geen nieuwe uitnodiging verstuurd. Er staat al een uitnodiging open of de inzendingen zijn al gekoppeld.',
 }: Props) {
   const handler = effectiveContactHandler(configuredHandler, availableHandlers);
   const { showMessage, showConsent } = contactFieldsShown(
@@ -170,10 +173,27 @@ export function ContactBlock({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [sending, setSending] = useState(false);
+  const [contactable, setContactable] = useState<boolean | null>(null);
 
   const isLoggedIn = !!currentUser?.id;
   const isDefaultHandler = !handler;
   const ownResourceEnabled = showsOwnResource(showOwnResource, handler);
+
+  useEffect(() => {
+    if (!resourceId) return;
+    let cancelled = false;
+    datastore.api.links
+      .fetchContactStatus({ projectId, resourceId })
+      .then((result: { contactable?: boolean }) => {
+        if (!cancelled) setContactable(result?.contactable === true);
+      })
+      .catch(() => {
+        if (!cancelled) setContactable(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, resourceId, currentUser?.id]);
 
   useEffect(() => {
     if (!formOpen || !ownResourceEnabled) return;
@@ -264,8 +284,19 @@ export function ContactBlock({
         }
       );
       setFormOpen(false);
-      setStatus(contactStatus(response?.result, linkedMessage, successMessage));
-      if (response?.result?.linked?.length) refreshLinks();
+      setStatus(
+        contactStatus(
+          response?.result,
+          linkedMessage,
+          successMessage,
+          notSentMessage
+        )
+      );
+      if (
+        response?.result?.linked?.length ||
+        response?.result?.accepted?.length
+      )
+        refreshLinks();
     } catch (err: any) {
       setError(err?.message || 'Het versturen is mislukt.');
     } finally {
@@ -279,7 +310,8 @@ export function ContactBlock({
   const ownResourceFieldId = `${fieldId}-own-resource`;
   const errorId = `${fieldId}-error`;
 
-  if (isLoggedIn && ownerId && currentUser.id === ownerId && isDefaultHandler)
+  const isOwner = !!(isLoggedIn && ownerId && currentUser.id === ownerId);
+  if (!showContactBlock({ isOwner, isDefaultHandler, contactable }))
     return null;
 
   return (
@@ -296,7 +328,7 @@ export function ContactBlock({
         {buttonText}
       </Button>
       <p className="osc-contact-block-status" role="status">
-        {status}
+        {status ? <RteContent content={status} forceInline={true} /> : null}
       </p>
 
       <Dialog
@@ -306,7 +338,9 @@ export function ContactBlock({
         <div className="osc-contact-block-dialog-body">
           <DialogTitle>{loginTitle}</DialogTitle>
           <DialogDescription>
-            <Paragraph>{loginDescriptionText}</Paragraph>
+            <Paragraph>
+              <RteContent content={loginDescriptionText} forceInline={true} />
+            </Paragraph>
           </DialogDescription>
           <div className="osc-contact-block-actions">
             <Button
@@ -355,7 +389,10 @@ export function ContactBlock({
                 <Paragraph>Laden...</Paragraph>
               ) : choosableResources.length === 0 ? (
                 <FormFieldDescription>
-                  {ownResourceEmptyText}
+                  <RteContent
+                    content={ownResourceEmptyText}
+                    forceInline={true}
+                  />
                 </FormFieldDescription>
               ) : (
                 choosableResources.map((option) => {

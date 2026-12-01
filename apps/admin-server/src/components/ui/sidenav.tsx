@@ -174,7 +174,7 @@ export function Sidenav({
           narrow ? 'items-center' : null,
           process.env.NEXT_PUBLIC_OPENSTAD_VERSION ? 'pb-6' : null
         )}>
-        <Link href="/signout">
+        <a href="/signout">
           <Button
             variant="ghost"
             className={cn(
@@ -184,7 +184,7 @@ export function Sidenav({
             <LogOut size="20" className="text-foreground" />
             {narrow ? '' : 'Uitloggen'}
           </Button>
-        </Link>
+        </a>
 
         {process.env.NEXT_PUBLIC_OPENSTAD_VERSION && (
           <p

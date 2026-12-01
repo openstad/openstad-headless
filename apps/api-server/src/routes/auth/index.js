@@ -12,6 +12,7 @@ router.post('*', bruteForce.postMiddleware);
 
 // routes
 router.use('/', require('./me'));
+router.use('/', require('./login-code'));
 
 // dynamically use the required adapter
 router

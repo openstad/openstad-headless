@@ -55,6 +55,7 @@ function getPluginServices() {
     db: require('../db'),
     resourceLinks: require('./resource-links'),
     resourceDetailUrls: require('./resource-detail-urls'),
+    contactConsent: require('./contact-consent'),
   };
 }
 
@@ -97,7 +98,13 @@ function buildExtensions(plugins, services, resolvePluginFile) {
       } else if (implementation) {
         linkRequestHandler = {
           pluginName: plugin.name,
-          ...pick(implementation, ['submit', 'getPendingSelection']),
+          ...pick(implementation, [
+            'submit',
+            'getPendingSelection',
+            ...(hasFunctions(implementation, ['linkRemoved'])
+              ? ['linkRemoved']
+              : []),
+          ]),
         };
       }
     }
@@ -142,6 +149,7 @@ function buildExtensions(plugins, services, resolvePluginFile) {
         sources.set(entry.key, {
           key: entry.key,
           label: entry.label,
+          direct: entry.direct === true,
           pluginName: plugin.name,
           ...pick(implementation, ['search', 'get']),
         });
@@ -184,7 +192,11 @@ function buildExtensions(plugins, services, resolvePluginFile) {
         key,
         label,
       })),
-      sources: [...sources.values()].map(({ key, label }) => ({ key, label })),
+      sources: [...sources.values()].map(({ key, label, direct }) => ({
+        key,
+        label,
+        direct,
+      })),
       notificationTypes: [...notificationTypes.values()].map(
         ({ type, label }) => ({ type, label })
       ),
@@ -237,10 +249,14 @@ const WIDGETS_WITH_PLUGIN_CAPABILITIES = ['resourcedetail', 'resourceform'];
 
 function widgetPluginCapabilities(extensions, widgetType) {
   if (!WIDGETS_WITH_PLUGIN_CAPABILITIES.includes(widgetType)) return null;
-  const { linkRequests, contactHandlers } = extensions.getCapabilities();
+  const { linkRequests, contactHandlers, sources } =
+    extensions.getCapabilities();
   return {
     linkRequests,
     contactHandlers: contactHandlers.map(({ key }) => key),
+    directSources: sources
+      .filter((source) => source.direct)
+      .map(({ key }) => key),
   };
 }
 
