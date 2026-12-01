@@ -43,6 +43,7 @@ const uniqueCodeBruteForce = bruteForce.user;
 const phonenumberBruteForce = bruteForce.phoneByNumber;
 const smsCodeBruteForce = bruteForce.user;
 const emailUrlBruteForce = bruteForce.urlLoginByEmail;
+const emailUrlAuthenticateBruteForce = bruteForce.urlAuthenticate;
 
 const csurf = require('csurf');
 
@@ -274,7 +275,7 @@ module.exports = function (app) {
     '/auth/url/authenticate',
     clientMw.setAuthType('Url'),
     csrfProtection,
-    emailUrlBruteForce,
+    emailUrlAuthenticateBruteForce,
     authUrl.postAuthenticate
   );
 

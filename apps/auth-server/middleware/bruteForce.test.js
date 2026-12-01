@@ -65,7 +65,7 @@ describe('limiters', () => {
       client: client(98),
       body: { email: `rand${i}@x.nl` },
     }));
-    expect(blockedAt).toBe(6);
+    expect(blockedAt).toBe(51);
   });
 
   it('identifier routes: repeated attempts on one address are limited', async () => {
@@ -75,6 +75,56 @@ describe('limiters', () => {
       body: { email: 'same@x.nl' },
     }));
     expect(blockedAt).toBe(6);
+  });
+});
+
+describe('e-mail login link', () => {
+  const requestLink = (clientId, i, ip = base.ip) => ({
+    ip,
+    client: client(clientId),
+    body: { email: `rand${i}@x.nl` },
+  });
+  const confirmLink = (clientId) => ({
+    ...base,
+    client: client(clientId),
+    body: {},
+  });
+
+  it('blocks the 51st confirmation from one ip|client', async () => {
+    const blockedAt = await firstBlock(bruteForce.urlAuthenticate, 60, () =>
+      confirmLink(89)
+    );
+    expect(blockedAt).toBe(51);
+  });
+
+  it('requesting links does not use up the budget for confirming them', async () => {
+    for (let i = 1; i <= 50; i++) {
+      await isBlocked(bruteForce.urlLoginByEmail, requestLink(88, i));
+    }
+    expect(await isBlocked(bruteForce.urlAuthenticate, confirmLink(88))).toBe(
+      false
+    );
+  });
+
+  it('confirming links does not use up the budget for requesting them', async () => {
+    for (let i = 1; i <= 50; i++) {
+      await isBlocked(bruteForce.urlAuthenticate, confirmLink(87));
+    }
+    expect(
+      await isBlocked(bruteForce.urlLoginByEmail, requestLink(87, 1))
+    ).toBe(false);
+  });
+
+  it('another ip has its own budget for requesting links', async () => {
+    for (let i = 1; i <= 50; i++) {
+      await isBlocked(bruteForce.urlLoginByEmail, requestLink(86, i));
+    }
+    expect(
+      await isBlocked(
+        bruteForce.urlLoginByEmail,
+        requestLink(86, 51, '9.9.9.9')
+      )
+    ).toBe(false);
   });
 });
 
