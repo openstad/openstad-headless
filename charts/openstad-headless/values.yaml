@@ -83,6 +83,14 @@ multiProjectLogin: false
 # proxies in front of the app. "1" fits a single ingress controller; add one for every extra
 # proxy, such as a CDN. An empty value trusts every proxy, which lets clients spoof their IP.
 trustProxy: ""
+# Content Security Policy header on the admin, cms and per-project (createdIngresses) ingresses.
+# reportOnly: true sends Content-Security-Policy-Report-Only, so violations show in the browser
+# console without blocking anything. Tune the policy, then set reportOnly: false to enforce it.
+# Set enabled: false to leave the header out.
+contentSecurityPolicy:
+  enabled: true
+  reportOnly: true
+  policy: "default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'self'"
 # Settings
 
 ##
@@ -165,7 +173,7 @@ admin:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
     # Restrict access to the admin ingress to a list of IP addresses / CIDR ranges.
@@ -230,7 +238,7 @@ auth:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
     extraLabels: {}
@@ -291,7 +299,7 @@ api:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
         more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
@@ -314,7 +322,7 @@ api:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
     # Is the TLS for this ingress managed by Openstad?
@@ -402,7 +410,7 @@ image:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
     extraLabels: {}
@@ -474,7 +482,7 @@ cms:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
     extraLabels: {}

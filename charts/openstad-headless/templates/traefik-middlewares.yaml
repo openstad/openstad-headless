@@ -12,8 +12,22 @@ spec:
     customResponseHeaders:
       X-Content-Type-Options: "nosniff"
       X-Frame-Options: "SAMEORIGIN"
-      X-Xss-Protection: "1"
+      X-Xss-Protection: "0"
       Referrer-Policy: "same-origin"
+{{- with include "openstad.csp.header" . }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "openstad.fullname" $ }}-content-security-policy
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "openstad.labels" $ | nindent 4 }}
+spec:
+  headers:
+    customResponseHeaders:
+      {{ . }}: {{ $.Values.contentSecurityPolicy.policy | quote }}
+{{- end }}
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

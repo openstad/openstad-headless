@@ -329,6 +329,13 @@ nginx
 {{- join "," (compact ($allowlist.sourceRange | default list)) -}}
 {{- end -}}
 
+{{/* CSP middleware prefix for a traefik chain, empty when the CSP is disabled. */}}
+{{- define "openstad.traefik.middlewares.csp" -}}
+{{- if include "openstad.csp.header" . -}}
+{{- printf "%s-%s-content-security-policy@kubernetescrd," .Release.Namespace (include "openstad.fullname" .) -}}
+{{- end -}}
+{{- end -}}
+
 {{/* admin: [ip-allowlist +] security-headers + noindex + body-size-limit + compress */}}
 {{- define "openstad.traefik.middlewares.admin" -}}
 {{- $ns := .Release.Namespace -}}
@@ -336,6 +343,7 @@ nginx
 {{- if include "openstad.admin.ingress.allowlist" . -}}
 {{- printf "%s-%s-admin-ip-allowlist@kubernetescrd," $ns $fn -}}
 {{- end -}}
+{{- include "openstad.traefik.middlewares.csp" . -}}
 {{- printf "%s-%s-security-headers@kubernetescrd,%s-%s-security-headers-noindex@kubernetescrd,%s-%s-body-size-limit@kubernetescrd,%s-%s-compress-response@kubernetescrd" $ns $fn $ns $fn $ns $fn $ns $fn -}}
 {{- end -}}
 
@@ -364,6 +372,7 @@ nginx
 {{- define "openstad.traefik.middlewares.cms" -}}
 {{- $ns := .Release.Namespace -}}
 {{- $fn := include "openstad.fullname" . -}}
+{{- include "openstad.traefik.middlewares.csp" . -}}
 {{- printf "%s-%s-security-headers@kubernetescrd,%s-%s-security-headers-hsts@kubernetescrd,%s-%s-body-size-limit@kubernetescrd,%s-%s-compress-response@kubernetescrd" $ns $fn $ns $fn $ns $fn $ns $fn -}}
 {{- end -}}
 
@@ -371,7 +380,39 @@ nginx
 {{- define "openstad.traefik.middlewares.createdIngresses" -}}
 {{- $ns := .Release.Namespace -}}
 {{- $fn := include "openstad.fullname" . -}}
+{{- include "openstad.traefik.middlewares.csp" . -}}
 {{- printf "%s-%s-security-headers@kubernetescrd,%s-%s-security-headers-hsts@kubernetescrd,%s-%s-body-size-limit@kubernetescrd,%s-%s-compress-response@kubernetescrd,%s-%s-www-redirect@kubernetescrd" $ns $fn $ns $fn $ns $fn $ns $fn $ns $fn -}}
+{{- end -}}
+
+{{/*
+    Content Security Policy header name, empty when contentSecurityPolicy is disabled.
+*/}}
+{{- define "openstad.csp.header" -}}
+{{- $csp := .Values.contentSecurityPolicy | default dict -}}
+{{- if and $csp.enabled $csp.policy -}}
+{{- ternary "Content-Security-Policy-Report-Only" "Content-Security-Policy" (ne $csp.reportOnly false) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+    nginx annotations with the CSP header appended to the configuration-snippet.
+    Usage: include "openstad.nginx.annotationsWithCsp" (dict "root" $ "annotations" .Values.cms.ingress.annotations)
+    Returns the annotations as a dict in YAML.
+*/}}
+{{- define "openstad.nginx.annotationsWithCsp" -}}
+{{- $annotations := deepCopy (.annotations | default dict) -}}
+{{- $header := include "openstad.csp.header" .root -}}
+{{- if $header -}}
+{{- $key := "nginx.ingress.kubernetes.io/configuration-snippet" -}}
+{{- $snippet := get $annotations $key | default "" -}}
+{{- if and $snippet (not (hasSuffix "\n" $snippet)) -}}
+{{- $snippet = printf "%s\n" $snippet -}}
+{{- end -}}
+{{- $_ := set $annotations $key (printf "%smore_set_headers \"%s: %s\";\n" $snippet $header .root.Values.contentSecurityPolicy.policy) -}}
+{{- end -}}
+{{- if $annotations -}}
+{{- toYaml $annotations -}}
+{{- end -}}
 {{- end -}}
 
 {{/*
@@ -385,6 +426,6 @@ nginx
 {{- $traefik := dict "traefik.ingress.kubernetes.io/router.middlewares" (include "openstad.traefik.middlewares.createdIngresses" .) -}}
 {{- mustMergeOverwrite $user $traefik | toJson -}}
 {{- else -}}
-{{- .Values.api.createdIngresses.annotations | default dict | toJson -}}
+{{- include "openstad.nginx.annotationsWithCsp" (dict "root" . "annotations" .Values.api.createdIngresses.annotations) | fromYaml | toJson -}}
 {{- end -}}
 {{- end -}}
