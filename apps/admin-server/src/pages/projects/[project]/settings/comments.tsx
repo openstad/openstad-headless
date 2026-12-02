@@ -31,6 +31,7 @@ import { useProject } from '../../../../hooks/use-project';
 const formSchema = z.object({
   canComment: z.boolean().optional(),
   commentWithoutLogin: z.boolean().optional(),
+  likeWithoutLogin: z.boolean().optional(),
   closedText: z.string().optional(),
   canReply: z.boolean().optional(),
   canLike: z.boolean().optional(),
@@ -69,6 +70,8 @@ export default function ProjectSettingsComments() {
       canComment: data?.config?.comments?.canComment,
       commentWithoutLogin:
         data?.config?.comments?.requiredUserRole === 'anonymous',
+      likeWithoutLogin:
+        data?.config?.comments?.likeRequiredUserRole === 'anonymous',
       closedText: data?.config?.comments?.closedText,
       canReply: data?.config?.comments?.canReply,
       canLike: data?.config?.comments?.canLike,
@@ -114,6 +117,7 @@ export default function ProjectSettingsComments() {
       comments: {
         canComment: values.canComment,
         requiredUserRole: values.commentWithoutLogin ? 'anonymous' : 'member',
+        likeRequiredUserRole: values.likeWithoutLogin ? 'anonymous' : 'member',
         closedText: values.closedText,
         canReply: values.canReply,
         canLike: values.canLike,
@@ -268,6 +272,34 @@ export default function ProjectSettingsComments() {
                           Is het mogelijk om reacties te disliken? (negatieve
                           stemmen)
                         </FormLabel>
+                        <Switch.Root
+                          className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                          onCheckedChange={(e: boolean) => {
+                            field.onChange(e);
+                          }}
+                          checked={field.value}>
+                          <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                        </Switch.Root>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="likeWithoutLogin"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1">
+                        <FormLabel>Liken zonder inloggen</FormLabel>
+                        <FormDescription>
+                          Deelnemers kunnen reacties liken (en disliken, als dat
+                          aan staat) zonder eerst in te loggen. Dit staat los
+                          van reageren zonder inloggen. Bij hun eerste like
+                          krijgen ze op de achtergrond een anoniem account, net
+                          als bij reageren zonder inloggen. Let op: wie de
+                          browsergegevens wist of een privévenster gebruikt,
+                          krijgt een nieuw anoniem account en kan opnieuw liken.
+                        </FormDescription>
                         <Switch.Root
                           className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
                           onCheckedChange={(e: boolean) => {

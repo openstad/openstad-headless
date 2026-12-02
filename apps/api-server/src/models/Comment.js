@@ -13,10 +13,17 @@ const commentRequiredRole = require('../lib/comment-required-role');
 
 // A visitor without an account has role 'anonymous' but no id, so the role
 // alone does not prove there is someone to attach the comment or vote to.
-function mayTakePart(user, self) {
+function hasAccountWithRole(user, role) {
   if (!user || !user.id) return false;
-  return userHasRole(user, commentRequiredRole(self.resource?.project));
+  return userHasRole(user, role);
 }
+const mayComment = (user, self) =>
+  hasAccountWithRole(user, commentRequiredRole(self.resource?.project));
+const mayLike = (user, self) =>
+  hasAccountWithRole(
+    user,
+    commentRequiredRole.forLikes(self.resource?.project)
+  );
 
 module.exports = function (db, sequelize, DataTypes) {
   var Comment = sequelize.define(
@@ -534,7 +541,7 @@ module.exports = function (db, sequelize, DataTypes) {
     deleteableBy: ['editor', 'owner'],
     canVote: function (user, self) {
       // TODO: ik denk dat je alleen moet kunnen voten bij resource.isOpen, maar dat doet hij nu ook niet. Sterker: hij checkt nu alleen maar op parentId.
-      if (mayTakePart(user, self) && self.id) {
+      if (mayLike(user, self) && self.id) {
         return true;
       }
       return false;
@@ -546,7 +553,7 @@ module.exports = function (db, sequelize, DataTypes) {
         return false;
       if (
         self.resource.auth.canComment(self.resource) &&
-        mayTakePart(user, self) &&
+        mayComment(user, self) &&
         self.id &&
         !self.parentId
       ) {

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   needsAnonymousLogin,
   savePendingComment,
+  savePendingLike,
   takePendingComment,
+  takePendingLike,
 } from './pending-comment';
 
 describe('pending comment', () => {
@@ -65,5 +67,29 @@ describe('pending comment', () => {
     expect(needsAnonymousLogin({ id: 4, role: 'member' }, 'anonymous')).toBe(
       false
     );
+  });
+
+  test('a pending like is placed once, on its own comment only', () => {
+    expect(savePendingLike({ projectId: 2, commentId: 7 }, 'yes')).toBe(true);
+    expect(takePendingLike({ projectId: 2, commentId: 8 })).toBeNull();
+    expect(takePendingLike({ projectId: 3, commentId: 7 })).toBeNull();
+    expect(takePendingLike({ projectId: 2, commentId: 7 })).toBe('yes');
+    expect(takePendingLike({ projectId: 2, commentId: 7 })).toBeNull();
+  });
+
+  test('a pending like does not touch a pending comment', () => {
+    const target = { form: 'comments' as const, projectId: 2, resourceId: 5 };
+    savePendingComment(target, { description: 'hallo' });
+    savePendingLike({ projectId: 2, commentId: 7 }, 'no');
+    expect(takePendingLike({ projectId: 2, commentId: 7 })).toBe('no');
+    expect(takePendingComment(target)).toEqual({ description: 'hallo' });
+  });
+
+  test('an old pending like is dropped', () => {
+    vi.useFakeTimers();
+    savePendingLike({ projectId: 2, commentId: 7 }, 'yes');
+    vi.advanceTimersByTime(31 * 60 * 1000);
+    expect(takePendingLike({ projectId: 2, commentId: 7 })).toBeNull();
+    vi.useRealTimers();
   });
 });

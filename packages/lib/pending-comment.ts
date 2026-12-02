@@ -89,6 +89,51 @@ export function takePendingComment(target: Target): Record<string, any> | null {
   return entry.data || null;
 }
 
+// Liking comments without logging in works the same way, with its own
+// setting (config.comments.likeRequiredUserRole): the like waits here while
+// the visitor gets an anonymous account, and is placed on return.
+const LIKE_STORAGE_KEY = 'osc-pending-like';
+
+export type Opinion = 'yes' | 'no';
+
+type LikeTarget = {
+  projectId?: string | number;
+  commentId?: string | number;
+};
+
+const likeKey = ({ projectId, commentId }: LikeTarget) =>
+  `${projectId ?? ''}:${commentId ?? ''}`;
+
+export function savePendingLike(target: LikeTarget, opinion: Opinion): boolean {
+  const storage = session();
+  if (!storage || !target.commentId) return false;
+  try {
+    storage.setItem(
+      LIKE_STORAGE_KEY,
+      JSON.stringify({ target: likeKey(target), opinion, savedAt: Date.now() })
+    );
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
+// The like saved for this comment, removed so it is placed once.
+export function takePendingLike(target: LikeTarget): Opinion | null {
+  const storage = session();
+  if (!storage || !target.commentId) return null;
+  let entry: any = null;
+  try {
+    entry = JSON.parse(storage.getItem(LIKE_STORAGE_KEY) || 'null');
+  } catch (err) {
+    entry = null;
+  }
+  if (!entry || entry.target !== likeKey(target)) return null;
+  storage.removeItem(LIKE_STORAGE_KEY);
+  if (!entry.savedAt || Date.now() - entry.savedAt > MAX_AGE_MS) return null;
+  return entry.opinion === 'no' ? 'no' : entry.opinion === 'yes' ? 'yes' : null;
+}
+
 // The widget loader already filled in the current page as the redirect.
 export function anonymousLoginUrl(login: any): string {
   return login?.anonymous?.url || '';

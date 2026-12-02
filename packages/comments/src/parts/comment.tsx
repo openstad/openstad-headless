@@ -12,6 +12,14 @@ import React, { useContext, useEffect, useRef } from 'react';
 import { useState } from 'react';
 
 import hasRole from '../../../lib/has-role';
+import {
+  anonymousLoginUrl,
+  canCommentWithoutLogin,
+  needsAnonymousLogin,
+  savePendingLike,
+  takePendingLike,
+} from '../../../lib/pending-comment';
+import type { Opinion } from '../../../lib/pending-comment';
 import { CommentWidgetContext } from '../comments';
 import '../index.css';
 import type { CommentProps } from '../types/comment-props';
@@ -104,10 +112,28 @@ function Comment({
     return args.comment.can && args.comment.can.reply;
   }
 
+  // liking has its own setting, apart from commenting
+  const likeRole = widgetContext?.likeRequiredUserRole || 'member';
+
   function canLike() {
     if (!widgetContext || !widgetContext.canComment) return false;
     if (hasRole(currentUser, 'moderator')) return true;
-    return hasRole(currentUser, widgetContext.requiredUserRole);
+    return hasRole(currentUser, likeRole) || canCommentWithoutLogin(likeRole);
+  }
+
+  // liking without logging in: get an anonymous account first and place the
+  // like when the visitor is back on this page
+  function likeAfterAnonymousLogin(opinion: Opinion) {
+    if (!needsAnonymousLogin(currentUser, likeRole)) return false;
+    const loginUrl = anonymousLoginUrl(widgetContext?.login);
+    const target = {
+      projectId: widgetContext?.projectId,
+      commentId: args.comment.id,
+    };
+    if (loginUrl && savePendingLike(target, opinion)) {
+      document.location.href = loginUrl;
+    }
+    return true;
   }
 
   function canEdit() {
@@ -121,6 +147,17 @@ function Comment({
     if (hasRole(currentUser, 'moderator')) return true;
     return args.comment.can && args.comment.can.delete;
   }
+
+  // back from the anonymous login: place the like made before it
+  useEffect(() => {
+    if (!currentUser?.id || !hasRole(currentUser, likeRole)) return;
+    const opinion = takePendingLike({
+      projectId: widgetContext?.projectId,
+      commentId: args.comment?.id,
+    });
+    if (opinion === 'yes' && !hasUserLiked) handleLike();
+    if (opinion === 'no' && !hasUserDisliked) handleDislike();
+  }, [currentUser?.id, args.comment?.id]);
 
   if (!widgetContext) {
     return null;
@@ -155,6 +192,7 @@ function Comment({
   };
 
   async function handleLike() {
+    if (likeAfterAnonymousLogin('yes')) return;
     const newData =
       (await args.comment.submitLike()) as CommentProps['comment'];
 
@@ -166,6 +204,7 @@ function Comment({
   }
 
   async function handleDislike() {
+    if (likeAfterAnonymousLogin('no')) return;
     const newData =
       (await args.comment.submitDislike()) as CommentProps['comment'];
 

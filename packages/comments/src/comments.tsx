@@ -57,6 +57,7 @@ export type CommentsWidgetProps = BaseProps &
     showForm?: boolean;
     closedText?: string;
     requiredUserRole?: string;
+    likeRequiredUserRole?: string;
     descriptionMinLength?: number;
     descriptionMaxLength?: number;
     selectedComment?: Number | undefined;
@@ -264,6 +265,7 @@ function CommentsInner({
       props.comments?.closedText ||
       'Het insturen van reacties is gesloten, u kunt niet meer reageren',
     requiredUserRole: props.comments?.requiredUserRole || 'member',
+    likeRequiredUserRole: props.comments?.likeRequiredUserRole || 'member',
     descriptionMinLength: props.comments?.descriptionMinLength || 30,
     descriptionMaxLength: props.comments?.descriptionMaxLength || 500,
     minCharactersWarning:

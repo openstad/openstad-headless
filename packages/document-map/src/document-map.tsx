@@ -893,6 +893,7 @@ function DocumentMap({
     canReply: false,
     placeholder: props.commentsWidget?.placeholder || 'Typ hier uw reactie',
     requiredUserRole: args.requiredUserRole,
+    likeRequiredUserRole: props.comments?.likeRequiredUserRole || 'member',
     setRefreshComments,
   };
 

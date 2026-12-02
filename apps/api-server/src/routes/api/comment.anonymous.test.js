@@ -55,6 +55,8 @@ const visitor = { role: 'anonymous', id: null };
 const anonymousUser = { role: 'anonymous', id: 12 };
 const member = { role: 'member', id: 7 };
 const openToAll = { requiredUserRole: 'anonymous' };
+const likesOpen = { likeRequiredUserRole: 'anonymous' };
+const bothOpen = { ...openToAll, ...likesOpen };
 
 describe('POST comment with comments.requiredUserRole', () => {
   beforeEach(() => {
@@ -95,7 +97,7 @@ describe('POST comment with comments.requiredUserRole', () => {
   });
 });
 
-describe('Comment reply and vote rights follow comments.requiredUserRole', () => {
+describe('Comment reply and vote rights follow their own settings', () => {
   function commentIn(comments) {
     const comment = db.Comment.build({
       id: 3,
@@ -110,16 +112,27 @@ describe('Comment reply and vote rights follow comments.requiredUserRole', () =>
     return comment;
   }
 
-  it('lets an anonymous account reply and like only when allowed', () => {
+  it('lets an anonymous account reply only when commenting is open', () => {
     expect(commentIn({}).can('reply', anonymousUser)).toBeFalsy();
-    expect(commentIn({}).can('vote', anonymousUser)).toBeFalsy();
     expect(commentIn(openToAll).can('reply', anonymousUser)).toBeTruthy();
-    expect(commentIn(openToAll).can('vote', anonymousUser)).toBeTruthy();
+    expect(commentIn(likesOpen).can('reply', anonymousUser)).toBeFalsy();
+  });
+
+  it('lets an anonymous account like only when liking is open, apart from commenting', () => {
+    expect(commentIn({}).can('vote', anonymousUser)).toBeFalsy();
+    expect(commentIn(openToAll).can('vote', anonymousUser)).toBeFalsy();
+    expect(commentIn(likesOpen).can('vote', anonymousUser)).toBeTruthy();
+    expect(commentIn(bothOpen).can('vote', anonymousUser)).toBeTruthy();
+  });
+
+  it('keeps letting members like, whatever the settings', () => {
+    expect(commentIn({}).can('vote', member)).toBeTruthy();
+    expect(commentIn(likesOpen).can('vote', member)).toBeTruthy();
   });
 
   it('never lets a visitor without an account reply or like', () => {
-    expect(commentIn(openToAll).can('reply', visitor)).toBeFalsy();
-    expect(commentIn(openToAll).can('vote', visitor)).toBeFalsy();
+    expect(commentIn(bothOpen).can('reply', visitor)).toBeFalsy();
+    expect(commentIn(bothOpen).can('vote', visitor)).toBeFalsy();
   });
 
   it('gives an anonymous author no edit or delete rights on other comments', () => {
