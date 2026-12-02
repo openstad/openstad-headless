@@ -2,6 +2,7 @@ const express = require('express');
 const merge = require('merge');
 const bruteForce = require('../../middleware/brute-force');
 const db = require('../../db');
+const sanitize = require('../../util/sanitize');
 const config = require('config');
 const path = require('path');
 const createError = require('http-errors');
@@ -259,6 +260,9 @@ function setConfigsToOutput(
   if (widgetConfig.hasOwnProperty('general')) {
     widgetConfig = { ...widgetConfig, ...widgetConfig.general };
   }
+
+  // Sanitise on read too: rows stored before the write-side fix and the preview body are not covered by the model hook.
+  widgetConfig = sanitize.widgetConfigRawInput(widgetConfig);
 
   let config = merge.recursive(
     true,
