@@ -1,5 +1,6 @@
 import { FormValue } from '@openstad-headless/form/src/form';
 import type { RangeSliderProps } from '@openstad-headless/ui/src/form-elements/a-b-slider';
+import type { BeforeAfterFieldProps } from '@openstad-headless/ui/src/form-elements/before-after';
 import type { CheckboxFieldProps } from '@openstad-headless/ui/src/form-elements/checkbox';
 import type { DocumentUploadProps } from '@openstad-headless/ui/src/form-elements/document-upload';
 import type { HiddenInputProps } from '@openstad-headless/ui/src/form-elements/hidden';
@@ -84,6 +85,7 @@ type CombinedFieldPropsWithType =
   | ({ type?: 'pagination' } & PaginationFieldProps)
   | ({ type?: 'sort' } & SortFieldProps)
   | ({ type?: 'none' } & InfoFieldProps)
+  | ({ type?: 'beforeAfter' } & BeforeAfterFieldProps)
   | ({ type?: 'timeline' } & TimelineFieldProps)
   | ({ type?: 'resourceLink' } & ResourceLinkFieldProps)
   | ({ type?: 'modbreak' } & ModbreakFieldProps);
@@ -110,6 +112,7 @@ type CombinedFieldProps =
   | NumberInputProps
   | MatrixFieldProps
   | InfoFieldProps
+  | BeforeAfterFieldProps
   | TimelineFieldProps
   | ResourceLinkFieldProps
   | ModbreakFieldProps

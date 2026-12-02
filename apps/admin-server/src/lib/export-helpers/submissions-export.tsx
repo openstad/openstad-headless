@@ -90,6 +90,8 @@ export const exportSubmissionsToCSV = async (
         selectedWidget?.type !== 'distributionmodule'
       )
         return;
+      // Display only, nothing is stored for it.
+      if (item.questionType === 'beforeAfter') return;
 
       const title = item.title || item.fieldKey;
       if (item.questionType === 'matrix') {

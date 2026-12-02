@@ -1,6 +1,7 @@
 import DilemmaField from '@openstad-headless/dilemma/src/dilemma';
 import SwipeField from '@openstad-headless/swipe/src/swipe';
 import RangeSlider from '@openstad-headless/ui/src/form-elements/a-b-slider';
+import BeforeAfterField from '@openstad-headless/ui/src/form-elements/before-after';
 import CheckboxField from '@openstad-headless/ui/src/form-elements/checkbox';
 import DocumentUploadField from '@openstad-headless/ui/src/form-elements/document-upload';
 import HiddenInput from '@openstad-headless/ui/src/form-elements/hidden';
@@ -528,6 +529,7 @@ function Form({
     number: NumberInput as React.ComponentType<ComponentFieldProps>,
     matrix: MatrixField as React.ComponentType<ComponentFieldProps>,
     none: InfoField as React.ComponentType<ComponentFieldProps>,
+    beforeAfter: BeforeAfterField as React.ComponentType<ComponentFieldProps>,
     sort: SortField as React.ComponentType<ComponentFieldProps>,
     dilemma: DilemmaField as React.ComponentType<ComponentFieldProps>,
     video: VideoField as React.ComponentType<ComponentFieldProps>,
