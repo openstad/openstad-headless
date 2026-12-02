@@ -228,11 +228,13 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
 
   // api requests: add jwt
   if (jwt && req.nextUrl.pathname.startsWith('/api/openstad')) {
-    let path = req.nextUrl.pathname.replace('/api/openstad', '');
-    const query = queryWithoutLoginParams(searchParams);
-    const rewrittenUrl = `${
-      process.env.API_URL_INTERNAL || process.env.API_URL
-    }${path}${query}`;
+    const rewrittenUrl = buildUpstreamUrl(
+      process.env.API_URL_INTERNAL || process.env.API_URL,
+      '/api/openstad',
+      req.nextUrl.pathname,
+      queryWithoutLoginParams(searchParams)
+    );
+    if (!rewrittenUrl) return invalidProxyPath();
     return NextResponse.rewrite(rewrittenUrl, {
       headers: {
         Authorization: `Bearer ${jwt}`,
@@ -242,9 +244,13 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
 
   // email assets requests: add jwt
   if (jwt && req.nextUrl.pathname.startsWith('/email-assets')) {
-    let path = req.nextUrl.pathname.replace('/email-assets', '');
-    const query = queryWithoutLoginParams(searchParams);
-    const rewrittenUrl = `${process.env.EMAIL_ASSETS_URL}${path}${query}`;
+    const rewrittenUrl = buildUpstreamUrl(
+      process.env.EMAIL_ASSETS_URL,
+      '/email-assets',
+      req.nextUrl.pathname,
+      queryWithoutLoginParams(searchParams)
+    );
+    if (!rewrittenUrl) return invalidProxyPath();
     return NextResponse.rewrite(rewrittenUrl, {
       headers: {
         Authorization: `Bearer ${jwt}`,
@@ -253,6 +259,39 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
   }
 
   return res;
+}
+
+function invalidProxyPath() {
+  return NextResponse.json(
+    { status: 400, message: 'Invalid proxy path.' },
+    { status: 400 }
+  );
+}
+
+/**
+ * Builds the upstream URL for a proxied path against the configured base URL.
+ * Returns null when the path does not continue after the prefix at a segment
+ * boundary or when the result would leave the configured origin.
+ */
+export function buildUpstreamUrl(
+  baseUrl: string | undefined,
+  prefix: string,
+  pathname: string,
+  query: string
+): string | null {
+  if (!baseUrl || !pathname.startsWith(prefix)) return null;
+  const rest = pathname.slice(prefix.length);
+  if (rest !== '' && !rest.startsWith('/')) return null;
+  try {
+    const base = new URL(baseUrl);
+    const target = new URL(
+      `${base.pathname.replace(/\/$/, '')}${rest}${query}`,
+      base.origin
+    );
+    return target.origin === base.origin ? target.toString() : null;
+  } catch (e) {
+    return null;
+  }
 }
 
 async function signIn(
