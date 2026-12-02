@@ -169,3 +169,57 @@ describe('toPlainData', () => {
     expect(plain.item.self).toBeUndefined();
   });
 });
+
+describe('render work limit', () => {
+  const { createTemplateEnv } = require('./template-env');
+
+  it('nested loops over literals are stopped', () => {
+    const env = createTemplateEnv();
+    const t =
+      '{% for a in [1,2,3,4,5,6,7,8,9,10] %}'.repeat(12) +
+      'x' +
+      '{% endfor %}'.repeat(12);
+    const start = Date.now();
+    expect(() => env.renderString(t, {})).toThrow(/limit exceeded/);
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
+  it('a normal loop still renders', () => {
+    const env = createTemplateEnv();
+    expect(
+      env.renderString('{% for i in items %}{{ i }}{% endfor %}', {
+        items: [1, 2, 3],
+      })
+    ).toBe('123');
+  });
+});
+
+describe('string and output limits', () => {
+  const { createTemplateEnv } = require('./template-env');
+
+  it('charges strings by length when looping', () => {
+    const env = createTemplateEnv();
+    expect(() =>
+      env.renderString('{% for c in s %}{% endfor %}', { s: 'x'.repeat(60000) })
+    ).toThrow(/limit exceeded/);
+  });
+
+  it('rejects amplifying filters', () => {
+    const env = createTemplateEnv();
+    expect(() => env.renderString('{{ "a" | center(100000000) }}', {})).toThrow(
+      /too large/
+    );
+    expect(() =>
+      env.renderString('{{ s | replace("x", "yyyyyyyyyyyyyyyyyyyy") }}', {
+        s: 'x'.repeat(100000),
+      })
+    ).toThrow(/too large/);
+  });
+
+  it('caps total output length', () => {
+    const env = createTemplateEnv();
+    expect(() =>
+      env.renderString('{{ s }}{{ s }}', { s: 'x'.repeat(600000) })
+    ).toThrow(/Template output too large/);
+  });
+});
