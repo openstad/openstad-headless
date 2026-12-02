@@ -11,6 +11,10 @@ const config = require('config');
 const auditLogService = require('../services/audit-log');
 const getUserMiddleware = require('./user.js');
 
+// The default config ships a placeholder secret, which the middleware refuses
+vi.hoisted(() => {
+  process.env.AUTH_JWTSECRET = 'user-middleware-test-secret';
+});
 const JWT_SECRET = config.auth.jwtSecret;
 
 // Store originals for clean restoration
