@@ -145,7 +145,8 @@ jobs:
       - name: Run Cypress tests
         uses: cypress-io/github-action@fa4a118725a8f001170d49631ea89e5d66fee626 # v7.4.1
         with:
-          record: true
+          # Record only where a Cypress Cloud key exists; forks without one run unrecorded.
+          record: ${{ secrets.CYPRESS_RECORD_KEY != '' }}
           install: false
           component: true
           group: 'Component'
@@ -350,7 +351,8 @@ jobs:
       - name: Run Cypress tests
         uses: cypress-io/github-action@fa4a118725a8f001170d49631ea89e5d66fee626 # v7.4.1
         with:
-          record: true
+          # Record only where a Cypress Cloud key exists; forks without one run unrecorded.
+          record: ${{ secrets.CYPRESS_RECORD_KEY != '' }}
           install: false
           wait-on: '${{env.ADMIN_URL}}/health,${{env.API_URL}}/health,${{env.CMS_URL}}/health,${{env.AUTH_APP_URL}}/health,${{env.IMAGE_APP_URL}}/health'
           wait-on-timeout: 160
