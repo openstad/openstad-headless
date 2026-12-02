@@ -330,4 +330,52 @@ describe('PUT /user/:userId identity fields', () => {
       expect(rows[0].update).toHaveBeenCalled();
     });
   });
+
+  describe('the record in this project fails validation', () => {
+    beforeEach(() => {
+      rows = [userRow(93, 1, 'member'), userRow(193, 2, 'member')];
+      rows[0].update = vi.fn(async () => {
+        const err = new Error('Validation error: Ongeldige profielfoto');
+        err.name = 'SequelizeValidationError';
+        err.errors = [{ message: 'Ongeldige profielfoto' }];
+        throw err;
+      });
+    });
+
+    it('answers 400 with the validation message instead of a silent 200', async () => {
+      const owner = { role: 'member', id: 93, projectId: 1, idpUser };
+      const res = await request(createApp(owner))
+        .put('/project/1/user/93')
+        .send({ avatar: 'https://evil.example/x.png' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('Ongeldige profielfoto');
+    });
+  });
+
+  describe('project-only profile fields', () => {
+    beforeEach(() => {
+      rows = [userRow(93, 1, 'member'), userRow(193, 2, 'member')];
+    });
+
+    it('keeps avatar and notification settings out of the auth server and other projects', async () => {
+      const owner = { role: 'member', id: 93, projectId: 1, idpUser };
+      const notificationSettings = { groups: { following: false } };
+      const res = await request(createApp(owner))
+        .put('/project/1/user/93')
+        .send({ avatar: null, notificationSettings, nickName: 'Kim' });
+
+      expect(res.status).toBe(200);
+      for (const [args] of updateUser.mock.calls) {
+        expect(args.userData).not.toHaveProperty('avatar');
+        expect(args.userData).not.toHaveProperty('notificationSettings');
+      }
+      expect(rows[0].update).toHaveBeenCalledWith(
+        expect.objectContaining({ avatar: null, notificationSettings })
+      );
+      const other = rows[1].update.mock.calls[0]?.[0] || {};
+      expect(other).not.toHaveProperty('avatar');
+      expect(other).not.toHaveProperty('notificationSettings');
+    });
+  });
 });

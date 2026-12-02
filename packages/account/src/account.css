@@ -89,7 +89,8 @@
 }
 
 .account .account-save-status--saved p {
-  color: var(--utrecht-feedback-success-color, #1d6b2f);
+  /* the success token is too light for text on white */
+  color: #1d6b2f;
 }
 
 .account .account-save-status--error p {
@@ -159,7 +160,26 @@
 }
 
 .account-notifications .utrecht-form-field--checkbox {
+  display: block;
   margin-block: 0.25rem;
+}
+
+/* the checkbox sits inside its label; keep box and text on one line */
+.account-notifications .utrecht-form-label--checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  width: auto;
+}
+
+.account-notifications .utrecht-form-label--checkbox > input {
+  order: -1;
+  flex: 0 0 auto;
+  margin: 0.125rem 0 0;
+}
+
+.account-notifications .utrecht-form-label--checkbox > span {
+  flex: 1 1 auto;
 }
 
 .account-follows__list {
@@ -181,7 +201,9 @@
   font-size: 0.875rem;
   padding: 0.125rem 0.5rem;
   border-radius: 1rem;
-  background-color: var(--osc-muted, #eee);
+  border: 1px solid currentColor;
+  color: inherit;
+  background-color: transparent;
 }
 
 .account-follows__name {

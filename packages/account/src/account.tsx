@@ -413,6 +413,27 @@ function Account({
                 )
             )}
           </div>
+          {(allowAvatar || allowNickname) && (
+            <ProfileSection
+              datastore={datastore}
+              projectId={props.projectId}
+              currentUser={currentUser}
+              imageUrl={props.imageUrl}
+              allowAvatar={allowAvatar}
+              allowNickname={allowNickname}
+              allowUserEdit={allowUserEdit}
+              title={profile_title || user_title}
+              description={profile_description || user_description}
+              nicknameLabel={(formData as FormData)?.nickname?.label}
+              nicknameDescription={
+                (formData as FormData)?.nickname?.description
+              }
+              minLength={minLength}
+              maxLength={maxLength}
+              onSaved={refreshCurrentUser}
+            />
+          )}
+
           <div>
             {info_title && <Heading level={2}>{info_title}</Heading>}
             {info_description && <Paragraph> {info_description} </Paragraph>}
@@ -511,27 +532,6 @@ function Account({
             )}
             <SaveStatus state={detailsState} />
           </div>
-          {(allowAvatar || allowNickname) && (
-            <ProfileSection
-              datastore={datastore}
-              projectId={props.projectId}
-              currentUser={currentUser}
-              imageUrl={props.imageUrl}
-              allowAvatar={allowAvatar}
-              allowNickname={allowNickname}
-              allowUserEdit={allowUserEdit}
-              title={profile_title || user_title}
-              description={profile_description || user_description}
-              nicknameLabel={(formData as FormData)?.nickname?.label}
-              nicknameDescription={
-                (formData as FormData)?.nickname?.description
-              }
-              minLength={minLength}
-              maxLength={maxLength}
-              onSaved={refreshCurrentUser}
-            />
-          )}
-
           {showNotificationSettings && (
             <NotificationSettings
               datastore={datastore}
