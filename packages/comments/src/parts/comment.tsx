@@ -18,6 +18,9 @@ import type { CommentProps } from '../types/comment-props';
 import { AuthorBadge } from './author-badge';
 import CommentForm from './comment-form.js';
 
+// comments placed without logging in come from an account without a name
+const anonymousAuthorName = 'Anonieme deelnemer';
+
 function Comment({
   comment = {
     id: 0,
@@ -186,7 +189,8 @@ function Comment({
           level={4}
           appearance="utrecht-heading-6"
           className={`reaction-name`}>
-          {args.comment.user && args.comment.user.displayName}{' '}
+          {args.comment.user &&
+            (args.comment.user.displayName || anonymousAuthorName)}{' '}
           <AuthorBadge
             staffRole={args.comment.authorStaffRole}
             adminLabel={adminLabel}

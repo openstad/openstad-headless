@@ -26,6 +26,13 @@ import React, {
 import NotificationProvider from '../../lib/NotificationProvider/notification-provider';
 import NotificationService from '../../lib/NotificationProvider/notification-service';
 import hasRole from '../../lib/has-role';
+import {
+  anonymousLoginUrl,
+  canCommentWithoutLogin,
+  needsAnonymousLogin,
+  savePendingComment,
+  takePendingComment,
+} from '../../lib/pending-comment';
 import './index.css';
 import CommentForm from './parts/comment-form.js';
 import Comment from './parts/comment.js';
@@ -334,7 +341,30 @@ function CommentsInner({
 
   const defaultSetRefreshComments = () => {};
 
+  const pendingTarget = {
+    form: 'comments' as const,
+    projectId: props.projectId,
+    resourceId,
+    widgetId: props.widgetId,
+  };
+
   async function submitComment(formData: any) {
+    // commenting without logging in: get an anonymous account first and send
+    // the comment when the visitor is back on this page
+    if (
+      !formData?.id &&
+      needsAnonymousLogin(currentUser, args.requiredUserRole)
+    ) {
+      const loginUrl = anonymousLoginUrl(args.login);
+      if (loginUrl && savePendingComment(pendingTarget, formData)) {
+        setDisableSubmit(true);
+        document.location.href = loginUrl;
+      } else {
+        notifyFailed();
+      }
+      return;
+    }
+
     setDisableSubmit(true);
     const formDataCopy = { ...formData };
 
@@ -401,6 +431,19 @@ function CommentsInner({
       setDisableSubmit(false);
     }
   }
+
+  // back from the anonymous login: send the comment typed before it, once the
+  // list has loaded (otherwise the first fetch overwrites the new comment)
+  useEffect(() => {
+    if (isLoading || !comments) return;
+    if (!hasRole(currentUser, args.requiredUserRole)) return;
+    const pending = takePendingComment(pendingTarget);
+    if (!pending) return;
+    sectionRef.current?.scrollIntoView({ block: 'start' });
+    // the list was fetched moments ago, so the refetch after the remount would
+    // be deduplicated by SWR; force it
+    submitComment(pending).then(() => datastore.refresh());
+  }, [comments, currentUser, isLoading]);
 
   useEffect(() => {
     if (comments) {
@@ -479,7 +522,9 @@ function CommentsInner({
           </Banner>
         ) : null}
 
-        {args.canComment && !hasRole(currentUser, args.requiredUserRole) ? (
+        {args.canComment &&
+        !hasRole(currentUser, args.requiredUserRole) &&
+        !canCommentWithoutLogin(args.requiredUserRole) ? (
           <>
             {formIntro && (
               <>
@@ -509,7 +554,8 @@ function CommentsInner({
         {/* {(args.canComment && hasRole(currentUser, args.requiredUserRole)) && type === 'resource' || hasRole(currentUser, 'moderator') && type === 'resource' ? ( */}
         {args.canComment &&
         args.showForm &&
-        hasRole(currentUser, args.requiredUserRole) ? (
+        (hasRole(currentUser, args.requiredUserRole) ||
+          canCommentWithoutLogin(args.requiredUserRole)) ? (
           <div className="input-container">
             <CommentForm
               {...args}

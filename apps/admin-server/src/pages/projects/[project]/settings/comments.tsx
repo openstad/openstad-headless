@@ -19,6 +19,7 @@ import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState } from 'react';
 import { useCallback, useEffect } from 'react';
@@ -29,6 +30,7 @@ import { useProject } from '../../../../hooks/use-project';
 
 const formSchema = z.object({
   canComment: z.boolean().optional(),
+  commentWithoutLogin: z.boolean().optional(),
   closedText: z.string().optional(),
   canReply: z.boolean().optional(),
   canLike: z.boolean().optional(),
@@ -65,6 +67,8 @@ export default function ProjectSettingsComments() {
   const defaults = useCallback(
     () => ({
       canComment: data?.config?.comments?.canComment,
+      commentWithoutLogin:
+        data?.config?.comments?.requiredUserRole === 'anonymous',
       closedText: data?.config?.comments?.closedText,
       canReply: data?.config?.comments?.canReply,
       canLike: data?.config?.comments?.canLike,
@@ -109,6 +113,7 @@ export default function ProjectSettingsComments() {
     const result = await updateProject({
       comments: {
         canComment: values.canComment,
+        requiredUserRole: values.commentWithoutLogin ? 'anonymous' : 'member',
         closedText: values.closedText,
         canReply: values.canReply,
         canLike: values.canLike,
@@ -176,6 +181,41 @@ export default function ProjectSettingsComments() {
 
               {showCommentSettings ? (
                 <>
+                  <FormField
+                    control={form.control}
+                    name="commentWithoutLogin"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1">
+                        <FormLabel>Reageren zonder inloggen</FormLabel>
+                        <FormDescription>
+                          Deelnemers reageren direct in de reactiewidget en op
+                          de interactieve afbeelding, zonder eerst in te loggen.
+                          Handig bij bijvoorbeeld participatie met jongeren. Bij
+                          hun eerste reactie krijgen ze op de achtergrond een
+                          anoniem account; er wordt geen e-mailadres gevraagd.
+                          Welke gegevens anonieme deelnemers wel invullen, stelt
+                          u in bij{' '}
+                          <Link
+                            href={`/projects/${project}/authentication/requiredfields`}
+                            className="underline">
+                            Authenticatie &gt; Verplichte velden &gt; Anonieme
+                            gebruikers
+                          </Link>
+                          . Laat die lijst leeg om niets te vragen.
+                        </FormDescription>
+                        <Switch.Root
+                          className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                          onCheckedChange={(e: boolean) => {
+                            field.onChange(e);
+                          }}
+                          checked={field.value}>
+                          <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                        </Switch.Root>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <FormField
                     control={form.control}
                     name="canReply"

@@ -9,6 +9,14 @@ var emailBlackList = require('../../config/mail_blacklist'),
   emailDomain = /^.+@(.+)$/;
 
 const userHasRole = require('../lib/sequelize-authorization/lib/hasRole');
+const commentRequiredRole = require('../lib/comment-required-role');
+
+// A visitor without an account has role 'anonymous' but no id, so the role
+// alone does not prove there is someone to attach the comment or vote to.
+function mayTakePart(user, self) {
+  if (!user || !user.id) return false;
+  return userHasRole(user, commentRequiredRole(self.resource?.project));
+}
 
 module.exports = function (db, sequelize, DataTypes) {
   var Comment = sequelize.define(
@@ -519,12 +527,14 @@ module.exports = function (db, sequelize, DataTypes) {
   Comment.auth = Comment.prototype.auth = {
     listableBy: 'all',
     viewableBy: 'all',
-    createableBy: 'member',
+    // the route checks the project's comments.requiredUserRole; this is the
+    // lowest role it can be set to
+    createableBy: 'anonymous',
     updateableBy: ['editor', 'owner'],
     deleteableBy: ['editor', 'owner'],
     canVote: function (user, self) {
       // TODO: ik denk dat je alleen moet kunnen voten bij resource.isOpen, maar dat doet hij nu ook niet. Sterker: hij checkt nu alleen maar op parentId.
-      if (userHasRole(user, 'member') && self.id) {
+      if (mayTakePart(user, self) && self.id) {
         return true;
       }
       return false;
@@ -536,7 +546,7 @@ module.exports = function (db, sequelize, DataTypes) {
         return false;
       if (
         self.resource.auth.canComment(self.resource) &&
-        userHasRole(user, 'member') &&
+        mayTakePart(user, self) &&
         self.id &&
         !self.parentId
       ) {
