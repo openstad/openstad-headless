@@ -50,8 +50,11 @@ router
   })
   .post(async (req, res, next) => {
     const projectId = req.query.projectId;
-    const widgetId =
-      req.widgetConfig.widgetId || Math.floor(Math.random() * 1000000);
+    // Only accept ids shaped like the ones the GET route accepts; anything else gets a random id.
+    const requestedId = String(req.widgetConfig.widgetId ?? '');
+    const widgetId = /^[a-zA-Z0-9]+$/.test(requestedId)
+      ? requestedId
+      : Math.floor(Math.random() * 1000000);
     const randomId = Math.floor(Math.random() * 1000000);
     const componentId = `osc-component-${widgetId}-${randomId}`;
     const widgetType = req.widgetConfig.widgetType;

@@ -97,6 +97,22 @@ describe('getWidgetJavascriptOutput string embedding', () => {
   });
 });
 
+describe('getWidgetJavascriptOutput mount node', () => {
+  it('never writes the component id into an HTML string', () => {
+    const output = getWidgetJavascriptOutput(
+      widgetSettings,
+      'plainwidget',
+      'osc-component-1"><img src=x onerror=alert(1)>-2',
+      '{}',
+      null,
+      true
+    );
+
+    expect(output).not.toContain('insertAdjacentHTML');
+    expect(output).toContain('mountNode.id = randomComponentId');
+  });
+});
+
 describe('getWidgetJavascriptOutput allowed-domains gate', () => {
   const GATE_MARKER = 'staat niet in de lijst met toegestane websites';
 
