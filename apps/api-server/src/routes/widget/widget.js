@@ -5,6 +5,7 @@ const db = require('../../db');
 const sanitize = require('../../util/sanitize');
 const config = require('config');
 const path = require('path');
+const crypto = require('crypto');
 const createError = require('http-errors');
 
 const getWidgetSettings = require('./widget-settings');
@@ -21,6 +22,8 @@ const {
   normalizeWidgetUrl,
   hashWidgetUrl,
   recordWidgetLoad,
+  makeRoomForRow,
+  rememberCooldown,
 } = require('../../services/normalize-widget-url');
 
 let router = express.Router({ mergeParams: true });
@@ -287,6 +290,13 @@ function setConfigsToOutput(
   );
 }
 
+// Bounds for the unauthenticated report endpoints.
+const MAX_REPORT_DOMAIN_LENGTH = 255;
+const MAX_REPORT_URL_LENGTH = 4096;
+const MAX_DOMAIN_BLOCKS_PER_WIDGET = 1000;
+const hashKey = (value) =>
+  crypto.createHash('sha256').update(value).digest('hex');
+
 const reportBlockCooldowns = new Map();
 const REPORT_BLOCK_COOLDOWN_MS = 5 * 60 * 1000;
 
@@ -307,13 +317,15 @@ router.post('/:widgetId([a-zA-Z0-9]+)/report-block', async (req, res) => {
     return res.status(400).json({ error: 'Missing domain' });
   }
 
-  const cooldownKey = `${widgetId}:${domain}`;
+  if (domain.length > MAX_REPORT_DOMAIN_LENGTH) {
+    return res.status(400).json({ error: 'Domain too long' });
+  }
+
+  const cooldownKey = `${widgetId}:${hashKey(domain)}`;
   const lastReport = reportBlockCooldowns.get(cooldownKey);
   if (lastReport && Date.now() - lastReport < REPORT_BLOCK_COOLDOWN_MS) {
     return res.status(200).json({ ok: true });
   }
-  reportBlockCooldowns.set(cooldownKey, Date.now());
-
   try {
     const widget = await db.Widget.findOne({
       where: { id: widgetId },
@@ -323,6 +335,8 @@ router.post('/:widgetId([a-zA-Z0-9]+)/report-block', async (req, res) => {
     if (!widget || !widget.project) {
       return res.status(404).json({ error: 'Widget not found' });
     }
+
+    rememberCooldown(reportBlockCooldowns, cooldownKey);
 
     const record = await db.DomainBlock.findOne({
       where: {
@@ -339,6 +353,12 @@ router.post('/:widgetId([a-zA-Z0-9]+)/report-block', async (req, res) => {
         referer: referer ? String(referer).substring(0, 2048) : record.referer,
       });
     } else {
+      await makeRoomForRow(
+        db.DomainBlock,
+        { projectId: widget.project.id, widgetId: parseInt(widgetId) },
+        MAX_DOMAIN_BLOCKS_PER_WIDGET,
+        'domain block'
+      );
       await db.DomainBlock.create({
         projectId: widget.project.id,
         widgetId: parseInt(widgetId),
@@ -374,6 +394,10 @@ router.post('/:widgetId([a-zA-Z0-9]+)/report-load', async (req, res) => {
     return res.status(400).json({ error: 'Missing url' });
   }
 
+  if (url.length > MAX_REPORT_URL_LENGTH) {
+    return res.status(400).json({ error: 'Url too long' });
+  }
+
   const normalizedUrl = normalizeWidgetUrl(url);
   if (!normalizedUrl) {
     return res.status(400).json({ error: 'Invalid url' });
@@ -384,14 +408,14 @@ router.post('/:widgetId([a-zA-Z0-9]+)/report-load', async (req, res) => {
   if (lastReport && Date.now() - lastReport < REPORT_LOAD_COOLDOWN_MS) {
     return res.status(200).json({ ok: true });
   }
-  reportLoadCooldowns.set(cooldownKey, Date.now());
-
   try {
     const result = await recordWidgetLoad(db, { widgetId, rawUrl: url });
 
     if (result.status === 'not-found') {
       return res.status(404).json({ error: 'Widget not found' });
     }
+
+    rememberCooldown(reportLoadCooldowns, cooldownKey);
 
     res.status(200).json({ ok: true });
   } catch (e) {

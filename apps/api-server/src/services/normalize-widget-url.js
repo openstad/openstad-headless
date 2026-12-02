@@ -1,6 +1,43 @@
 const crypto = require('crypto');
 
 const MAX_URL_LENGTH = 2048;
+const MAX_LOADS_PER_WIDGET = 10000;
+const MAX_COOLDOWN_ENTRIES = 10000;
+
+// Remembers a report key; when the map is full the oldest entry (insertion order) is evicted.
+function rememberCooldown(map, key, max = MAX_COOLDOWN_ENTRIES) {
+  map.delete(key);
+  if (map.size >= max) {
+    map.delete(map.keys().next().value);
+  }
+  map.set(key, Date.now());
+}
+
+const warnedEviction = new Set();
+
+// Keeps a widget's report table bounded: when it is full, the least recently
+// seen rows are deleted to make room, so an attacker cannot fill it and block real reports.
+async function makeRoomForRow(Model, where, max, label) {
+  const total = await Model.count({ where });
+  if (total < max) return;
+  const oldest = await Model.findAll({
+    where,
+    attributes: ['id'],
+    order: [['lastSeen', 'ASC']],
+    limit: total - max + 1,
+  });
+  await Model.destroy({
+    where: { id: oldest.map((row) => row.id) },
+    force: true,
+  });
+  const warnKey = `${label}:${where.widgetId}`;
+  if (!warnedEviction.has(warnKey)) {
+    warnedEviction.add(warnKey);
+    console.warn(
+      `[widget] ${label} limit (${max}) reached for widget ${where.widgetId}, evicting oldest rows`
+    );
+  }
+}
 
 // Normalize the page url a widget was loaded on: keep origin + path only
 // (query string and fragment are stripped, so tokens/PII in the query are never stored)
@@ -64,6 +101,13 @@ async function recordWidgetLoad(db, { widgetId, rawUrl }) {
     return { status: 'updated' };
   }
 
+  await makeRoomForRow(
+    db.WidgetLoad,
+    { projectId: where.projectId, widgetId: where.widgetId },
+    MAX_LOADS_PER_WIDGET,
+    'widget load'
+  );
+
   try {
     await db.WidgetLoad.create({ ...where, url });
   } catch (err) {
@@ -88,4 +132,6 @@ module.exports = {
   normalizeWidgetUrl,
   hashWidgetUrl,
   recordWidgetLoad,
+  makeRoomForRow,
+  rememberCooldown,
 };
