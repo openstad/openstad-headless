@@ -14,6 +14,32 @@ const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const crypto = require('crypto');
 const router = express.Router({ mergeParams: true });
 
+// Spam check (config.comments.captcha): without a solved challenge the API
+// answers 428 with a fresh one; the widget solves it and sends the request
+// again. Users with skipRole or higher skip the check.
+function requireCaptcha(skipRole) {
+  return function (req, res, next) {
+    const solution = req.body?.[captcha.FIELD];
+    if (req.body) delete req.body[captcha.FIELD];
+    if (req.project?.config?.comments?.captcha !== true) return next();
+    if (hasRole(req.user, skipRole)) return next();
+    if (!solution) {
+      return res.status(428).json({
+        error: 'Spamcontrole nodig',
+        captcha: captcha.createChallenge(),
+      });
+    }
+    if (!captcha.verifySolution(solution))
+      return next(
+        createError(
+          400,
+          'De controle op spam is niet gelukt. Probeer het opnieuw.'
+        )
+      );
+    return next();
+  };
+}
+
 // scopes: for all get requests
 router
   .all('*', function (req, res, next) {
@@ -207,28 +233,8 @@ router
       })
       .catch(next);
   })
-  .post(function (req, res, next) {
-    // spam check, when the project asks for it; moderators skip it
-    const solution = req.body[captcha.FIELD];
-    delete req.body[captcha.FIELD];
-    if (req.project?.config?.comments?.captcha !== true) return next();
-    if (hasRole(req.user, 'moderator')) return next();
-    if (!solution) {
-      // the widget solves this challenge and sends the comment again
-      return res.status(428).json({
-        error: 'Spamcontrole nodig',
-        captcha: captcha.createChallenge(),
-      });
-    }
-    if (!captcha.verifySolution(solution))
-      return next(
-        createError(
-          400,
-          'De controle op spam is niet gelukt. Probeer het opnieuw.'
-        )
-      );
-    return next();
-  })
+  // spam check, when the project asks for it; moderators skip it
+  .post(requireCaptcha('moderator'))
   .post(rateLimiter(), function (req, res, next) {
     let userId = req.user.id;
     if (hasRole(req.user, 'admin') && req.body.userId) userId = req.body.userId;
@@ -539,6 +545,9 @@ router
   // -----------------
 
   .post(auth.useReqUser)
+  // likes from anonymous accounts get the spam check; logged-in members
+  // (who confirmed an e-mail address) and up skip it
+  .post(requireCaptcha('member'))
   .post(function (req, res, next) {
     var user = req.user;
     var comment = req.results;

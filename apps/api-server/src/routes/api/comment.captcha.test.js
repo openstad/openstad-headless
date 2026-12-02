@@ -23,8 +23,18 @@ db.Comment.create = async (data) => {
   created = data;
   return db.Comment.build({ id: 42, ...data });
 };
+let liked = 0;
+const likeable = {
+  id: 3,
+  can: () => true,
+  addUserVote: async () => {
+    liked++;
+    return false;
+  },
+};
 db.Comment.scope = () => ({
   findByPk: async () => db.Comment.build({ id: 42, ...created }),
+  findOne: async () => likeable,
 });
 db.Resource.scope = () => ({
   findByPk: async () => ({ projectId: 1, auth: { canComment: () => true } }),
@@ -73,6 +83,7 @@ const url = '/project/1/resource/5/comment';
 const body = { description: 'Een reactie van een mens' };
 const anonymousUser = { role: 'anonymous', id: 12 };
 const moderator = { role: 'moderator', id: 3 };
+const member = { role: 'member', id: 7 };
 const withCaptcha = { requiredUserRole: 'anonymous', captcha: true };
 
 describe('POST comment with comments.captcha', () => {
@@ -132,6 +143,51 @@ describe('POST comment with comments.captcha', () => {
     const res = await request(createApp(moderator, withCaptcha))
       .post(url)
       .send(body);
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('POST comment like with comments.captcha', () => {
+  const likeUrl = '/project/1/resource/5/comment/3/vote/yes';
+
+  beforeEach(() => {
+    liked = 0;
+    captcha._reset();
+  });
+
+  it('asks an anonymous account for the spam check', async () => {
+    const res = await request(createApp(anonymousUser, withCaptcha))
+      .post(likeUrl)
+      .send({});
+    expect(res.status).toBe(428);
+    expect(res.body.captcha.signature).toBeTruthy();
+    expect(liked).toBe(0);
+  });
+
+  it('places the like with a solved challenge', async () => {
+    const app = createApp(anonymousUser, withCaptcha);
+    const first = await request(app).post(likeUrl).send({});
+    const res = await request(app)
+      .post(likeUrl)
+      .send({ altcha: solve(first.body.captcha) });
+    expect(res.status).toBe(200);
+    expect(liked).toBe(1);
+  });
+
+  it('lets logged-in members like without the check', async () => {
+    const res = await request(createApp(member, withCaptcha))
+      .post(likeUrl)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(liked).toBe(1);
+  });
+
+  it('asks nothing when the project has no spam check', async () => {
+    const res = await request(
+      createApp(anonymousUser, { likeRequiredUserRole: 'anonymous' })
+    )
+      .post(likeUrl)
+      .send({});
     expect(res.status).toBe(200);
   });
 });

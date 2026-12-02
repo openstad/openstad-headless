@@ -236,8 +236,9 @@ export default function ProjectSettingsComments() {
                           server controleert. Er is geen externe dienst, geen
                           cookie en geen extra instelling op de server nodig.
                           Aan te raden als u reageren zonder inloggen aanzet.
-                          Geldt voor reacties en antwoorden, niet voor likes.
-                          Beheerders en moderatoren slaan de controle over.
+                          Geldt voor reacties, antwoorden en likes; ingelogde
+                          deelnemers liken zonder controle. Beheerders en
+                          moderatoren slaan de controle over.
                         </FormDescription>
                         <Switch.Root
                           className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
@@ -330,7 +331,8 @@ export default function ProjectSettingsComments() {
                           krijgen ze op de achtergrond een anoniem account, net
                           als bij reageren zonder inloggen. Let op: wie de
                           browsergegevens wist of een privévenster gebruikt,
-                          krijgt een nieuw anoniem account en kan opnieuw liken.
+                          krijgt een nieuw anoniem account en kan opnieuw liken;
+                          zet daarom ook de spamcontrole aan.
                         </FormDescription>
                         <Switch.Root
                           className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
