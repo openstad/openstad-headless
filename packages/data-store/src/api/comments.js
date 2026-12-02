@@ -1,3 +1,5 @@
+import { postWithCaptcha } from './captcha';
+
 export default {
   fetch: async function ({
     projectId,
@@ -41,12 +43,9 @@ export default {
 
   create: async function ({ projectId, resourceId }, data) {
     let url = `/api/project/${projectId}/resource/${resourceId}/comment`;
-    let method = 'post';
     delete data.id;
-    let body = JSON.stringify(data);
-
-    let newData = await this.fetch(url, { method, body });
-    return newData;
+    // solves the spam check when the project has it switched on
+    return postWithCaptcha(this, url, data);
   },
 
   update: async function ({ projectId, resourceId }, data) {

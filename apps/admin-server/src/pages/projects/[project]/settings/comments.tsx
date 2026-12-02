@@ -32,6 +32,7 @@ const formSchema = z.object({
   canComment: z.boolean().optional(),
   commentWithoutLogin: z.boolean().optional(),
   likeWithoutLogin: z.boolean().optional(),
+  captcha: z.boolean().optional(),
   closedText: z.string().optional(),
   canReply: z.boolean().optional(),
   canLike: z.boolean().optional(),
@@ -72,6 +73,7 @@ export default function ProjectSettingsComments() {
         data?.config?.comments?.requiredUserRole === 'anonymous',
       likeWithoutLogin:
         data?.config?.comments?.likeRequiredUserRole === 'anonymous',
+      captcha: data?.config?.comments?.captcha === true,
       closedText: data?.config?.comments?.closedText,
       canReply: data?.config?.comments?.canReply,
       canLike: data?.config?.comments?.canLike,
@@ -118,6 +120,7 @@ export default function ProjectSettingsComments() {
         canComment: values.canComment,
         requiredUserRole: values.commentWithoutLogin ? 'anonymous' : 'member',
         likeRequiredUserRole: values.likeWithoutLogin ? 'anonymous' : 'member',
+        captcha: values.captcha,
         closedText: values.closedText,
         canReply: values.canReply,
         canLike: values.canLike,
@@ -206,6 +209,35 @@ export default function ProjectSettingsComments() {
                             gebruikers
                           </Link>
                           . Laat die lijst leeg om niets te vragen.
+                        </FormDescription>
+                        <Switch.Root
+                          className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                          onCheckedChange={(e: boolean) => {
+                            field.onChange(e);
+                          }}
+                          checked={field.value}>
+                          <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                        </Switch.Root>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="captcha"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1">
+                        <FormLabel>Spamcontrole bij reacties</FormLabel>
+                        <FormDescription>
+                          Houdt bots tegen zonder puzzels voor deelnemers: bij
+                          het plaatsen van een reactie rekent de browser van de
+                          deelnemer ongeveer een seconde aan een rekensom die de
+                          server controleert. Er is geen externe dienst, geen
+                          cookie en geen extra instelling op de server nodig.
+                          Aan te raden als u reageren zonder inloggen aanzet.
+                          Geldt voor reacties en antwoorden, niet voor likes.
+                          Beheerders en moderatoren slaan de controle over.
                         </FormDescription>
                         <Switch.Root
                           className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"

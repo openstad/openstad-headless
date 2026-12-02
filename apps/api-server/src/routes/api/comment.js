@@ -7,6 +7,7 @@ const searchInResults = require('../../middleware/search-in-results');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
 const requireBodyUserInProject = require('../../lib/require-body-user-in-project');
 const commentRequiredRole = require('../../lib/comment-required-role');
+const captcha = require('../../lib/captcha');
 
 const express = require('express');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
@@ -205,6 +206,28 @@ router
         return next();
       })
       .catch(next);
+  })
+  .post(function (req, res, next) {
+    // spam check, when the project asks for it; moderators skip it
+    const solution = req.body[captcha.FIELD];
+    delete req.body[captcha.FIELD];
+    if (req.project?.config?.comments?.captcha !== true) return next();
+    if (hasRole(req.user, 'moderator')) return next();
+    if (!solution) {
+      // the widget solves this challenge and sends the comment again
+      return res.status(428).json({
+        error: 'Spamcontrole nodig',
+        captcha: captcha.createChallenge(),
+      });
+    }
+    if (!captcha.verifySolution(solution))
+      return next(
+        createError(
+          400,
+          'De controle op spam is niet gelukt. Probeer het opnieuw.'
+        )
+      );
+    return next();
   })
   .post(rateLimiter(), function (req, res, next) {
     let userId = req.user.id;
