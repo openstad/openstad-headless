@@ -115,6 +115,17 @@ test('isSafeImageSteps rejects raw output and oversized extend', () => {
   expect(isSafeImageSteps('rs=w:1\\fm=f:raw')).toBe(false);
   expect(isSafeImageSteps('rs=w:1%5Cfm=f:raw')).toBe(false);
   expect(isSafeImageSteps('rs=w:1%5cexd=t:9999')).toBe(false);
+  for (const name of [
+    'hasOwnProperty',
+    '__defineGetter__',
+    'constructor',
+    '__proto__',
+    'toString',
+    '%5f%5fproto%5f%5f',
+  ]) {
+    expect(isSafeImageSteps(name)).toBe(false);
+    expect(isSafeImageSteps('rs=w:1/' + name + '=a:b')).toBe(false);
+  }
 });
 
 test('isSafeDocumentPath rejects percent-encoded dot-dot segments', () => {
