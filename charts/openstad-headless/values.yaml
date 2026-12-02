@@ -87,10 +87,21 @@ trustProxy: ""
 # reportOnly: true sends Content-Security-Policy-Report-Only, so violations show in the browser
 # console without blocking anything. Tune the policy, then set reportOnly: false to enforce it.
 # Set enabled: false to leave the header out.
+# The policy follows the example on the admin's project settings page ("Beveiligingsheaders") and
+# is rendered with tpl, so it can use the chart's urls. Add a project's custom CSS host to
+# style-src, and map tile servers other than PDOK (OpenStreetMap, CARTO, data.amsterdam.nl) to img-src.
 contentSecurityPolicy:
   enabled: true
   reportOnly: true
-  policy: "default-src 'self'; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; font-src 'self' data: https:; connect-src 'self' https:; frame-src 'self' https:; media-src 'self' blob: https:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'self'"
+  policy: >-
+    default-src 'self';
+    script-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    style-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    style-src-elem 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    img-src 'self' https://{{ include "openstad.image.url" . }} https://service.pdok.nl data:;
+    form-action 'self' https://{{ include "openstad.api.url" . }};
+    font-src https://openstad-cdn.nl 'self' data:;
+    connect-src https://{{ include "openstad.api.url" . }} 'self';
 # Settings
 
 ##

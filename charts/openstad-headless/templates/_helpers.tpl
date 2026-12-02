@@ -395,6 +395,13 @@ nginx
 {{- end -}}
 
 {{/*
+    Content Security Policy value, with templates such as the api and image urls rendered.
+*/}}
+{{- define "openstad.csp.policy" -}}
+{{- tpl .Values.contentSecurityPolicy.policy . | replace "\n" " " | trim -}}
+{{- end -}}
+
+{{/*
     nginx annotations with the CSP header appended to the configuration-snippet.
     Usage: include "openstad.nginx.annotationsWithCsp" (dict "root" $ "annotations" .Values.cms.ingress.annotations)
     Returns the annotations as a dict in YAML.
@@ -408,7 +415,7 @@ nginx
 {{- if and $snippet (not (hasSuffix "\n" $snippet)) -}}
 {{- $snippet = printf "%s\n" $snippet -}}
 {{- end -}}
-{{- $_ := set $annotations $key (printf "%smore_set_headers \"%s: %s\";\n" $snippet $header .root.Values.contentSecurityPolicy.policy) -}}
+{{- $_ := set $annotations $key (printf "%smore_set_headers \"%s: %s\";\n" $snippet $header (include "openstad.csp.policy" .root)) -}}
 {{- end -}}
 {{- if $annotations -}}
 {{- toYaml $annotations -}}
