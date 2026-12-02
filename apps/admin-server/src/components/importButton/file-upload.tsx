@@ -30,7 +30,7 @@ const FileUpload = (props: {
         type="file"
         className="hidden"
         onChange={onFileAdded}
-        accept=".xls,.xlsx"
+        accept=".xls,.xlsx,.csv"
       />
 
       <span className="flex items-center gap-2">

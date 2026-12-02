@@ -20,7 +20,7 @@ export async function getXlsData(file, inputConfig = {}) {
   return new Promise(async (resolve, reject) => {
     try {
       let data = await file.arrayBuffer();
-      let workbook = XLSX.read(data);
+      let workbook = XLSX.read(data, config);
       let first_sheet_name = workbook.SheetNames[0];
       let worksheet = workbook.Sheets[first_sheet_name];
       let result = XLSX.utils.sheet_to_json(worksheet);
