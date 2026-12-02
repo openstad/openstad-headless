@@ -26,6 +26,13 @@ router
       if (iss !== req.authConfig.serverUrl) throw Error('Unknown auth server');
 
       let accessToken = req.body.access_token;
+      if (
+        !service.isTokenBoundToClient({
+          authConfig: req.authConfig,
+          accessToken,
+        })
+      )
+        throw createError(403, 'Access token was not issued to this client');
       let mappedUserData = await service.fetchUserData({
         authConfig: req.authConfig,
         accessToken: accessToken,
