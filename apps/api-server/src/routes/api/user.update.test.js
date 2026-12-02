@@ -109,7 +109,8 @@ describe('PUT /user/:userId identity fields', () => {
           .put('/project/1/user/93')
           .send(identityBody);
 
-        expect(res.status).toBe(403);
+        // moderators may not update users at all (400), admins not these fields (403)
+        expect([400, 403]).toContain(res.status);
         expect(updateUser).not.toHaveBeenCalled();
         expect(rows[0].update).not.toHaveBeenCalled();
       });
@@ -269,16 +270,16 @@ describe('PUT /user/:userId identity fields', () => {
       expect(rows[0].update).not.toHaveBeenCalled();
     });
 
-    it('does not let a moderator change email, password or promote', async () => {
-      await request(createApp(moderator))
-        .put('/project/1/user/93')
-        .send(identityBody);
+    it('does not let a moderator update users, like the admin panel', async () => {
+      for (const user of [moderator, { ...moderator, role: 'editor' }]) {
+        const res = await request(createApp(user))
+          .put('/project/1/user/93')
+          .send({ name: 'New' });
 
-      expect(sentWith('admin-client')).toEqual([]);
-      const [data] = sentWith('project-client');
-      expect(data.email).toBeUndefined();
-      expect(data.password).toBeUndefined();
-      expect(data.role).toBeUndefined();
+        expect(res.status).toBe(400);
+      }
+      expect(updateUser).not.toHaveBeenCalled();
+      expect(rows[0].update).not.toHaveBeenCalled();
     });
 
     it('lets the person edit their own profile (account widget)', async () => {

@@ -23,6 +23,19 @@ const ADMIN_AUTH_PROVIDER_KEYS = [
 ];
 const UNSAFE_KEYS = ['__proto__', 'constructor', 'prototype'];
 
+// Config written by settings pages that the admin panel shows only to admins
+// (general, design, users/archiving, 2FA texts).
+const ADMIN_CONFIG_KEYS = ['basicAuth', 'users', 'anonymize'];
+const ADMIN_PROJECT_CONFIG_KEYS = [
+  'endDate',
+  'projectToggle',
+  'lastUrl',
+  'projectHasEnded',
+  'cssUrl',
+  'cssCustom',
+];
+const ADMIN_AUTH_PROVIDER_CONFIG_KEYS = ['twoFactor', 'configureTwoFactor'];
+
 function stripAuthSecrets(auth) {
   delete auth.jwtSecret;
   for (const group of ['provider', 'adapter']) {
@@ -54,7 +67,11 @@ function sanitizeAuthWrite(auth, user) {
       delete provider[name].config.clientId;
       delete provider[name].config.clientSecret;
       // The role assigned to new accounts is synced to the auth client.
-      if (!isAdmin) delete provider[name].config.defaultRoleId;
+      if (!isAdmin) {
+        delete provider[name].config.defaultRoleId;
+        for (const key of ADMIN_AUTH_PROVIDER_CONFIG_KEYS)
+          delete provider[name].config[key];
+      }
     }
   }
   return { provider };
@@ -95,7 +112,15 @@ function authorizeConfig(value, action, user, self) {
   // These select which Kubernetes Ingress and TLS secret the api-server manages
   for (const key of INFRA_CONFIG_KEYS) delete sanitized[key];
   // allowedDomains decides which hosts receive login JWTs, so it is admin-only.
-  if (!userHasRole(user, 'admin')) delete sanitized.allowedDomains;
+  if (!userHasRole(user, 'admin')) {
+    delete sanitized.allowedDomains;
+    for (const key of ADMIN_CONFIG_KEYS) delete sanitized[key];
+    if (sanitized.project && typeof sanitized.project === 'object') {
+      sanitized.project = { ...sanitized.project };
+      for (const key of ADMIN_PROJECT_CONFIG_KEYS)
+        delete sanitized.project[key];
+    }
+  }
   if (sanitized.auth) sanitized.auth = sanitizeAuthWrite(value.auth, user);
   return sanitized;
 }
@@ -108,6 +133,10 @@ module.exports = function (db, sequelize, DataTypes) {
         type: DataTypes.STRING(255),
         allowNull: true,
         defaultValue: 'Nieuwe project',
+        // Set on the general settings page, which the admin panel shows only to admins.
+        auth: {
+          updateableBy: 'admin',
+        },
       },
 
       title: {
@@ -180,9 +209,10 @@ module.exports = function (db, sequelize, DataTypes) {
             configField.parseConfig('projectEmailConfig', value)
           );
         },
+        // The e-mail settings page in the admin panel is admin-only.
         auth: {
           viewableBy: 'editor',
-          updateableBy: 'editor',
+          updateableBy: 'admin',
         },
       },
 
