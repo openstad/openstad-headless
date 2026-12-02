@@ -125,6 +125,8 @@ export default {
       address: user.address,
       city: user.city,
       emailNotificationConsent: user.emailNotificationConsent,
+      notificationSettings: user.notificationSettings,
+      avatar: user.avatar,
     };
 
     let json = await this.fetch(url, {

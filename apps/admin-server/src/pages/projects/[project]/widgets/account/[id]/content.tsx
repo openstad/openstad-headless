@@ -25,7 +25,22 @@ const formSchema = z.object({
   info_description: z.string().optional(),
   user_title: z.string().optional(),
   user_description: z.string().optional(),
+  notifications_title: z.string().optional(),
+  notifications_description: z.string().optional(),
+  follows_title: z.string().optional(),
+  follows_description: z.string().optional(),
+  noFollowsText: z.string().optional(),
 });
+
+// Texts for the notifications and follows sections; empty means the widget's
+// own default text.
+const sectionTextFields: Array<{ name: keyof Formdata; label: string }> = [
+  { name: 'notifications_title', label: 'Meldingen titel' },
+  { name: 'notifications_description', label: 'Meldingen beschrijving' },
+  { name: 'follows_title', label: '"Wat ik volg" titel' },
+  { name: 'follows_description', label: '"Wat ik volg" beschrijving' },
+  { name: 'noFollowsText', label: 'Tekst als iemand nog niets volgt' },
+];
 type Formdata = z.infer<typeof formSchema>;
 
 export default function AccountContent(
@@ -52,6 +67,11 @@ export default function AccountContent(
       user_description:
         props.user_description ||
         'Deze gegevens zijn alleen van toepassing op deze website.',
+      notifications_title: props.notifications_title || '',
+      notifications_description: props.notifications_description || '',
+      follows_title: props.follows_title || '',
+      follows_description: props.follows_description || '',
+      noFollowsText: props.noFollowsText || '',
     },
   });
 
@@ -179,6 +199,27 @@ export default function AccountContent(
             </FormItem>
           )}
         />
+        {sectionTextFields.map((textField) => (
+          <FormField
+            key={textField.name}
+            control={form.control}
+            name={textField.name}
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{textField.label}</FormLabel>
+                <FormControl>
+                  <Input
+                    defaultValue={field.value}
+                    onChange={(e) => {
+                      field.onChange(e);
+                      onFieldChange(field.name, e.target.value);
+                    }}
+                  />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        ))}
       </form>
     </Form>
   );

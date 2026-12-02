@@ -38,6 +38,8 @@ const filterBody = (req, res, next) => {
     'firstname',
     'lastname',
     'emailNotificationConsent',
+    'notificationSettings',
+    'avatar',
   ];
 
   keys.forEach((key) => {
@@ -59,6 +61,10 @@ const filterBody = (req, res, next) => {
 };
 
 const IDENTITY_FIELDS = ['email', 'password', 'name', 'phoneNumber'];
+
+// Kept on the API user of one project only: never sent to the auth server and
+// never copied to the same person's users on other projects.
+const PROJECT_ONLY_FIELDS = ['avatar', 'notificationSettings'];
 
 function isSameIdentity(a, b) {
   return !!(
@@ -926,6 +932,7 @@ async function updateUser(req, res, next) {
             identityData[field] = authorizedData[field];
           delete authorizedData[field];
         }
+        for (const field of PROJECT_ONLY_FIELDS) delete authorizedData[field];
         if (Object.keys(identityData).length > 1) {
           await req.adapter.service.updateUser({
             authConfig: await getIdentityAuthConfig(req, user),
@@ -950,6 +957,7 @@ async function updateUser(req, res, next) {
         'detailsViewableByRole',
         'lastLogin',
         'isNotifiedAboutAnonymization',
+        ...PROJECT_ONLY_FIELDS,
       ]; // todo: dit moet natuurlijk niet hier, maar dat is nu minder relevant
       for (let userProjectSpecificField of userProjectSpecificFields) {
         delete synchronizedUpdatedUserData[userProjectSpecificField];

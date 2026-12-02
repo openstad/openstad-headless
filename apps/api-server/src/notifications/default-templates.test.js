@@ -250,3 +250,43 @@ describe.each([
     expect(template.body).not.toContain('support@website.nl');
   });
 });
+
+describe('default templates: followed - …', () => {
+  const base = {
+    project: { name: 'Wijkbudget' },
+    user: { name: 'Sam' },
+    resource: { title: 'Een bankje bij de speeltuin' },
+    redirectUrl: 'https://wijk.example/plan?openstadResourceId=10',
+    unsubscribeUrl: 'https://api.example/unsubscribe',
+  };
+  const cases = [
+    ['followed - new resource', { followTargetType: 'tag' }, 'in een thema'],
+    [
+      'followed - new comment',
+      { comment: { description: 'Mooi idee', userName: 'Kim' } },
+      'Mooi idee',
+    ],
+    [
+      'followed - status change',
+      { statuses: 'Uitgevoerd', previousStatuses: 'Open' },
+      'Uitgevoerd',
+    ],
+  ];
+
+  it.each(cases)(
+    '%s renders through nunjucks and mjml',
+    async (type, extra, expected) => {
+      const template = extractTemplate(type);
+      const env = new nunjucks.Environment(null, { autoescape: true });
+      const data = { ...base, ...extra };
+      const subject = env.renderString(template.subject, data);
+      const result = await mjml2html(env.renderString(template.body, data));
+      expect(result.errors).toEqual([]);
+      expect(subject).toContain('bankje');
+      expect(result.html).toContain(expected);
+      expect(result.html).toContain('Sam');
+      expect(result.html).toContain(base.redirectUrl);
+      expect(result.html).toContain(base.unsubscribeUrl);
+    }
+  );
+});

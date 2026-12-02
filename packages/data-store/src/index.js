@@ -13,8 +13,10 @@ import useComments from './hooks/use-comments.js';
 import useCurrentUser, { applyJwt } from './hooks/use-current-user.js';
 import useDatalayer from './hooks/use-datalayer.js';
 import useEnqueteResultCount from './hooks/use-enquete-result-count';
+import useFollows from './hooks/use-follows';
 import useLoginFlow from './hooks/use-login-flow';
 import useMarkers from './hooks/use-markers.js';
+import useNotificationPreferences from './hooks/use-notification-preferences';
 import useProjectVotedUsersCount from './hooks/use-project-voted-users-count';
 import useResourceLinks from './hooks/use-resource-links';
 import useResourceStreets from './hooks/use-resource-streets';
@@ -61,6 +63,8 @@ function DataStore(props = {}) {
   self.useResourceLinks = useResourceLinks.bind(self);
   self.useResourceStreets = useResourceStreets.bind(self);
   self.useUserActivity = useUserActivity.bind(self);
+  self.useFollows = useFollows.bind(self);
+  self.useNotificationPreferences = useNotificationPreferences.bind(self);
   self.useWidget = useWidget.bind(self);
   self.useWidgets = useWidgets.bind(self);
 

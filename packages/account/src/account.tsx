@@ -17,14 +17,25 @@ import {
 } from '@utrecht/component-library-react';
 import '@utrecht/design-tokens/dist/root.css';
 import React, { useEffect, useState } from 'react';
+import { useSWRConfig } from 'swr';
 
 import hasRole from '../../lib/has-role';
 import './account.css';
+import { FollowsList } from './parts/follows-list';
+import { NotificationSettings } from './parts/notification-settings';
+import { ProfileSection } from './parts/profile-section';
+import {
+  SaveState,
+  SaveStatus,
+  errorMessageOf,
+  idle,
+} from './parts/save-status';
 
 export type AccountWidgetProps = BaseProps &
   AccountProps &
   ProjectSettingProps & {
     resourceId?: string;
+    imageUrl?: string;
   };
 
 export type AccountProps = {
@@ -43,6 +54,16 @@ export type AccountProps = {
   loginRequiredText?: string;
   showLogoutButton?: boolean;
   showEmailConsentField?: boolean;
+  allowAvatar?: boolean;
+  profile_title?: string;
+  profile_description?: string;
+  showNotificationSettings?: boolean;
+  notifications_title?: string;
+  notifications_description?: string;
+  showFollows?: boolean;
+  follows_title?: string;
+  follows_description?: string;
+  noFollowsText?: string;
 };
 
 type FormData = {
@@ -166,14 +187,24 @@ function Account({
   loginRequiredText = undefined,
   showLogoutButton = false,
   showEmailConsentField = false,
+  allowAvatar = false,
+  profile_title,
+  profile_description,
+  showNotificationSettings = false,
+  notifications_title,
+  notifications_description,
+  showFollows = false,
+  follows_title,
+  follows_description,
+  noFollowsText,
   ...props
 }: AccountWidgetProps) {
   const urlParams = new URLSearchParams(window.location.search);
   const resourceId =
     urlParams.get('openstadResourceId') || props.resourceId || '';
 
-  const [canEditNickname, setCanEditNickname] = useState(false);
   const [canEditUser, setCanEditUser] = useState(false);
+  const [detailsState, setDetailsState] = useState<SaveState>(idle);
   const [editButtonText] = useState([
     ['Gegevens bewerken'],
     ['Gegevens opslaan'],
@@ -194,6 +225,10 @@ function Account({
       projectId: props.projectId,
     });
 
+  const { mutate } = useSWRConfig();
+  const refreshCurrentUser = () =>
+    mutate({ type: 'current-user', projectId: props.projectId });
+
   const saveUserData = async (data: any) => {
     if (currentUser?.id === undefined) {
       return;
@@ -202,7 +237,6 @@ function Account({
     // Change street and number to address
     const copyObj = Object.assign({}, data) as { [key: string]: any }; // Changed type to any to accommodate different value types
     if (copyObj.huisnummer !== undefined && copyObj.straatnaam !== undefined) {
-      console.log(copyObj.straatnaam);
       copyObj.address = {
         label: 'Adres',
         value: `${copyObj.straatnaam.value ?? ''} ${
@@ -229,12 +263,42 @@ function Account({
       id: currentUser?.id,
     };
 
+    // these have their own sections that save on their own
+    delete (updatedData as any).nickName;
+    if (!showEmailConsentField || showNotificationSettings) {
+      delete (updatedData as any).emailNotificationConsent;
+    }
+
     await datastore.api.user.update({
       projectId: props.projectId,
       user: {
         ...updatedData,
       },
     });
+  };
+
+  const toggleEditDetails = async () => {
+    if (!canEditUser) {
+      setDetailsState(idle);
+      setCanEditUser(true);
+      return;
+    }
+    setDetailsState({ kind: 'saving' });
+    try {
+      await saveUserData(userFormData);
+      setDetailsState({
+        kind: 'saved',
+        message: 'Je gegevens zijn opgeslagen',
+      });
+      setCanEditUser(false);
+      refreshCurrentUser();
+    } catch (err) {
+      // stay in edit mode so nothing typed is lost
+      setDetailsState({
+        kind: 'error',
+        message: errorMessageOf(err, 'Opslaan is niet gelukt.'),
+      });
+    }
   };
 
   useEffect(() => {
@@ -355,40 +419,42 @@ function Account({
 
             {Object.entries(userFormData).map((field, index) => {
               return field[0] === 'emailNotificationConsent'
-                ? showEmailConsentField && (
-                    <Fieldset className="consent-checkbox-container">
-                      <FieldsetLegend>{field[1].label}</FieldsetLegend>
-                      <FormField type="checkbox" key={index}>
-                        <FormFieldLabel className="utrecht-form-field__label--checkbox">
-                          <FormLabel
-                            htmlFor={field[0]}
-                            type="checkbox"
-                            className="--label-grid"
-                            disabled={!canEditUser}>
-                            <Checkbox
-                              className="utrecht-form-field__input"
-                              id={field[0]}
-                              name={field[0]}
-                              checked={field[1].value as boolean}
-                              onChange={(e) => {
-                                const target = e.target as HTMLInputElement; // Type assertion
-                                setUserFormData((prev) => ({
-                                  ...prev,
-                                  [field[0]]: {
-                                    label: field[1].label,
-                                    value: target.checked,
-                                    description: field[1].description,
-                                  },
-                                }));
-                              }}
-                              disabled={!canEditUser}
-                            />
-                            <span>{field[1]?.description}</span>
-                          </FormLabel>
-                        </FormFieldLabel>
-                      </FormField>
-                    </Fieldset>
-                  )
+                ? showEmailConsentField &&
+                    // the notifications section has its own switch for this
+                    !showNotificationSettings && (
+                      <Fieldset className="consent-checkbox-container">
+                        <FieldsetLegend>{field[1].label}</FieldsetLegend>
+                        <FormField type="checkbox" key={index}>
+                          <FormFieldLabel className="utrecht-form-field__label--checkbox">
+                            <FormLabel
+                              htmlFor={field[0]}
+                              type="checkbox"
+                              className="--label-grid"
+                              disabled={!canEditUser}>
+                              <Checkbox
+                                className="utrecht-form-field__input"
+                                id={field[0]}
+                                name={field[0]}
+                                checked={field[1].value as boolean}
+                                onChange={(e) => {
+                                  const target = e.target as HTMLInputElement; // Type assertion
+                                  setUserFormData((prev) => ({
+                                    ...prev,
+                                    [field[0]]: {
+                                      label: field[1].label,
+                                      value: target.checked,
+                                      description: field[1].description,
+                                    },
+                                  }));
+                                }}
+                                disabled={!canEditUser}
+                              />
+                              <span>{field[1]?.description}</span>
+                            </FormLabel>
+                          </FormFieldLabel>
+                        </FormField>
+                      </Fieldset>
+                    )
                 : field[0] !== 'nickname' &&
                     field[0] !== 'email' &&
                     (!canEditUser ? (
@@ -438,69 +504,54 @@ function Account({
               <Button
                 className="account-edit-button"
                 appearance={'primary-action-button'}
-                onClick={() => {
-                  if (canEditUser) {
-                    saveUserData(userFormData);
-                  }
-                  setCanEditUser(!canEditUser);
-                }}>
+                disabled={detailsState.kind === 'saving'}
+                onClick={toggleEditDetails}>
                 {canEditUser ? editButtonText[1] : editButtonText[0]}
               </Button>
             )}
+            <SaveStatus state={detailsState} />
           </div>
-          {allowNickname && (
-            <div>
-              {user_title && <Heading level={2}>{user_title}</Heading>}
-              {user_description && <Paragraph>{user_description}</Paragraph>}
+          {(allowAvatar || allowNickname) && (
+            <ProfileSection
+              datastore={datastore}
+              projectId={props.projectId}
+              currentUser={currentUser}
+              imageUrl={props.imageUrl}
+              allowAvatar={allowAvatar}
+              allowNickname={allowNickname}
+              allowUserEdit={allowUserEdit}
+              title={profile_title || user_title}
+              description={profile_description || user_description}
+              nicknameLabel={(formData as FormData)?.nickname?.label}
+              nicknameDescription={
+                (formData as FormData)?.nickname?.description
+              }
+              minLength={minLength}
+              maxLength={maxLength}
+              onSaved={refreshCurrentUser}
+            />
+          )}
 
-              {Object.entries(formData).map(
-                (field, index) =>
-                  field[0] === 'nickname' &&
-                  (!canEditNickname ? (
-                    <ReadonlyField
-                      label={field[1].label}
-                      value={userFormData?.nickname?.value as string}
-                      key={index}
-                    />
-                  ) : (
-                    <FormFieldTextbox
-                      label={field[1].label}
-                      name={field[1].label}
-                      autoComplete="username"
-                      maxLength={maxLength}
-                      minLength={minLength}
-                      placeholder={field[1].label}
-                      value={userFormData?.nickname?.value}
-                      onChange={(e) => {
-                        const target = e.target as HTMLInputElement; // Type assertion
-                        setUserFormData({
-                          ...userFormData,
-                          nickname: {
-                            value: target.value,
-                            label: userFormData?.nickname?.label || '', // Use optional chaining and default to an empty string if undefined
-                            description: field[1].description,
-                          },
-                        });
-                      }}
-                      key={index}
-                    />
-                  ))
-              )}
+          {showNotificationSettings && (
+            <NotificationSettings
+              datastore={datastore}
+              projectId={props.projectId}
+              currentUser={currentUser}
+              title={notifications_title}
+              description={notifications_description}
+              onSaved={refreshCurrentUser}
+            />
+          )}
 
-              {allowUserEdit && (
-                <Button
-                  className="account-edit-button"
-                  appearance={'primary-action-button'}
-                  onClick={() => {
-                    if (canEditNickname) {
-                      saveUserData(userFormData);
-                    }
-                    setCanEditNickname(!canEditNickname);
-                  }}>
-                  {canEditNickname ? editButtonText[1] : editButtonText[0]}
-                </Button>
-              )}
-            </div>
+          {showFollows && (
+            <FollowsList
+              datastore={datastore}
+              projectId={props.projectId}
+              currentUser={currentUser}
+              title={follows_title}
+              description={follows_description}
+              emptyText={noFollowsText}
+            />
           )}
 
           {showLogoutButton && (

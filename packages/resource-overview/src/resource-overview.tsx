@@ -24,7 +24,7 @@ import {
   headingLevels,
 } from '@openstad-headless/ui/src';
 import { Spacer } from '@openstad-headless/ui/src';
-import { Image } from '@openstad-headless/ui/src';
+import { Avatar, Image } from '@openstad-headless/ui/src';
 import { Dialog } from '@openstad-headless/ui/src';
 import {
   Filters,
@@ -571,7 +571,14 @@ const defaultItemRenderer = (
           <div className="osc-resource-overview-content-date-user">
             <Paragraph className="data-user-container">
               {props.displayUser && resource.user && (
-                <span className="created-by">{resource.user.displayName}</span>
+                <span className="created-by">
+                  <Avatar
+                    src={resource.user.avatar}
+                    size={24}
+                    className="osc-avatar--inline"
+                  />
+                  {resource.user.displayName}
+                </span>
               )}
 
               {props.displayCreatedAt && props.displayUser && (

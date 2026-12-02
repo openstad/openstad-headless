@@ -66,6 +66,9 @@ module.exports = (db, sequelize, DataTypes) => {
         'action',
         'message by carrier pigeon',
         'contact message - user',
+        'followed - new resource',
+        'followed - new comment',
+        'followed - status change',
       ];
 
       const pluginNotificationType = require('../services/plugin-extensions')

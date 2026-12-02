@@ -25,6 +25,9 @@ export default function ProjectNotifications() {
     { type: 'new comment - admin', label: '' },
     { type: 'contact message - user', label: '' },
     { type: 'new modbreak - user feedback', label: '' },
+    { type: 'followed - new resource', label: '' },
+    { type: 'followed - new comment', label: '' },
+    { type: 'followed - status change', label: '' },
   ];
 
   const { capabilities } = usePluginCapabilities();

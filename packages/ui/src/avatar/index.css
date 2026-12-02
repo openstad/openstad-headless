@@ -1,0 +1,31 @@
+.osc-avatar {
+  --osc-avatar-size: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--osc-avatar-size);
+  height: var(--osc-avatar-size);
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+}
+
+.osc-avatar--initials {
+  background-color: var(--osc-muted, #e5e5e5);
+  color: var(--osc-muted-foreground, #333);
+  font-size: calc(var(--osc-avatar-size) * 0.4);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+
+.osc-avatar-with-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.osc-avatar--inline {
+  margin-inline-end: 0.5rem;
+}

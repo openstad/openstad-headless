@@ -34,6 +34,7 @@
     "@openstad-headless/distribution-module": "*",
     "@openstad-headless/document-map": "*",
     "@openstad-headless/enquete": "*",
+    "@openstad-headless/follow": "*",
     "@openstad-headless/leaflet-map": "*",
     "@openstad-headless/likes": "*",
     "@openstad-headless/multi-project-resource-overview": "*",

@@ -644,6 +644,18 @@ let moduleDefinitions = {
       noActivityTextCurrent: 'U heeft geen activiteit op deze website.',
     },
   },
+  follow: {
+    packageName: '@openstad-headless/follow',
+    directory: 'follow',
+    js: ['dist/follow.iife.js'],
+    css: ['dist/follow.css'],
+    functionName: 'OpenstadHeadlessFollow',
+    componentName: 'Follow',
+    defaultConfig: {
+      projectId: null,
+      targetType: 'resource',
+    },
+  },
   account: {
     packageName: '@openstad-headless/account',
     directory: 'account',

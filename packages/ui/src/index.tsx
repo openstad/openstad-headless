@@ -5,6 +5,7 @@ export { Checkbox } from './checkbox';
 export { DropDownMenu } from './dropdown';
 export { Icon } from './icon';
 export { Image } from './image';
+export { Avatar, initialsOf } from './avatar';
 export { ImageSelect } from './imageselect';
 export { Input } from './input';
 export { MultiSelect } from './multiselect';

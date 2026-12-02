@@ -1,6 +1,7 @@
 const { Op } = require('sequelize');
 const { absoluteUrl } = require('../services/resource-detail-urls');
 const { computeUnsubscribeHash } = require('../services/userUnsubscribe');
+const { wantsNotification } = require('../services/notification-preferences');
 
 function snapshotModBreakIds(modBreaks) {
   if (!Array.isArray(modBreaks)) return new Set();
@@ -57,6 +58,7 @@ async function resolveModBreakRecipients({
   notifyOwner = true,
   notifyCommenters = false,
   excludeUserId,
+  notificationType = 'new modbreak - user feedback',
 }) {
   const candidates = [];
 
@@ -78,7 +80,12 @@ async function resolveModBreakRecipients({
     if (commenterIds.length) {
       const commenters = await db.User.findAll({
         where: { id: { [Op.in]: commenterIds } },
-        attributes: ['id', 'email', 'emailNotificationConsent'],
+        attributes: [
+          'id',
+          'email',
+          'emailNotificationConsent',
+          'notificationSettings',
+        ],
       });
       for (const user of commenters) {
         candidates.push({ user, isResourceOwner: false });
@@ -89,7 +96,7 @@ async function resolveModBreakRecipients({
   const seenEmails = new Set();
   const recipients = [];
   for (const { user, isResourceOwner } of candidates) {
-    if (!user || !user.email || !user.emailNotificationConsent) continue;
+    if (!wantsNotification(user, notificationType)) continue;
     if (excludeUserId && user.id === excludeUserId) continue;
 
     const normalizedEmail = user.email.trim().toLowerCase();

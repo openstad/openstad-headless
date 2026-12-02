@@ -20,7 +20,7 @@ Three parts cooperate:
 `apps/api-server/src/routes/widget/widget-settings.js` — note they differ from package names):
 `account`, `activity`, `agenda`, `basemap`, `begrootmodule` (package `stem-begroot`),
 `choiceguide`, `choiceguideResults`, `comments`, `counter`, `datecountdownbar`,
-`distributionmodule`, `documentmap`, `editormap`, `enquete`, `likes`,
+`distributionmodule`, `documentmap`, `editormap`, `enquete`, `follow`, `likes`,
 `multiprojectresourceoverview`, `rawresource`, `resourcedetail`, `resourcedetailmap`,
 `resourcedetailwithmap`, `resourceform`, `resourceoverview`, `resourcesmap`,
 `resourcewithmap`, `simplevoting`, `videoSlider`. The four `*map` types are built from the
