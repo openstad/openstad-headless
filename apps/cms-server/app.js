@@ -240,6 +240,8 @@ async function run(id, projectData, options, callback) {
         options: {
           session: {
             secret: sessionSecret,
+            // Apostrophe also applies these options to its CSRF cookie.
+            cookie: { secure: process.env.NODE_ENV === 'production' },
           },
         },
       },
