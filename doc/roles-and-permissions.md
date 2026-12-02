@@ -92,6 +92,37 @@ Every project page needs at least `editor` on the project; other users are redir
 - **Polygons and data layers:** the admin panel only lets admins open the polygons page, but the API lets editors create, change and delete areas and data layers. This is an accepted risk.
 - **Role source:** the admin panel uses the role on project 1, the API the role on the project itself (see [Which role is used](#which-role-is-used)).
 
+## Content Security Policy
+
+Rights stop users from doing what their role does not allow; the Content Security Policy (CSP) limits what an injected script could do in the browser. The Helm chart sets it on the ingresses, configured under `contentSecurityPolicy` in `charts/openstad-headless/values.yaml`.
+
+| Setting       | Default   | Meaning                                                                                                                                  |
+| ------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `true`    | `false` leaves the header off everywhere.                                                                                                |
+| `reportOnly`  | `true`    | Sends `Content-Security-Policy-Report-Only`: violations show in the browser console but nothing is blocked. `false` enforces the policy. |
+| `policy`      | see below | Policy for the cms ingress and the per-project ingresses the api-server creates.                                                         |
+| `adminPolicy` | see below | Policy for the admin ingress. Empty leaves the header off the admin.                                                                     |
+
+Both policies are rendered with `tpl`, so they can use the chart's urls, such as `{{ include "openstad.api.url" . }}` and `{{ include "openstad.image.url" . }}`. Per-project ingresses get a changed policy on their next update.
+
+### Sites (`policy`)
+
+Follows the example on the admin's project settings page ("Beveiligingsheaders"): scripts and styles from the site itself, the API and `openstad-cdn.nl`; images from the image server and PDOK; requests and forms to the API. Per installation, add:
+
+- a project's custom CSS host to `style-src` and `style-src-elem`;
+- map tile servers other than PDOK (OpenStreetMap, CARTO, data.amsterdam.nl) to `img-src`.
+
+### Admin (`adminPolicy`)
+
+Differs from the site policy because the admin is one known application:
+
+- `style-src` allows `'unsafe-inline'`, because React and Radix set `style` attributes. Scripts do not get `'unsafe-inline'`.
+- `script-src` allows `blob:`: the widget preview loads the widget code from a `blob:` url instead of an inline script (`apps/admin-server/src/components/widget-preview.tsx`).
+- `img-src` allows every map tile server the admin offers, because maps in the admin use the project's tile setting.
+- `frame-ancestors 'self'`, `object-src 'none'`, `base-uri 'self'` and `form-action 'self'` make it stricter than the site policy.
+
+The admin policy was tested enforced in Chrome against `next dev`, which additionally needs `'unsafe-eval'`; a production build needs no `eval`. New admin code must not add inline scripts, or the policy must change with it.
+
 ## Where the checks live
 
 - Admin panel menu: `apps/admin-server/src/components/ui/sidenav.tsx`, `sidenav-project.tsx` (`HasAccess`).
