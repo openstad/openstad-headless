@@ -84,41 +84,55 @@ exports.withOne = (req, res, next) => {
     });
 };
 
+// Upper bound for one generation request
+const MAX_CODES_PER_REQUEST = 10000;
+exports.MAX_CODES_PER_REQUEST = MAX_CODES_PER_REQUEST;
+
 exports.create = async (req, res, next) => {
-  const promises = [];
-  const amountOfCodes = req.query.amount ? req.query.amount : 1;
+  const amountOfCodes = Number(req.query.amount ?? 1);
+
+  if (
+    !Number.isInteger(amountOfCodes) ||
+    amountOfCodes < 1 ||
+    amountOfCodes > MAX_CODES_PER_REQUEST
+  ) {
+    const err = new Error(
+      `amount must be an integer between 1 and ${MAX_CODES_PER_REQUEST}`
+    );
+    err.status = 400;
+    return next(err);
+  }
 
   const amountOfCodesPerSecond = 250; // TODO: configurable
 
-  // use tasks to keep track of the process
-  let task = await Tasks.save(null, { amountOfCodes, generatedCodes: 0 });
-  let taskId = (req.taskId = task.taskId);
+  try {
+    // use tasks to keep track of the process
+    let task = await Tasks.save(null, { amountOfCodes, generatedCodes: 0 });
+    let taskId = (req.taskId = task.taskId);
 
-  // go on with response now; creating codes is done in the background
-  next(null, { taskId });
+    // go on with response now; creating codes is done in the background
+    next(null, { taskId });
 
-  // create codes
-  for (let i = 0; i < amountOfCodes; i++) {
-    await new Promise((resolve, reject) => {
-      setTimeout(function () {
-        return db.UniqueCode.create({
+    // create codes; an insert error ends the task and is stored on it, never rethrown
+    for (let i = 0; i < amountOfCodes; i++) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, 1000 / amountOfCodesPerSecond)
+      );
+      try {
+        await db.UniqueCode.create({
           code: generateCode(),
           clientId: req.client.id,
-        })
-          .then((result) => {
-            task.generatedCodes++;
-            return Tasks.save(taskId, task);
-          })
-          .then((result) => resolve())
-          .catch(async (err) => {
-            task.error = err;
-            await Tasks.save(taskId, task);
-            reject(err);
-          });
-      }, 1000 / amountOfCodesPerSecond);
-    }).catch(function (err) {
-      throw err;
-    });
+        });
+        task.generatedCodes++;
+        await Tasks.save(taskId, task);
+      } catch (err) {
+        task.error = err.message;
+        await Tasks.save(taskId, task);
+        return;
+      }
+    }
+  } catch (err) {
+    console.error('[unique-code] code generation failed:', err.message);
   }
 };
 
