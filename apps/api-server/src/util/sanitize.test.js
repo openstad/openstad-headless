@@ -100,3 +100,24 @@ describe('sanitize iframes in raw widget code', () => {
     });
   }
 });
+
+describe('sanitize.widgetConfigRawInput', () => {
+  const payload = '<img src=x onerror=alert(1)><p>ok</p>';
+
+  it('sanitises rawInput at the root and under general', () => {
+    const result = sanitize.widgetConfigRawInput({
+      rawInput: payload,
+      general: { rawInput: payload, other: 1 },
+    });
+
+    expect(result.rawInput).not.toContain('onerror');
+    expect(result.general.rawInput).not.toContain('onerror');
+    expect(result.general.rawInput).toContain('<p>ok</p>');
+    expect(result.general.other).toBe(1);
+  });
+
+  it('leaves configs without rawInput untouched', () => {
+    expect(sanitize.widgetConfigRawInput({ a: 1 })).toEqual({ a: 1 });
+    expect(sanitize.widgetConfigRawInput(null)).toBe(null);
+  });
+});
