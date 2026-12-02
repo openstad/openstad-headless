@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import hasRole from './lib/hasRole';
 import { resolveLoginHandoff } from './lib/login-handoff';
+import { canOpenPage } from './lib/page-access';
 import { Role } from './lib/roles';
 import { queryWithoutLoginParams } from './lib/strip-login-params';
 
@@ -192,6 +193,19 @@ async function authMiddleware(req: NextRequest, res: NextResponse) {
       }
 
       await session.save();
+
+      if (
+        jwt &&
+        session.user &&
+        !req.nextUrl.pathname.startsWith('/api/') &&
+        !(await canOpenPage(req.nextUrl.pathname, session.user, (projectId) =>
+          loadSessionUser(projectId, jwt as string)
+        ))
+      ) {
+        return NextResponse.redirect(`${process.env.URL}/projects`, {
+          headers: res.headers,
+        });
+      }
     }
 
     // login if token not found — always login via project 1 (admin project)
