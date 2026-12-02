@@ -79,26 +79,16 @@ const maxError = (field: string, nr: number) =>
   `${field} mag maximaal ${nr} karakters bevatten`;
 
 const baseSchema = z.object({
-  userId: z.coerce
-    .number({ invalid_type_error: onlyNumbersMessage })
-    .optional(),
+  userId: z.coerce.number({ error: onlyNumbersMessage }).optional(),
 
   title: z.string().default(''),
   summary: z.string().default(''),
   description: z.string().default(''),
 
-  budget: z.coerce
-    .number({ invalid_type_error: onlyNumbersMessage })
-    .default(0),
-  budgetMin: z.coerce
-    .number({ invalid_type_error: onlyNumbersMessage })
-    .optional(),
-  budgetMax: z.coerce
-    .number({ invalid_type_error: onlyNumbersMessage })
-    .optional(),
-  budgetInterval: z.coerce
-    .number({ invalid_type_error: onlyNumbersMessage })
-    .optional(),
+  budget: z.coerce.number({ error: onlyNumbersMessage }).default(0),
+  budgetMin: z.coerce.number({ error: onlyNumbersMessage }).optional(),
+  budgetMax: z.coerce.number({ error: onlyNumbersMessage }).optional(),
+  budgetInterval: z.coerce.number({ error: onlyNumbersMessage }).optional(),
 
   startDate: z.date(),
   publishDate: z.date().nullable().optional(),
@@ -147,9 +137,7 @@ const baseSchema = z.object({
 
   extraData: z
     .object({
-      originalId: z.coerce
-        .number({ invalid_type_error: onlyNumbersMessage })
-        .optional(),
+      originalId: z.coerce.number({ error: onlyNumbersMessage }).optional(),
       locationIndependent: z.boolean().optional(),
     })
     .default({}),
@@ -373,7 +361,7 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
   );
 
   const form = useForm<FormType>({
-    resolver: zodResolver<any>(schema),
+    resolver: zodResolver<any, any, any>(schema),
     defaultValues: defaults(),
   });
 

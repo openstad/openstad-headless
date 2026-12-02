@@ -78,7 +78,7 @@ export default function DocumentFilters(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       tagGroups: props.tagGroups || [],
       filterBehavior: props?.filterBehavior || 'or',

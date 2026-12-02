@@ -35,7 +35,7 @@ export default function ProjectStatusCreate() {
   const project = router.query.project;
   const { createStatus } = useStatus(project as string);
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: { addToNewResources: false },
   });
 

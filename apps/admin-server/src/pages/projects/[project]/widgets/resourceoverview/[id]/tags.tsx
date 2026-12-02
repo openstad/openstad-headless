@@ -107,7 +107,7 @@ export default function WidgetResourceOverviewTags(
   }, [tags]);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displayTagFilters: props?.displayTagFilters || false,
       showActiveTags: props?.showActiveTags || false,

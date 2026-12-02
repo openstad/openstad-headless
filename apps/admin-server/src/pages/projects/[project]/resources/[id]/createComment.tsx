@@ -172,7 +172,7 @@ export default function ProjectResourceCreateArgument() {
   }
 
   const form = useForm<Formdata>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       description: '',
       sentiment: 'no sentiment',

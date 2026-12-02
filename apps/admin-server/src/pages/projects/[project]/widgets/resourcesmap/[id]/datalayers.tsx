@@ -53,7 +53,7 @@ export default function WidgetResourcesMapDatalayers(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       datalayer: props?.datalayer || [],
       enableOnOffSwitching: props?.enableOnOffSwitching || false,

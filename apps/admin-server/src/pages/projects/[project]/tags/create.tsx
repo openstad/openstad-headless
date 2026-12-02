@@ -42,7 +42,7 @@ export default function ProjectTagCreate({ preset }: { preset?: string }) {
   const [disabled, setDisabled] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: { addToNewResources: false },
   });
 

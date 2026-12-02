@@ -94,14 +94,14 @@ export default function MarkersEditor({
   >(null);
 
   const nameForm = useForm<{ name: string }>({
-    resolver: zodResolver<any>(
+    resolver: zodResolver<any, any, any>(
       z.object({ name: z.string().min(1, 'Naam is verplicht') })
     ),
     defaultValues: { name: initialName },
   });
 
   const markerForm = useForm<Marker>({
-    resolver: zodResolver<any>(markerSchema),
+    resolver: zodResolver<any, any, any>(markerSchema),
     defaultValues: {
       lat: 0,
       lng: 0,

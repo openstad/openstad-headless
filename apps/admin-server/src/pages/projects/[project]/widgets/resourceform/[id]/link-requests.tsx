@@ -54,7 +54,7 @@ export default function WidgetResourceFormLinkRequests(
   const linkRequests = props[category];
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       confirmEnabled: linkRequests?.confirmEnabled !== false,
       confirmTitle: linkRequests?.confirmTitle || '',

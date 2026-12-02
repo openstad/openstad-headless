@@ -617,7 +617,7 @@ export default function WidgetEnqueteItems(
   });
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
