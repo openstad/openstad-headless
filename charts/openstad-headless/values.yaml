@@ -90,6 +90,8 @@ trustProxy: ""
 # The policy follows the example on the admin's project settings page ("Beveiligingsheaders") and
 # is rendered with tpl, so it can use the chart's urls. Add a project's custom CSS host to
 # style-src, and map tile servers other than PDOK (OpenStreetMap, CARTO, data.amsterdam.nl) to img-src.
+# adminPolicy is used on the admin-server instead. It allows inline styles (React and Radix set
+# style attributes), blob: scripts for the widget preview and every map tile server the admin offers.
 contentSecurityPolicy:
   enabled: true
   reportOnly: true
@@ -102,6 +104,17 @@ contentSecurityPolicy:
     form-action 'self' https://{{ include "openstad.api.url" . }};
     font-src https://openstad-cdn.nl 'self' data:;
     connect-src https://{{ include "openstad.api.url" . }} 'self';
+  adminPolicy: >-
+    default-src 'self';
+    script-src 'self' blob: https://{{ include "openstad.api.url" . }};
+    style-src 'self' 'unsafe-inline' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    img-src 'self' https://{{ include "openstad.image.url" . }} https://service.pdok.nl https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.data.amsterdam.nl data: blob:;
+    font-src 'self' https://openstad-cdn.nl data:;
+    connect-src 'self' https://{{ include "openstad.api.url" . }};
+    form-action 'self';
+    frame-ancestors 'self';
+    object-src 'none';
+    base-uri 'self';
 # Settings
 
 ##

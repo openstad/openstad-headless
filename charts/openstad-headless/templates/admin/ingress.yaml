@@ -17,7 +17,7 @@ metadata:
     traefik.ingress.kubernetes.io/router.middlewares: {{ include "openstad.traefik.middlewares.admin" . }}
     {{- else }}
     {{- $allowlist := include "openstad.admin.ingress.allowlist" . }}
-    {{- with include "openstad.nginx.annotationsWithCsp" (dict "root" . "annotations" (omit (.Values.admin.ingress.annotations | default dict) (ternary "nginx.ingress.kubernetes.io/whitelist-source-range" "" (ne $allowlist "")))) }}
+    {{- with include "openstad.nginx.annotationsWithCsp" (dict "root" . "policy" (include "openstad.csp.adminPolicy" .) "annotations" (omit (.Values.admin.ingress.annotations | default dict) (ternary "nginx.ingress.kubernetes.io/whitelist-source-range" "" (ne $allowlist "")))) }}
 {{ . | indent 4 }}
     {{- end }}
     {{- if $allowlist }}

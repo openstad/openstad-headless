@@ -331,8 +331,15 @@ nginx
 
 {{/* CSP middleware prefix for a traefik chain, empty when the CSP is disabled. */}}
 {{- define "openstad.traefik.middlewares.csp" -}}
-{{- if include "openstad.csp.header" . -}}
+{{- if and (include "openstad.csp.header" .) (include "openstad.csp.policy" .) -}}
 {{- printf "%s-%s-content-security-policy@kubernetescrd," .Release.Namespace (include "openstad.fullname" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{/* Admin CSP middleware prefix for the admin traefik chain. */}}
+{{- define "openstad.traefik.middlewares.adminCsp" -}}
+{{- if and (include "openstad.csp.header" .) (include "openstad.csp.adminPolicy" .) -}}
+{{- printf "%s-%s-admin-content-security-policy@kubernetescrd," .Release.Namespace (include "openstad.fullname" .) -}}
 {{- end -}}
 {{- end -}}
 
@@ -343,7 +350,7 @@ nginx
 {{- if include "openstad.admin.ingress.allowlist" . -}}
 {{- printf "%s-%s-admin-ip-allowlist@kubernetescrd," $ns $fn -}}
 {{- end -}}
-{{- include "openstad.traefik.middlewares.csp" . -}}
+{{- include "openstad.traefik.middlewares.adminCsp" . -}}
 {{- printf "%s-%s-security-headers@kubernetescrd,%s-%s-security-headers-noindex@kubernetescrd,%s-%s-body-size-limit@kubernetescrd,%s-%s-compress-response@kubernetescrd" $ns $fn $ns $fn $ns $fn $ns $fn -}}
 {{- end -}}
 
@@ -389,7 +396,7 @@ nginx
 */}}
 {{- define "openstad.csp.header" -}}
 {{- $csp := .Values.contentSecurityPolicy | default dict -}}
-{{- if and $csp.enabled $csp.policy -}}
+{{- if $csp.enabled -}}
 {{- ternary "Content-Security-Policy-Report-Only" "Content-Security-Policy" (ne $csp.reportOnly false) -}}
 {{- end -}}
 {{- end -}}
@@ -398,7 +405,14 @@ nginx
     Content Security Policy value, with templates such as the api and image urls rendered.
 */}}
 {{- define "openstad.csp.policy" -}}
-{{- tpl .Values.contentSecurityPolicy.policy . | replace "\n" " " | trim -}}
+{{- tpl (.Values.contentSecurityPolicy.policy | default "") . | replace "\n" " " | trim -}}
+{{- end -}}
+
+{{/*
+    Content Security Policy value for the admin-server, rendered like openstad.csp.policy.
+*/}}
+{{- define "openstad.csp.adminPolicy" -}}
+{{- tpl (.Values.contentSecurityPolicy.adminPolicy | default "") . | replace "\n" " " | trim -}}
 {{- end -}}
 
 {{/*
@@ -409,13 +423,14 @@ nginx
 {{- define "openstad.nginx.annotationsWithCsp" -}}
 {{- $annotations := deepCopy (.annotations | default dict) -}}
 {{- $header := include "openstad.csp.header" .root -}}
-{{- if $header -}}
+{{- $policy := ternary .policy (include "openstad.csp.policy" .root) (hasKey . "policy") -}}
+{{- if and $header $policy -}}
 {{- $key := "nginx.ingress.kubernetes.io/configuration-snippet" -}}
 {{- $snippet := get $annotations $key | default "" -}}
 {{- if and $snippet (not (hasSuffix "\n" $snippet)) -}}
 {{- $snippet = printf "%s\n" $snippet -}}
 {{- end -}}
-{{- $_ := set $annotations $key (printf "%smore_set_headers \"%s: %s\";\n" $snippet $header (include "openstad.csp.policy" .root)) -}}
+{{- $_ := set $annotations $key (printf "%smore_set_headers \"%s: %s\";\n" $snippet $header $policy) -}}
 {{- end -}}
 {{- if $annotations -}}
 {{- toYaml $annotations -}}
