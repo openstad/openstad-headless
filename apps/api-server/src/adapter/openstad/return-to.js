@@ -6,10 +6,14 @@ function setQueryParam(url, name, value) {
   return `${stripped}${stripped.includes('?') ? '&' : '?'}${name}=${value}`;
 }
 
+// Only web URLs may receive a login code; other schemes (javascript:, data:, ...) never.
 function canSendJwtTo(url, env = process.env) {
-  if (env.NODE_ENV !== 'production' || env.FORCE_HTTP) return true;
   try {
-    return new URL(url).protocol === 'https:';
+    const { protocol } = new URL(url);
+    if (env.NODE_ENV !== 'production' || env.FORCE_HTTP) {
+      return protocol === 'http:' || protocol === 'https:';
+    }
+    return protocol === 'https:';
   } catch (err) {
     return false;
   }
