@@ -514,17 +514,41 @@ describe('user middleware', () => {
       expect(req.user).toBe(fallbackUser);
     });
 
-    it('does not look up revocations without multi-project login', async () => {
+    it('also honours revocations without multi-project login', async () => {
       delete process.env.MULTI_PROJECT_LOGIN;
-      const user = projectUser();
-      db.User.findOne = vi.fn().mockResolvedValue(user);
+      db.User.findOne = vi.fn().mockResolvedValue(projectUser());
       revokedAt(NOW);
 
       const req = tokenReq();
       await run(req);
 
-      expect(db.LoginRevocation.findOne).not.toHaveBeenCalled();
-      expect(req.user).toBe(user);
+      expect(db.LoginRevocation.findOne).toHaveBeenCalled();
+      expect(req.user).toEqual({ role: 'anonymous', id: null });
+    });
+
+    it('continues anonymous when the auth server rejects the stored access token', async () => {
+      const user = projectUser({
+        idpUser: { ...IDP_USER, accesstoken: 'stale' },
+        update: vi.fn().mockResolvedValue(undefined),
+      });
+      db.User.findOne = vi.fn().mockResolvedValue(user);
+      db.LoginRevocation.findOne = vi.fn().mockResolvedValue(null);
+      authSettings.config = vi.fn().mockResolvedValue({
+        provider: {},
+        adapter: 'openstad',
+        default: 'openstad',
+        modulePath: './src/adapter/openstad',
+      });
+      vi.spyOn(
+        require('../adapter/openstad/service'),
+        'fetchUserData'
+      ).mockRejectedValue(new Error('Auth server rejected access token'));
+
+      const req = tokenReq();
+      await run(req);
+
+      expect(user.update).toHaveBeenCalled();
+      expect(req.user).toEqual({ role: 'anonymous', id: null });
     });
   });
 

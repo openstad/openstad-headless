@@ -15,6 +15,10 @@ const INVALID_TOKEN_ERRORS = [
   'JsonWebTokenError',
   'NotBeforeError',
 ];
+const REJECTED_SESSION_ERRORS = [
+  'Auth server rejected access token',
+  'Auth server user lookup returned 404',
+];
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 let adapters = {};
@@ -139,12 +143,7 @@ module.exports = async function getUser(req, res, next) {
         projectId,
       })) || anonymousUser();
 
-    if (
-      process.env.MULTI_PROJECT_LOGIN === 'true' &&
-      !isFixed &&
-      userEntity.idpUser &&
-      userEntity.idpUser.identifier
-    ) {
+    if (!isFixed && userEntity.idpUser && userEntity.idpUser.identifier) {
       const ownProjectId = tokenOwnProjectId({
         tokenProjectId,
         userEntity,
@@ -459,7 +458,9 @@ async function getUserInstance({
         `[${new Date().toISOString()}][auth-middleware] auth server fetch failed: userId=${dbUser?.id || 'unknown'} error=${err?.message}`
       );
     }
-    return await resetUserToken(dbUser);
+    const resetUser = await resetUserToken(dbUser);
+    // the auth server no longer knows this session: do not keep it alive on the stored role
+    return REJECTED_SESSION_ERRORS.includes(err?.message) ? null : resetUser;
   }
 }
 

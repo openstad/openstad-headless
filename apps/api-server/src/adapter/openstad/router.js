@@ -4,6 +4,7 @@ const createError = require('http-errors');
 const jwt = require('jsonwebtoken');
 const Sequelize = require('sequelize');
 const db = require('../../db');
+const { revoke } = require('../../util/login-revocation');
 const service = require('./service');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
 const isRedirectAllowed = require('../../services/isRedirectAllowed');
@@ -454,6 +455,17 @@ router
       await req.user.update({
         idpUser,
       });
+      // invalidate the session jwts of this login; admin project logins are exempt like in logout-everywhere
+      if (
+        idpUser.identifier &&
+        String(req.user.projectId) !== String(config.admin.projectId)
+      ) {
+        await revoke({
+          db,
+          provider: idpUser.provider,
+          identifier: idpUser.identifier,
+        });
+      }
     }
     return next();
   })
