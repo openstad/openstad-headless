@@ -145,6 +145,27 @@ describe('user middleware', () => {
       expect(next).toHaveBeenCalledWith();
     });
 
+    it('gives an unknown user own role and id, immune to prototype pollution', async () => {
+      const token = jwt.sign(
+        { userId: 10, authProvider: 'openstad' },
+        JWT_SECRET
+      );
+      mockAuthConfig();
+      db.User.findOne = vi.fn().mockResolvedValue(null);
+      Object.prototype.role = 'superuser';
+      try {
+        const req = createMockReq({
+          headers: { authorization: `Bearer ${token}` },
+        });
+        await getUserMiddleware(req, createMockRes(), vi.fn());
+
+        expect(Object.hasOwn(req.user, 'role')).toBe(true);
+        expect(req.user.role).toBe('anonymous');
+      } finally {
+        delete Object.prototype.role;
+      }
+    });
+
     it('sets anonymous when JWT has no userId field', async () => {
       authSettings.config = vi.fn().mockResolvedValue({
         provider: {},

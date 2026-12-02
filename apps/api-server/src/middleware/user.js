@@ -137,7 +137,7 @@ module.exports = async function getUser(req, res, next) {
         userId,
         isFixed,
         projectId,
-      })) || {};
+      })) || anonymousUser();
 
     if (
       process.env.MULTI_PROJECT_LOGIN === 'true' &&
@@ -303,8 +303,13 @@ async function logExpiredTokenUse(req, apiToken) {
  * @param next
  * @returns {*}
  */
+// Own role/id, so a polluted Object.prototype can never supply them
+function anonymousUser() {
+  return { role: 'anonymous', id: null };
+}
+
 function nextWithEmptyUser(req, res, next) {
-  req.user = { role: 'anonymous', id: null };
+  req.user = anonymousUser();
   return next();
 }
 
@@ -433,7 +438,8 @@ async function getUserInstance({
       accessToken: dbUser.idpUser.accesstoken,
     });
 
-    let mergedUser = merge(dbUser, userData);
+    // spread: merge() would also copy inherited (prototype) keys
+    let mergedUser = merge(dbUser, { ...userData });
     if (
       mergedUser.projectId == config.admin.projectId &&
       mergedUser.role == 'admin'
@@ -464,7 +470,7 @@ async function getUserInstance({
  * @returns {Promise<{}>}
  */
 async function resetUserToken(user) {
-  if (!(user && user.update)) return {};
+  if (!(user && user.update)) return anonymousUser();
   let idpUser = { ...user.idpUser };
   delete idpUser.accesstoken;
   await user.update({
