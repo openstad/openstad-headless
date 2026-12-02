@@ -8,7 +8,10 @@ const memoryStorage = require('../../memoryStorage');
 const utils = require('../../utils');
 const validate = require('../../validate');
 const { prefillAllowedDomains } = require('./allowed-domains');
-const { validateRedirectUri } = require('../../utils/redirectUri');
+const {
+  validateRedirectUri,
+  encodeReturnTo,
+} = require('../../utils/redirectUri');
 const sanitize = require('../../utils/sanitize');
 
 exports.prefillAllowedDomains = prefillAllowedDomains;
@@ -214,14 +217,10 @@ exports.validateAuthorizationClient = (clientId, redirectURI, scope, done) => {
       }
 
       if (!redirectError) {
-        // Find and encode returnTo param if present, this allows us to support returnTo urls with special characters (e.g. `?` and `&`)
-        const returnTo = redirectURI.substr(
-          redirectURI.lastIndexOf('returnTo=') + 9
-        );
-        if (returnTo) {
-          // encode returnTo param
-          const encodedReturnTo = encodeURIComponent(returnTo);
-          redirectURI = redirectURI.replace(returnTo, encodedReturnTo);
+        // Encode returnTo, then validate the final value that oauth2orize will redirect to
+        redirectURI = encodeReturnTo(redirectURI);
+        if (!validateRedirectUri(redirectURI, client)) {
+          throw new Error('redirect_uri is required');
         }
         return done(null, client, redirectURI);
       } else {

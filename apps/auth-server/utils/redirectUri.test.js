@@ -159,3 +159,23 @@ describe('prefillAllowedDomains', () => {
     expect(Array.isArray(prefillAllowedDomains(undefined))).toBe(true);
   });
 });
+
+describe('backslash and returnTo handling', () => {
+  const { encodeReturnTo } = require('./redirectUri');
+
+  test('rejects a URI containing a backslash', () => {
+    expect(() =>
+      validateRedirectUri(
+        'https://example.nl\\@evil.example/?returnTo=\\',
+        client
+      )
+    ).toThrow(/backslashes/);
+  });
+
+  test('encodeReturnTo only encodes the suffix after returnTo=', () => {
+    expect(encodeReturnTo('https://example.nl/?returnTo=/a?b=1&c=2')).toBe(
+      'https://example.nl/?returnTo=%2Fa%3Fb%3D1%26c%3D2'
+    );
+    expect(encodeReturnTo('https://example.nl/x')).toBe('https://example.nl/x');
+  });
+});
