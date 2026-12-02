@@ -211,6 +211,7 @@ describe('Project admin-only settings write protection', () => {
         basicAuth: { active: true, password: 'x' },
         users: { canCreateNewUsers: false },
         anonymize: { anonymizeUsersXDaysAfterEndDate: 1 },
+        dataScope: { users: { enabled: true } },
         votes: { isActive: true },
         auth: {
           provider: {
@@ -248,6 +249,7 @@ describe('Project admin-only settings write protection', () => {
     expect(body.config.basicAuth).toBeUndefined();
     expect(body.config.users).toBeUndefined();
     expect(body.config.anonymize).toBeUndefined();
+    expect(body.config.dataScope).toBeUndefined();
   });
 
   it('project admins can', () => {
@@ -258,6 +260,7 @@ describe('Project admin-only settings write protection', () => {
     expect(body.config.project.cssCustom).toBe('body{}');
     expect(body.config.basicAuth).toEqual({ active: true, password: 'x' });
     expect(body.config.users).toEqual({ canCreateNewUsers: false });
+    expect(body.config.dataScope).toEqual({ users: { enabled: true } });
     expect(body.config.auth.provider.openstad.config.twoFactor).toEqual({
       title: 'x',
     });

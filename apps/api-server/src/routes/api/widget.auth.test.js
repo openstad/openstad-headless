@@ -36,6 +36,7 @@ function targetWidget(type = 'resourceoverview') {
     updated = { ...values, config: widget.config };
     return { ...widget.dataValues, ...values };
   };
+  widget.destroy = async () => {};
   return widget;
 }
 
@@ -74,6 +75,7 @@ function createApp(user) {
 
 const anonymous = { role: 'anonymous', id: null };
 const editor = { role: 'editor', id: 10 };
+const admin = { role: 'admin', id: 11 };
 
 describe('PUT /project/:projectId/widgets/:id', () => {
   beforeEach(() => {
@@ -160,6 +162,22 @@ describe('DELETE /project/:projectId/widgets/:id', () => {
     );
 
     expect(res.status).toBe(403);
+  });
+
+  it('refuses an editor, as the admin panel shows delete only to admins', async () => {
+    const res = await request(createApp(editor)).delete(
+      `/project/${PROJECT_ID}/widgets/6`
+    );
+
+    expect(res.status).toBe(403);
+  });
+
+  it('lets an admin delete', async () => {
+    const res = await request(createApp(admin)).delete(
+      `/project/${PROJECT_ID}/widgets/6`
+    );
+
+    expect(res.status).toBe(200);
   });
 });
 

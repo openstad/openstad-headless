@@ -24,8 +24,8 @@ const ADMIN_AUTH_PROVIDER_KEYS = [
 const UNSAFE_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 // Config written by settings pages that the admin panel shows only to admins
-// (general, design, users/archiving, 2FA texts).
-const ADMIN_CONFIG_KEYS = ['basicAuth', 'users', 'anonymize'];
+// (general, design, users/archiving, data scope, 2FA texts).
+const ADMIN_CONFIG_KEYS = ['basicAuth', 'users', 'anonymize', 'dataScope'];
 const ADMIN_PROJECT_CONFIG_KEYS = [
   'endDate',
   'projectToggle',
