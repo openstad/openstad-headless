@@ -216,12 +216,17 @@ function requireProjectOrAdminGet(req, res, next) {
 
 // auth server settings (sets req.authConfig + req.adapter)
 async function loadAuthAdapter(req, res, next) {
-  req.authConfig = await authSettings.config({
-    project: req.project,
-    useAuth: req.query.useAuth || 'default',
-  });
-  req.adapter = await authSettings.adapter({ authConfig: req.authConfig });
-  return next();
+  try {
+    req.authConfig = await authSettings.config({
+      project: req.project,
+      useAuth: req.query.useAuth || 'default',
+    });
+    req.adapter = await authSettings.adapter({ authConfig: req.authConfig });
+    return next();
+  } catch (err) {
+    // an unknown useAuth provider must not become an unhandled rejection
+    return next(createError(400, 'Unknown auth provider'));
+  }
 }
 
 // ----------------------------------------------------------------------------

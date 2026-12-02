@@ -31,8 +31,13 @@ db.User.findAll = async () => [row];
 db.User.findOne = async () => row;
 db.Project.findAll = async () => [{ id: 1 }];
 db.Project.findByPk = async (id) => ({ id, config: {} });
-authSettings.config = async () => ({ provider: 'openstad' });
-authSettings.adapter = async () => ({ service: { updateUser } });
+authSettings.adapter = async ({ authConfig }) => {
+  if (authConfig.provider === 'bogus') throw new Error('Adapter not found');
+  return { service: { updateUser } };
+};
+authSettings.config = async ({ useAuth }) => ({
+  provider: useAuth === 'bogus' ? 'bogus' : 'openstad',
+});
 
 function createApp(issuedAt) {
   const app = express();
@@ -49,6 +54,25 @@ function createApp(issuedAt) {
   });
   return app;
 }
+
+describe('unknown useAuth provider', () => {
+  it('answers 400 instead of leaving a rejected promise', async () => {
+    const unhandled = [];
+    const onUnhandled = (reason) => unhandled.push(reason);
+    process.on('unhandledRejection', onUnhandled);
+    row = db.User.build({ id: 93, projectId: 1, role: 'member', idpUser });
+    row.update = vi.fn(async () => row);
+
+    const res = await request(createApp(now()))
+      .put('/project/1/user/93?useAuth=bogus')
+      .send({ city: 'Utrecht' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    process.off('unhandledRejection', onUnhandled);
+
+    expect(res.status).toBe(400);
+    expect(unhandled).toEqual([]);
+  });
+});
 
 describe('self-service identity changes need a recent login', () => {
   beforeEach(() => {
