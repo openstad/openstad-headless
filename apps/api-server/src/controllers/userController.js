@@ -109,6 +109,29 @@ async function authorizeIdentityData(req, target, userData) {
   return data;
 }
 
+// Changing your own password, phone number or second factor needs a recent login,
+// so a copied or stale session token alone cannot take over the identity.
+const FRESH_LOGIN_SECONDS = 15 * 60;
+const FRESH_LOGIN_FIELDS = ['password', 'phoneNumber'];
+
+function requiresFreshLogin(req, target) {
+  const issuedAt = req.sessionIssuedAt;
+  if (issuedAt == null) return false; // fixed server tokens carry no iat
+  return (
+    isSamePerson(req, target) &&
+    Date.now() / 1000 - issuedAt > FRESH_LOGIN_SECONDS
+  );
+}
+
+const freshLoginError = () =>
+  createError(403, 'Log in again to change your password or two-factor setup');
+
+function requireFreshLoginForTwoFactorReset(req, res, next) {
+  return requiresFreshLogin(req, req.results)
+    ? next(freshLoginError())
+    : next();
+}
+
 async function getAdminAuthConfig() {
   const adminProject = await db.Project.findByPk(config.admin.projectId);
   return authSettings.config({ project: adminProject, useAuth: 'default' });
@@ -131,6 +154,14 @@ async function guardIdentityChanges(req, res, next) {
         delete req.body[field];
     }
     if (!req.body.password) delete req.body.password;
+
+    if (
+      FRESH_LOGIN_FIELDS.some(
+        (field) => typeof req.body[field] !== 'undefined'
+      ) &&
+      requiresFreshLogin(req, target)
+    )
+      return next(freshLoginError());
 
     const changesIdentity = IDENTITY_FIELDS.some(
       (field) => typeof req.body[field] !== 'undefined'
@@ -1097,6 +1128,7 @@ module.exports = {
   // two-factor
   withTwoFactorTarget,
   canManageTwoFactor,
+  requireFreshLoginForTwoFactorReset,
   getTwoFactorStatus,
   resetTwoFactor,
   // anonymize

@@ -163,6 +163,8 @@ module.exports = async function getUser(req, res, next) {
     }
 
     req.user = userEntity;
+    // lets sensitive self-service changes demand a recent login (fixed tokens have no iat)
+    req.sessionIssuedAt = issuedAt;
 
     return next();
   } catch (error) {
