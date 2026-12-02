@@ -1,6 +1,6 @@
 const db = require('../db');
 
-const hat = require('hat');
+const randomToken = require('../utils/randomToken');
 const privilegedRoles = require('../config/roles').privilegedRoles;
 const defaultRole = require('../config/roles').defaultRole;
 const getClientIdFromRequest = require('../utils/getClientIdFromRequest');
@@ -390,9 +390,8 @@ exports.create = (req, res, next) => {
     allowedDomains,
     twoFactorRoles,
   } = req.body;
-  const rack = hat.rack();
-  const clientId = rack();
-  const clientSecret = rack();
+  const clientId = randomToken();
+  const clientSecret = randomToken();
 
   const values = {
     name,
