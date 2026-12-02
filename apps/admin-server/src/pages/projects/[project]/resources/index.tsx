@@ -471,6 +471,11 @@ export default function ProjectResources() {
                           </span>
                         ) : null}
                       </span>
+                      {resource.user?.displayName || resource.user?.name ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {resource.user.displayName || resource.user.name}
+                        </span>
+                      ) : null}
                     </Paragraph>
                     <Paragraph className="hidden lg:flex truncate my-auto">
                       {resource.yes || 0}

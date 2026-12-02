@@ -2,6 +2,7 @@ import { ImageCropDialog } from '@/components/image-crop-dialog';
 import ImageGalleryStyle from '@/components/image-gallery-style';
 import MapInput from '@/components/maps/leaflet-input';
 import { MapErrorBoundary } from '@/components/maps/map-error-boundary';
+import { ResourceSubmitterField } from '@/components/resource-submitter-field';
 import { SimpleCalendar } from '@/components/simple-calender-popup';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -321,42 +322,6 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
   const [extraData, setExtraData] = useState(existingData?.extraData || '');
   const [imageIndexOpen, setImageIndexOpen] = useState<number>(-1);
 
-  const [targetUser, setTargetUser] = useState<{
-    name?: string;
-    email?: string;
-    displayName?: string;
-  } | null>(null);
-  const [isLoadingTargetUser, setIsLoadingTargetUser] = useState(false);
-  const [pendingUserId, setPendingUserId] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!pendingUserId || !project || pendingUserId === existingData?.userId) {
-      setTargetUser(null);
-      return;
-    }
-
-    const timeoutId = setTimeout(async () => {
-      setIsLoadingTargetUser(true);
-      try {
-        const res = await fetch(
-          `/api/openstad/api/project/${project}/user/${pendingUserId}`
-        );
-        if (res.ok) {
-          const userData = await res.json();
-          setTargetUser(userData);
-        } else {
-          setTargetUser(null);
-        }
-      } catch {
-        setTargetUser(null);
-      } finally {
-        setIsLoadingTargetUser(false);
-      }
-    }, 500);
-
-    return () => clearTimeout(timeoutId);
-  }, [pendingUserId, project, existingData?.userId]);
-
   // One schema instance for both the resolver and `save`: the header save has
   // to parse with exactly what `trigger()` validated against, or the two could
   // disagree and `parse` would throw a raw ZodError into the save bar.
@@ -395,9 +360,15 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
         values.extraData.locationIndependent = locationIndependent;
       }
 
+      // Only send the user when it changed. The owner can be an admin from the
+      // admin project, and the API rejects a userId outside this project.
+      if (existingData && values.userId === existingData.userId) {
+        delete values.userId;
+      }
+
       return values;
     },
-    [extraData]
+    [extraData, existingData]
   );
 
   function onSubmit(values: FormType) {
@@ -720,6 +691,39 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
           className="lg:w-3/3 grid grid-cols-2 lg:auto-rows-fit gap-10">
           <FormField
             control={form.control}
+            name="userId"
+            render={({ field }) => (
+              <FormItem className="col-span-full md:col-span-2">
+                <FormLabel>Indiener</FormLabel>
+                <ResourceSubmitterField
+                  projectId={project as string}
+                  value={field.value || undefined}
+                  onChange={(userId) =>
+                    form.setValue('userId', userId, {
+                      shouldDirty: true,
+                      shouldTouch: true,
+                    })
+                  }
+                  isNew={!id}
+                  originalUser={
+                    existingData?.user?.id
+                      ? existingData.user
+                      : existingData?.userId
+                        ? { id: existingData.userId }
+                        : null
+                  }
+                />
+                <FormDescription>
+                  Kwam deze inzending op papier, per telefoon of op een
+                  bijeenkomst binnen? Kies dan de persoon namens wie je haar
+                  invoert, zodat de inzending op diens naam komt te staan.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
             name="title"
             render={({ field }) => (
               <FormItem className="col-span-full lg:col-span-1">
@@ -1007,76 +1011,6 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
               </FormItem>
             )}
           />
-          <FormField
-            control={form.control}
-            name="userId"
-            render={({ field }) => (
-              <FormItem className="col-span-full lg:col-span-1">
-                <FormLabel>
-                  ID van de gebruiker die aan deze resource is gekoppeld
-                  (optioneel)
-                </FormLabel>
-                <FormControl>
-                  <Input
-                    placeholder="1"
-                    {...field}
-                    onChange={(e) => {
-                      field.onChange(e);
-                      const value = parseInt(e.target.value);
-                      setPendingUserId(value || null);
-                    }}
-                  />
-                </FormControl>
-                {existingData?.user && (
-                  <FormDescription className="mt-2 flex flex-wrap items-baseline gap-x-1 rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-base">
-                    <span className="font-medium text-gray-500">
-                      Huidige gebruiker:
-                    </span>
-                    <span className="font-semibold text-gray-900">
-                      {existingData.user.displayName ||
-                        existingData.user.name ||
-                        'Onbekend'}
-                    </span>
-                    {existingData.user.email && (
-                      <span className="text-gray-600">
-                        ({existingData.user.email})
-                      </span>
-                    )}
-                  </FormDescription>
-                )}
-                {isLoadingTargetUser && (
-                  <FormDescription className="text-sm text-gray-500">
-                    Gebruiker zoeken...
-                  </FormDescription>
-                )}
-                {targetUser && !isLoadingTargetUser && (
-                  <FormDescription className="mt-2 flex flex-wrap items-baseline gap-x-1 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-base">
-                    <span className="font-medium text-blue-500">
-                      Nieuwe gebruiker:
-                    </span>
-                    <span className="font-semibold text-blue-900">
-                      {targetUser.displayName || targetUser.name || 'Onbekend'}
-                    </span>
-                    {targetUser.email && (
-                      <span className="text-blue-700">
-                        ({targetUser.email})
-                      </span>
-                    )}
-                  </FormDescription>
-                )}
-                {pendingUserId &&
-                  !isLoadingTargetUser &&
-                  !targetUser &&
-                  pendingUserId !== existingData?.userId && (
-                    <FormDescription className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-base font-semibold text-red-700">
-                      Gebruiker niet gevonden
-                    </FormDescription>
-                  )}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
           {/* <FormField
             control={form.control}
             name="budgetMin"
