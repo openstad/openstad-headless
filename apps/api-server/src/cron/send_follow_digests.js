@@ -5,6 +5,15 @@
 const { Op } = require('sequelize');
 const UseLock = require('../lib/use-lock');
 
+// Status only: skip the model's validate hooks, which expect a full row
+// (bulk update builds an empty instance for them).
+function setStatus(db, ids, status) {
+  return db.Notification.update(
+    { status },
+    { where: { id: ids }, validate: false, hooks: false }
+  );
+}
+
 function groupByRecipient(held) {
   const groups = new Map();
   for (const notification of held) {
@@ -77,10 +86,7 @@ async function sendDigest(db, follows, notifications, now) {
     follows.wantsNotification(user, n.type)
   );
   if (!wanted.length) {
-    await db.Notification.update(
-      { status: 'cancelled' },
-      { where: { id: ids } }
-    );
+    await setStatus(db, ids, 'cancelled');
     return 'cancelled';
   }
 
@@ -108,10 +114,7 @@ async function sendDigest(db, follows, notifications, now) {
   }
   const items = digestItems(wanted, resourcesById, urlsById);
   if (!items.length) {
-    await db.Notification.update(
-      { status: 'cancelled' },
-      { where: { id: ids } }
-    );
+    await setStatus(db, ids, 'cancelled');
     return 'cancelled';
   }
 
@@ -134,14 +137,14 @@ async function sendDigest(db, follows, notifications, now) {
       }
     );
     await message.send();
-    await db.Notification.update({ status: 'sent' }, { where: { id: ids } });
+    await setStatus(db, ids, 'sent');
     return 'sent';
   } catch (err) {
     console.error(
       `[cron] send_follow_digests: digest to ${to} (project ${projectId}) failed:`,
       err
     );
-    await db.Notification.update({ status: 'failed' }, { where: { id: ids } });
+    await setStatus(db, ids, 'failed');
     return 'failed';
   }
 }

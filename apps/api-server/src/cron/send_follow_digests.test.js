@@ -34,8 +34,10 @@ const notification = (id, to, type, data) => ({
 
 db.Notification.findAll = async () => held;
 db.Notification.max = async (field, { where }) => lastSent[where.to] ?? null;
-db.Notification.update = async (values, { where }) => {
-  statusUpdates.push([values.status, where.id]);
+db.Notification.update = async (values, options) => {
+  // a bulk update must not run the row hooks (they need a full notification)
+  expect(options).toMatchObject({ validate: false, hooks: false });
+  statusUpdates.push([values.status, options.where.id]);
 };
 db.User.unscoped = () => ({ findOne: async ({ where }) => user(where.id) });
 db.Resource.unscoped = () => ({
@@ -130,6 +132,18 @@ describe('send_follow_digests', () => {
     expect(messages).toHaveLength(1);
     expect(messages[0].data.count).toBe(1);
     expect(statusUpdates).toContainEqual(['cancelled', [3]]);
+  });
+
+  it('marks the held notifications failed when sending fails', async () => {
+    held = held.slice(2);
+    db.NotificationMessage.create.mockImplementationOnce(async () => ({
+      send: async () => {
+        throw new Error('smtp down');
+      },
+    }));
+    const results = await sendFollowDigests({ db, now: NOW });
+    expect(results).toEqual(['failed']);
+    expect(statusUpdates).toEqual([['failed', [3]]]);
   });
 
   it('keeps the earliest previous status when a status changes twice', () => {
