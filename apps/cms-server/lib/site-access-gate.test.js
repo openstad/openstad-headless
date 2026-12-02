@@ -112,6 +112,12 @@ describe('safeReturnPath', () => {
     expect(safeReturnPath('javascript:alert(1)', '/')).toBe('/');
   });
 
+  it('falls back when dot segments collapse into a protocol-relative url', () => {
+    expect(safeReturnPath('/.//evil.com', '/')).toBe('/');
+    expect(safeReturnPath('/a/..//evil.com', '/')).toBe('/');
+    expect(safeReturnPath('/./\\evil.com', '/')).toBe('/');
+  });
+
   it('falls back for empty or non-string input', () => {
     expect(safeReturnPath('', '/home')).toBe('/home');
     expect(safeReturnPath(undefined, '/home')).toBe('/home');

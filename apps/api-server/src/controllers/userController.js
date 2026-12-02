@@ -17,7 +17,7 @@ const authSettings = require('../util/auth-settings');
 const hasRole = require('../lib/sequelize-authorization/lib/hasRole');
 const { applyUserSearchFilter } = require('../lib/user-search-filter');
 const { dedupeUsersByIdentity } = require('../services/userDeduplication');
-const { computeUnsubscribeHash } = require('../services/userUnsubscribe');
+const { isValidUnsubscribeHash } = require('../services/userUnsubscribe');
 
 // Whitelist the writable user fields off req.body (role only if caller has it).
 const filterBody = (req, res, next) => {
@@ -212,9 +212,7 @@ async function unsubscribe(req, res, next) {
     if (!process.env.USER_ID_SALT)
       return next(new Error('Users: unsubscribe is not configured'));
 
-    const hashedUserId = computeUnsubscribeHash(userId, projectId);
-
-    if (hashedUserId !== userHash)
+    if (!isValidUnsubscribeHash(userId, projectId, userHash))
       return next(new Error('Users: invalid unsubscribe link'));
 
     user.emailNotificationConsent = false;
