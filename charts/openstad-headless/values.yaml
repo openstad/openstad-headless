@@ -217,6 +217,9 @@ admin:
       initialDelaySeconds: 30
       periodSeconds: 60
 auth:
+  # Enables the OAuth implicit grant (response_type=token) on the auth-server (AUTH_ALLOW_IMPLICIT_GRANT).
+  # Off by default: it puts a 24h bearer token in the redirect URL and no platform component uses it.
+  allowImplicitGrant: false
   label: openstad-auth-service
   name: auth
   # Subdomain for the service:

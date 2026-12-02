@@ -72,7 +72,12 @@ exports.issueImplicitToken = (client, user, ares, done) => {
     .catch((err) => done(err));
 };
 
-server.grant(oauth2orize.grant.token(exports.issueImplicitToken));
+// The implicit grant (response_type=token) puts a long-lived bearer token in the
+// redirect URL and nothing in the platform uses it, so it is opt-in.
+if (process.env.AUTH_ALLOW_IMPLICIT_GRANT === 'true') {
+  server.grant(oauth2orize.grant.token(exports.issueImplicitToken));
+}
+exports.server = server;
 
 /**
  * Exchange authorization codes for access tokens.
