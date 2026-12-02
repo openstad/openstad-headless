@@ -104,6 +104,11 @@ module.exports = {
               code: loginToken.value,
             });
             if (result.ok) {
+              // issue a fresh session id so a pre-set (fixated) id never
+              // becomes an authenticated session
+              await new Promise((resolve, reject) =>
+                req.session.regenerate((err) => (err ? reject(err) : resolve()))
+              );
               req.session.openstadLoginToken = result.jwt;
               req.session.openStadlastJWTCheck = 0;
               console.log(
