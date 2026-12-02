@@ -290,3 +290,51 @@ describe('default templates: followed - …', () => {
     }
   );
 });
+
+describe('default template: followed - digest', () => {
+  it('lists each idea once with its news', async () => {
+    const template = extractTemplate('followed - digest');
+    const env = new nunjucks.Environment(null, { autoescape: true });
+    const data = {
+      project: { name: 'Wijkbudget' },
+      user: { name: 'Sam' },
+      count: 4,
+      unsubscribeUrl: 'https://api.example/unsubscribe',
+      items: [
+        {
+          resource: { id: 1, title: 'Bankjes in het park' },
+          redirectUrl: 'https://wijk.example/plan/1',
+          isNew: false,
+          comments: [
+            { userName: 'Kim', description: 'Mooi' },
+            { userName: '', description: 'Eens' },
+          ],
+          status: { previous: 'Open', current: 'Uitgevoerd' },
+        },
+        {
+          resource: { id: 2, title: 'Moestuin' },
+          redirectUrl: '',
+          isNew: true,
+          comments: [],
+          status: null,
+        },
+      ],
+    };
+    const subject = env.renderString(template.subject, data);
+    const result = await mjml2html(env.renderString(template.body, data));
+    expect(result.errors).toEqual([]);
+    expect(subject).toBe('4 berichten over wat je volgt op Wijkbudget');
+    for (const text of [
+      'Bankjes in het park',
+      '2 nieuwe reacties',
+      'Kim: Mooi',
+      'Iemand: Eens',
+      'Uitgevoerd',
+      'Moestuin',
+      'Nieuwe inzending in een thema',
+      'https://wijk.example/plan/1',
+    ]) {
+      expect(result.html).toContain(text);
+    }
+  });
+});

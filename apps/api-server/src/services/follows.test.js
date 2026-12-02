@@ -42,6 +42,10 @@ db.Resource.unscoped = () => ({ findOne: async () => resource });
 db.Project.scope = () => ({
   findByPk: async () => ({ id: 1, url: 'wijk.example', emailConfig: {} }),
 });
+let mailsToday = 0;
+let waiting = 0;
+db.Notification.count = async ({ where }) =>
+  where.status === 'digest' ? waiting : mailsToday;
 db.Notification.create = async (data) => {
   sent.push(data);
   return data;
@@ -58,6 +62,8 @@ const user = (id, extra = {}) => ({
 
 beforeEach(() => {
   sent = [];
+  mailsToday = 0;
+  waiting = 0;
   resource = {
     id: 10,
     projectId: 1,
@@ -83,16 +89,15 @@ beforeEach(() => {
 const recipients = () => sent.map((n) => n.data.userId).sort();
 
 describe('follower notifications', () => {
-  it('a new resource goes to project and tag followers who want it, not to the author', async () => {
+  it('a new resource goes to theme followers who want it, not to the author', async () => {
     follows = [
-      { projectId: 1, userId: 1, targetType: 'project', targetId: 1 },
-      { projectId: 1, userId: 2, targetType: 'project', targetId: 1 },
+      { projectId: 1, userId: 1, targetType: 'tag', targetId: 5 },
       { projectId: 1, userId: 2, targetType: 'tag', targetId: 5 },
       { projectId: 1, userId: 3, targetType: 'tag', targetId: 5 },
-      { projectId: 1, userId: 4, targetType: 'project', targetId: 1 },
-      { projectId: 1, userId: 5, targetType: 'project', targetId: 1 },
-      { projectId: 1, userId: 6, targetType: 'project', targetId: 1 },
-      { projectId: 1, userId: 3, targetType: 'tag', targetId: 99 },
+      { projectId: 1, userId: 4, targetType: 'tag', targetId: 5 },
+      { projectId: 1, userId: 5, targetType: 'tag', targetId: 5 },
+      { projectId: 1, userId: 6, targetType: 'tag', targetId: 5 },
+      { projectId: 1, userId: 7, targetType: 'tag', targetId: 99 },
     ];
     await notifyFollowersOfNewResource({ projectId: 1, resourceId: 10 });
     expect(recipients()).toEqual([2, 3]);
@@ -103,7 +108,7 @@ describe('follower notifications', () => {
   });
 
   it('does nothing for an unpublished or hidden resource', async () => {
-    follows = [{ projectId: 1, userId: 2, targetType: 'project', targetId: 1 }];
+    follows = [{ projectId: 1, userId: 2, targetType: 'tag', targetId: 5 }];
     resource.publishDate = null;
     await notifyFollowersOfNewResource({ projectId: 1, resourceId: 10 });
     resource.publishDate = new Date();
@@ -158,5 +163,38 @@ describe('follower notifications', () => {
     ).toBe(false);
     expect(statusesChanged([{ id: 1 }], [{ id: 2 }])).toBe(true);
     expect(statusesChanged([], [{ id: 2 }])).toBe(true);
+  });
+
+  describe('at most 5 direct follow mails per day', () => {
+    beforeEach(() => {
+      follows = [
+        { projectId: 1, userId: 2, targetType: 'resource', targetId: 10 },
+      ];
+    });
+    const comment = () =>
+      notifyFollowersOfComment({
+        projectId: 1,
+        resourceId: 10,
+        comment: { description: 'x' },
+      });
+
+    it('sends directly while fewer than 5 went out today', async () => {
+      mailsToday = 4;
+      await comment();
+      expect(sent[0].status).toBeUndefined();
+    });
+
+    it('holds the 6th for the digest', async () => {
+      mailsToday = 5;
+      await comment();
+      expect(sent[0].status).toBe('digest');
+    });
+
+    it('keeps holding while earlier mails are still waiting, even after midnight', async () => {
+      mailsToday = 0;
+      waiting = 2;
+      await comment();
+      expect(sent[0].status).toBe('digest');
+    });
   });
 });

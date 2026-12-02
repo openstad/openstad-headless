@@ -133,7 +133,7 @@ export const CoreWidgetDefinitions: Record<string, WidgetDefinitionEntry> = {
   follow: {
     name: 'Volgen',
     description:
-      'Laat deelnemers een project, thema of inzending volgen en e-mails ontvangen bij nieuws.',
+      'Laat deelnemers een inzending of thema volgen en e-mails ontvangen bij nieuws.',
     image: '/widget_preview/account_preview.png',
   },
   activity: {

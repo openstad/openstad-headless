@@ -17,7 +17,7 @@ module.exports = {
         allowNull: false,
       },
       targetType: {
-        type: Sequelize.ENUM('project', 'resource', 'tag'),
+        type: Sequelize.ENUM('resource', 'tag'),
         allowNull: false,
       },
       targetId: {

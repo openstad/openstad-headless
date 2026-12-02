@@ -5,7 +5,7 @@ import { SaveState, SaveStatus, errorMessageOf, idle } from './save-status';
 
 type Follow = {
   id: number;
-  targetType: 'project' | 'resource' | 'tag';
+  targetType: 'resource' | 'tag';
   targetId: number;
   target: { id: number; name?: string; title?: string } | null;
 };
@@ -20,7 +20,6 @@ type Props = {
 };
 
 const TYPE_LABELS: Record<Follow['targetType'], string> = {
-  project: 'Project',
   resource: 'Inzending',
   tag: 'Thema',
 };

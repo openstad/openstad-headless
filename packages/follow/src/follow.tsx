@@ -10,7 +10,8 @@ import React, { useState } from 'react';
 
 import './follow.css';
 
-export type FollowTargetType = 'project' | 'resource' | 'tag';
+// Following a whole project is deliberately not offered.
+export type FollowTargetType = 'resource' | 'tag';
 
 export type FollowProps = {
   targetType?: FollowTargetType;
@@ -36,7 +37,6 @@ function resolveTargetId(
   targetType: FollowTargetType,
   props: FollowWidgetProps
 ): number | undefined {
-  if (targetType === 'project') return Number(props.projectId) || undefined;
   if (targetType === 'tag') return Number(props.tagId) || undefined;
   return (
     getResourceId({
@@ -79,7 +79,6 @@ function Follow({
     follow:
       followLabel ||
       {
-        project: 'Volg dit project',
         resource: 'Volg deze inzending',
         tag: 'Volg dit thema',
       }[targetType],

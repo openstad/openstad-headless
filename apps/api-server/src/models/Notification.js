@@ -308,6 +308,8 @@ module.exports = (db, sequelize, DataTypes) => {
         },
 
         afterCreate: async function (instance, options) {
+          // held for a bundled mail; cron/send_follow_digests.js sends it
+          if (instance.status === 'digest') return;
           const delivery = deliverNotification(instance);
           if (!options?.sendInBackground) await delivery;
         },

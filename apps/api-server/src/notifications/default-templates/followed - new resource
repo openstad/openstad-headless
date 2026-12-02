@@ -18,7 +18,7 @@
         <mj-text><h1 style="font-size:22px;font-weight:bold;line-height:1.3;margin:0">Er is een nieuwe inzending geplaatst</h1></mj-text>
         <mj-divider />
         <mj-text>Beste {{ user.name or 'deelnemer' }},</mj-text>
-        <mj-text>Er is een nieuwe inzending geplaatst {% if followTargetType == 'tag' %}in een thema{% else %}in een project{% endif %} dat je volgt.</mj-text>
+        <mj-text>Er is een nieuwe inzending geplaatst in een thema dat je volgt.</mj-text>
         <mj-text font-weight="bold" padding-bottom="0">{{ resource.title }}</mj-text>
         {% if resource.summary %}
         <mj-text>{{ resource.summary }}</mj-text>

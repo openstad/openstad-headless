@@ -130,14 +130,8 @@ describe('follow routes', () => {
     }
   });
 
-  it('follows a project, a published resource and a tag', async () => {
+  it('follows a published resource and a tag', async () => {
     const app = createApp(member);
-    const project = await request(app)
-      .post('/project/1/follow')
-      .send({ targetType: 'project', targetId: 1 });
-    expect(project.status).toBe(201);
-    expect(project.body.target).toEqual({ id: 1, name: 'Wijkbudget' });
-
     const resource = await request(app)
       .post('/project/1/follow')
       .send({ targetType: 'resource', targetId: '10' });
@@ -151,7 +145,6 @@ describe('follow routes', () => {
     expect(tag.body.target.name).toBe('Groen');
 
     expect(rows.map((r) => [r.userId, r.projectId, r.targetType])).toEqual([
-      [3, 1, 'project'],
       [3, 1, 'resource'],
       [3, 1, 'tag'],
     ]);
@@ -174,7 +167,8 @@ describe('follow routes', () => {
     const cases = [
       [{ targetType: 'user', targetId: 1 }, 400],
       [{ targetType: 'resource', targetId: 'x' }, 400],
-      [{ targetType: 'project', targetId: 2 }, 404],
+      // following a whole project is not offered
+      [{ targetType: 'project', targetId: 1 }, 400],
       [{ targetType: 'resource', targetId: 20 }, 404],
       [{ targetType: 'resource', targetId: 11 }, 404],
       [{ targetType: 'tag', targetId: 6 }, 404],

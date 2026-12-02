@@ -453,6 +453,7 @@ type Props = {
     | 'followed - new resource'
     | 'followed - new comment'
     | 'followed - status change'
+    | 'followed - digest'
     | (string & {});
   typeLabel?: string;
   engine?: 'email' | 'sms';
@@ -486,11 +487,13 @@ const notificationTypes: Record<string, string> = {
   'new modbreak - user feedback':
     'Officiële reactie geplaatst - Notificatie naar de gebruiker',
   'followed - new resource':
-    'Nieuwe inzending in een gevolgd project of thema - Notificatie naar volgers',
+    'Nieuwe inzending in een gevolgd thema - Notificatie naar volgers',
   'followed - new comment':
     'Nieuwe reactie op een gevolgde inzending - Notificatie naar volgers',
   'followed - status change':
     'Statuswijziging van een gevolgde inzending - Notificatie naar volgers',
+  'followed - digest':
+    'Gebundelde berichten over wat iemand volgt (na 5 e-mails per dag) - Notificatie naar volgers',
 };
 
 const formSchema = z.object({

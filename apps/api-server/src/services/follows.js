@@ -1,9 +1,18 @@
 // Follows: looking up what is followed, and mailing the followers.
 //
+// Ideas (resources) and themes (tags) can be followed; a whole project cannot,
+// that would mail every participant about every new idea.
+//
 // Mails only go to people who clicked 'volgen' themselves; nobody is made a
 // follower automatically. Each recipient's notification preferences decide
 // whether the mail is actually sent.
+//
+// Volume: the first FOLLOW_MAILS_DIRECT_PER_DAY follow mails per person per
+// day go out directly. After that they are held (status 'digest') and
+// cron/send_follow_digests.js bundles them into one mail, at most once per
+// FOLLOW_DIGEST_INTERVAL_MS per person.
 const { Op } = require('sequelize');
+const moment = require('moment-timezone');
 const db = require('../db');
 const { wantsNotification } = require('./notification-preferences');
 const { detailUrlsFor, absoluteUrl } = require('./resource-detail-urls');
@@ -15,6 +24,17 @@ const {
 const FOLLOWED_NEW_RESOURCE = 'followed - new resource';
 const FOLLOWED_NEW_COMMENT = 'followed - new comment';
 const FOLLOWED_STATUS_CHANGE = 'followed - status change';
+const FOLLOWED_DIGEST = 'followed - digest';
+const FOLLOWED_TYPES = [
+  FOLLOWED_NEW_RESOURCE,
+  FOLLOWED_NEW_COMMENT,
+  FOLLOWED_STATUS_CHANGE,
+];
+
+const FOLLOW_MAILS_DIRECT_PER_DAY = 5;
+const FOLLOW_DIGEST_INTERVAL_MS = 2 * 60 * 60 * 1000;
+const FOLLOW_DAY_TIMEZONE = 'Europe/Amsterdam';
+const HELD_FOR_DIGEST = 'digest';
 
 const VISIBLE_ROLES = [null, 'all', 'anonymous', 'member'];
 
@@ -26,10 +46,6 @@ function isVisibleToMembers(resource) {
     !resource.isSpam &&
     VISIBLE_ROLES.includes(resource.viewableByRole ?? null)
   );
-}
-
-function describeProject(project) {
-  return project ? { id: project.id, name: project.name } : null;
 }
 
 function describeResource(resource) {
@@ -57,12 +73,6 @@ const RESOURCE_ATTRIBUTES = [
  * project or the user may not see it.
  */
 async function findFollowTarget({ projectId, user, targetType, targetId }) {
-  if (targetType === 'project') {
-    if (targetId !== Number(projectId)) return null;
-    return describeProject(
-      await db.Project.findByPk(projectId, { attributes: ['id', 'name'] })
-    );
-  }
   if (targetType === 'resource') {
     const resource = await db.Resource.unscoped().findOne({
       where: { id: targetId, projectId },
@@ -91,13 +101,6 @@ async function loadFollowTargets(projectId, follows) {
   const idsOf = (type) =>
     follows.filter((f) => f.targetType === type).map((f) => f.targetId);
   const targets = new Map();
-
-  if (idsOf('project').length) {
-    const project = await db.Project.findByPk(projectId, {
-      attributes: ['id', 'name'],
-    });
-    if (project) targets.set(`project:${project.id}`, describeProject(project));
-  }
 
   const resourceIds = idsOf('resource');
   if (resourceIds.length) {
@@ -192,13 +195,42 @@ async function resourceUrl(project, resourceId) {
   );
 }
 
+function startOfToday(now = new Date()) {
+  return moment(now).tz(FOLLOW_DAY_TIMEZONE).startOf('day').toDate();
+}
+
+/**
+ * Send now, or hold for the next digest: held when this person already got
+ * FOLLOW_MAILS_DIRECT_PER_DAY follow mails today, or when earlier mails are
+ * still waiting (so the order stays right).
+ */
+async function shouldHoldForDigest({ projectId, to, now = new Date() }) {
+  const waiting = await db.Notification.count({
+    where: { projectId, to, type: FOLLOWED_TYPES, status: HELD_FOR_DIGEST },
+  });
+  if (waiting > 0) return true;
+  const sentToday = await db.Notification.count({
+    where: {
+      projectId,
+      to,
+      type: FOLLOWED_TYPES,
+      status: { [Op.ne]: HELD_FOR_DIGEST },
+      createdAt: { [Op.gte]: startOfToday(now) },
+    },
+  });
+  return sentToday >= FOLLOW_MAILS_DIRECT_PER_DAY;
+}
+
 async function sendToFollowers({ projectId, recipients, type, data }) {
   for (const { user, follow } of recipients) {
     try {
+      const hold = await shouldHoldForDigest({ projectId, to: user.email });
       await db.Notification.create({
         type,
         projectId,
         to: user.email,
+        // a held notification is not delivered on create (see Notification)
+        ...(hold ? { status: HELD_FOR_DIGEST } : {}),
         data: {
           ...data,
           userId: user.id,
@@ -230,20 +262,16 @@ async function loadResource(projectId, resourceId) {
 }
 
 /**
- * A resource was published: mail the followers of the project and of its
- * tags.
+ * A resource was published: mail the followers of its tags (themes).
  */
 async function notifyFollowersOfNewResource({ projectId, resourceId }) {
   try {
     const resource = await loadResource(projectId, resourceId);
     if (!isVisibleToMembers(resource)) return;
-    const targets = [
-      { targetType: 'project', targetId: Number(projectId) },
-      ...(resource.tags || []).map((tag) => ({
-        targetType: 'tag',
-        targetId: tag.id,
-      })),
-    ];
+    const targets = (resource.tags || []).map((tag) => ({
+      targetType: 'tag',
+      targetId: tag.id,
+    }));
     const recipients = await resolveFollowers({
       projectId,
       targets,
@@ -365,6 +393,14 @@ function statusesChanged(previous, current) {
 }
 
 module.exports = {
+  FOLLOWED_DIGEST,
+  FOLLOWED_TYPES,
+  FOLLOW_MAILS_DIRECT_PER_DAY,
+  FOLLOW_DIGEST_INTERVAL_MS,
+  HELD_FOR_DIGEST,
+  shouldHoldForDigest,
+  resourceUrl,
+  loadProject,
   FOLLOWED_NEW_RESOURCE,
   FOLLOWED_NEW_COMMENT,
   FOLLOWED_STATUS_CHANGE,

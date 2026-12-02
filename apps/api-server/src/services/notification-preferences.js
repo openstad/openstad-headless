@@ -53,11 +53,11 @@ const NOTIFICATION_PREFERENCE_GROUPS = [
     key: 'following',
     label: 'Wat ik volg',
     description:
-      "Berichten over projecten, thema's en inzendingen die je volgt.",
+      "Berichten over inzendingen en thema's die je volgt. Na 5 e-mails op een dag bundelen we ze in één e-mail per 2 uur.",
     items: [
       {
         key: 'followedNewResource',
-        label: 'Nieuwe inzending in een project of thema dat ik volg',
+        label: 'Nieuwe inzending in een thema dat ik volg',
         types: ['followed - new resource'],
       },
       {

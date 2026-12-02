@@ -1,8 +1,9 @@
-// A participant follows a project, a resource or a tag within one project.
+// A participant follows a resource (idea) or a tag (theme) within one
+// project. Following a whole project is deliberately not possible.
 // Following is what puts someone on the recipient list of the 'followed - …'
 // notifications; whether a mail is actually sent is decided per user by
 // services/notification-preferences.js.
-const FOLLOW_TARGET_TYPES = ['project', 'resource', 'tag'];
+const FOLLOW_TARGET_TYPES = ['resource', 'tag'];
 
 module.exports = function (db, sequelize, DataTypes) {
   const Follow = sequelize.define(

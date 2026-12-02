@@ -28,6 +28,7 @@ export default function ProjectNotifications() {
     { type: 'followed - new resource', label: '' },
     { type: 'followed - new comment', label: '' },
     { type: 'followed - status change', label: '' },
+    { type: 'followed - digest', label: '' },
   ];
 
   const { capabilities } = usePluginCapabilities();

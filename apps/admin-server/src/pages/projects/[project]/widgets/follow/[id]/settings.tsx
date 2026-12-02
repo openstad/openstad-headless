@@ -31,7 +31,7 @@ import {
 } from '../../../../../../components/ui/select';
 
 const formSchema = z.object({
-  targetType: z.enum(['project', 'resource', 'tag']),
+  targetType: z.enum(['resource', 'tag']),
   resourceId: z.string().optional(),
   tagId: z.string().optional(),
   followLabel: z.string().optional(),
@@ -49,8 +49,7 @@ const textFields: Array<{
   {
     name: 'followLabel',
     label: 'Tekst op de knop',
-    description:
-      'Laat leeg voor "Volg dit project", "Volg deze inzending" of "Volg dit thema".',
+    description: 'Laat leeg voor "Volg deze inzending" of "Volg dit thema".',
   },
   {
     name: 'followingLabel',
@@ -129,14 +128,15 @@ export default function FollowSettings(
                 </FormControl>
                 <SelectContent>
                   <SelectItem value="resource">Een inzending</SelectItem>
-                  <SelectItem value="project">Dit project</SelectItem>
                   <SelectItem value="tag">Een thema (tag)</SelectItem>
                 </SelectContent>
               </Select>
               <FormDescription>
-                Volgers krijgen een e-mail bij nieuwe inzendingen (project en
-                thema), nieuwe reacties en statuswijzigingen (inzending). Zelf
-                kiezen ze in de accountgegevens-widget welke e-mails ze willen
+                Volgers krijgen een e-mail bij nieuwe reacties en
+                statuswijzigingen (inzending) of nieuwe inzendingen (thema). Na
+                5 e-mails op een dag worden de berichten gebundeld tot één
+                e-mail per 2 uur. Een heel project volgen kan niet. Deelnemers
+                kiezen in de accountgegevens-widget welke e-mails ze willen
                 ontvangen.
               </FormDescription>
               <FormMessage />
