@@ -192,6 +192,12 @@ const formSchema = z.object({
   videoSubtitle: z.boolean().optional(),
   videoLang: z.string().optional(),
   videoLoop: z.boolean().optional(),
+  beforeImage: z.string().optional(),
+  beforeImageAlt: z.string().optional(),
+  beforeLabel: z.string().optional(),
+  afterImage: z.string().optional(),
+  afterImageAlt: z.string().optional(),
+  afterLabel: z.string().optional(),
   numberingStyle: z.string().optional(),
   images: z
     .array(
@@ -251,6 +257,9 @@ const matrixList: {
 
 const incompleteScaleStepsMessage =
   'De stappen zijn niet compleet: elke stap heeft een tekst of een afbeelding nodig, en bij een afbeelding is een alternatieve tekst verplicht.';
+
+const incompleteBeforeAfterMessage =
+  'Voeg bij een voor/na-vergelijking twee afbeeldingen toe, elk met een alternatieve tekst.';
 
 export default function WidgetEnqueteItems(
   props: EnqueteWidgetProps & EditFieldProps<EnqueteWidgetProps>
@@ -352,8 +361,39 @@ export default function WidgetEnqueteItems(
     return hasScaleStepError;
   }
 
+  function hasInvalidBeforeAfter(values: FormData, notify = true): boolean {
+    if (values.questionType !== 'beforeAfter') return false;
+
+    const required: Array<[Path<FormData>, string | undefined, string]> = [
+      ['beforeImage', values.beforeImage, 'Upload een afbeelding.'],
+      [
+        'beforeImageAlt',
+        values.beforeImageAlt,
+        'Vul een alternatieve tekst in.',
+      ],
+      ['afterImage', values.afterImage, 'Upload een afbeelding.'],
+      ['afterImageAlt', values.afterImageAlt, 'Vul een alternatieve tekst in.'],
+    ];
+
+    let invalid = false;
+    required.forEach(([name, value, message]) => {
+      if (value && value.trim()) {
+        form.clearErrors(name);
+        return;
+      }
+      form.setError(name, { type: 'custom', message });
+      invalid = true;
+    });
+
+    if (invalid && notify) {
+      toast.error(incompleteBeforeAfterMessage);
+    }
+
+    return invalid;
+  }
+
   async function onSubmit(values: FormData) {
-    if (hasInvalidScaleSteps(values)) {
+    if (hasInvalidScaleSteps(values) || hasInvalidBeforeAfter(values)) {
       return;
     }
 
@@ -444,6 +484,12 @@ export default function WidgetEnqueteItems(
             videoLang: values.videoLang || '',
             numberingStyle: values.numberingStyle || 'none',
             videoLoop: values.videoLoop !== false,
+            beforeImage: values.beforeImage || '',
+            beforeImageAlt: values.beforeImageAlt || '',
+            beforeLabel: values.beforeLabel || '',
+            afterImage: values.afterImage || '',
+            afterImageAlt: values.afterImageAlt || '',
+            afterLabel: values.afterLabel || '',
             images: values?.images || [],
             // Keeping these for backwards compatibility
             image1: values.image1 || '',
@@ -602,6 +648,12 @@ export default function WidgetEnqueteItems(
     videoSubtitle: false,
     videoLang: '',
     videoLoop: true,
+    beforeImage: '',
+    beforeImageAlt: '',
+    beforeLabel: '',
+    afterImage: '',
+    afterImageAlt: '',
+    afterLabel: '',
     images: [],
 
     // Keeping these for backwards compatibility
@@ -632,7 +684,12 @@ export default function WidgetEnqueteItems(
       if (hasInvalidScaleSteps(values, false)) {
         return incompleteScaleStepsMessage;
       }
-      return ['none', 'pagination', 'swipe'].includes(values.questionType || '')
+      if (hasInvalidBeforeAfter(values, false)) {
+        return incompleteBeforeAfterMessage;
+      }
+      return ['none', 'pagination', 'swipe', 'beforeAfter'].includes(
+        values.questionType || ''
+      )
         ? undefined
         : fieldKeyError(currentItems, selectedId, values.fieldKey);
     },
@@ -713,6 +770,12 @@ export default function WidgetEnqueteItems(
       videoSubtitle: item.videoSubtitle || false,
       videoLang: item.videoLang || '',
       videoLoop: item.videoLoop !== false,
+      beforeImage: item.beforeImage || '',
+      beforeImageAlt: item.beforeImageAlt || '',
+      beforeLabel: item.beforeLabel || '',
+      afterImage: item.afterImage || '',
+      afterImageAlt: item.afterImageAlt || '',
+      afterLabel: item.afterLabel || '',
       images,
 
       // Keeping these for backwards compatibility
@@ -1950,7 +2013,9 @@ export default function WidgetEnqueteItems(
                             </FormItem>
                           )}
                         />
-                        {form.watch('questionType') !== 'none' && (
+                        {!['none', 'beforeAfter'].includes(
+                          form.watch('questionType') || ''
+                        ) && (
                           <FormField
                             control={form.control}
                             name="fieldKey"
@@ -2070,6 +2135,9 @@ export default function WidgetEnqueteItems(
                               <SelectItem value="dilemma">Dilemma</SelectItem>
                               <SelectItem value="video">
                                 Video toelichting
+                              </SelectItem>
+                              <SelectItem value="beforeAfter">
+                                Voor/na-vergelijking
                               </SelectItem>
                             </SelectContent>
                           </Select>
@@ -2262,7 +2330,9 @@ export default function WidgetEnqueteItems(
                       </>
                     )}
 
-                    {form.watch('questionType') === 'none' && (
+                    {['none', 'beforeAfter'].includes(
+                      form.watch('questionType') || ''
+                    ) && (
                       <>
                         <FormField
                           control={form.control}
@@ -2598,6 +2668,79 @@ export default function WidgetEnqueteItems(
                         <hr />
                       </>
                     )}
+                    {form.watch('questionType') === 'beforeAfter' && (
+                      <>
+                        <FormDescription>
+                          Bezoekers schuiven met een balk over de twee
+                          afbeeldingen om de huidige situatie met het nieuwe
+                          ontwerp te vergelijken. Gebruik twee afbeeldingen met
+                          dezelfde verhouding en hetzelfde standpunt; met
+                          &apos;Bijsnijden&apos; kun je ze gelijk maken. Wil je
+                          een reactie vragen, voeg dan daarna een vraag toe.
+                        </FormDescription>
+                        {(
+                          [
+                            {
+                              prefix: 'before',
+                              heading: 'Voor: huidige situatie',
+                              placeholder: 'Huidige situatie',
+                            },
+                            {
+                              prefix: 'after',
+                              heading: 'Na: nieuw ontwerp',
+                              placeholder: 'Nieuw ontwerp',
+                            },
+                          ] as const
+                        ).map(({ prefix, heading, placeholder }) => (
+                          <div
+                            key={prefix}
+                            className="grid gap-y-4 border rounded-md p-4">
+                            <b>{heading}</b>
+                            <ImageUploader
+                              form={form}
+                              project={project as string}
+                              fieldName={`${prefix}Image`}
+                              imageLabel="Afbeelding"
+                              allowedTypes={['image/*']}
+                            />
+                            <FormField
+                              control={form.control}
+                              name={`${prefix}ImageAlt`}
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Alternatieve tekst</FormLabel>
+                                  <FormDescription>
+                                    Beschrijf wat er op de afbeelding te zien
+                                    is, voor bezoekers die de afbeelding niet
+                                    kunnen zien.
+                                  </FormDescription>
+                                  <FormControl>
+                                    <Input {...field} />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                            <FormField
+                              control={form.control}
+                              name={`${prefix}Label`}
+                              render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel>Label op de afbeelding</FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      {...field}
+                                      placeholder={placeholder}
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )}
+                            />
+                          </div>
+                        ))}
+                      </>
+                    )}
                     {form.watch('questionType') === 'video' && (
                       <>
                         <FormField
@@ -2845,6 +2988,7 @@ export default function WidgetEnqueteItems(
                       'scale',
                       'a-b-slider',
                       'video',
+                      'beforeAfter',
                     ].includes(form.watch('questionType') || '') && (
                       <FormField
                         control={form.control}
@@ -3433,7 +3577,7 @@ export default function WidgetEnqueteItems(
                       />
                     )}
 
-                    {!['pagination', 'none', 'video'].includes(
+                    {!['pagination', 'none', 'video', 'beforeAfter'].includes(
                       form.watch('questionType') || ''
                     ) &&
                       (isOnRandomizedPage(items, selectedItemId) ||
@@ -3731,7 +3875,8 @@ export default function WidgetEnqueteItems(
                           (!form.watch('fieldKey') || !isFieldKeyUnique) &&
                           form.watch('questionType') !== 'none' &&
                           form.watch('questionType') !== 'pagination' &&
-                          form.watch('questionType') !== 'swipe'
+                          form.watch('questionType') !== 'swipe' &&
+                          form.watch('questionType') !== 'beforeAfter'
                         }>
                         Voeg item toe aan lijst
                       </Button>
@@ -3739,7 +3884,8 @@ export default function WidgetEnqueteItems(
                   </div>
                   {(!form.watch('fieldKey') || !isFieldKeyUnique) &&
                     form.watch('questionType') !== 'pagination' &&
-                    form.watch('questionType') !== 'swipe' && (
+                    form.watch('questionType') !== 'swipe' &&
+                    form.watch('questionType') !== 'beforeAfter' && (
                       <FormMessage>
                         {!form.watch('fieldKey')
                           ? 'Key is verplicht'
