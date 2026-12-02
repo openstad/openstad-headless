@@ -26,6 +26,9 @@ const {
   getOnlyIds,
 } = require('../services/resourceTagsStatuses');
 const { collectStreets } = require('../lib/resource-streets');
+const {
+  stripServerManagedFields,
+} = require('../lib/strip-server-managed-fields');
 const { stripVisibilityScope } = require('../lib/resource-create-scope');
 const {
   isCrossProject,
@@ -459,7 +462,7 @@ function prepareCreateResourceData(req) {
   }
 
   return {
-    ...req.body,
+    ...stripServerManagedFields(req.body),
     projectId: req.params.projectId,
     userId,
     startDate: req.body.startDate || new Date(),
