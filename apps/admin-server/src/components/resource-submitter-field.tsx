@@ -23,6 +23,9 @@ type Props = {
   onChange: (userId: number | undefined) => void;
   // The user the saved resource belongs to, when editing.
   originalUser?: SubmitterUser | null;
+  // A new resource without a chosen user goes on the name of the logged in
+  // admin; an existing one without a user stays as it is.
+  isNew: boolean;
 };
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -76,6 +79,7 @@ export function ResourceSubmitterField({
   value,
   onChange,
   originalUser,
+  isNew,
 }: Props) {
   const session = useContext(SessionContext);
   const fieldId = useId();
@@ -173,6 +177,7 @@ export function ResourceSubmitterField({
   }
 
   async function createAndSelect() {
+    if (isCreating) return;
     const name = newName.trim();
     const email = newEmail.trim().toLowerCase();
     if (!name) return setCreateError('Vul een naam in.');
@@ -193,6 +198,12 @@ export function ResourceSubmitterField({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email }),
       });
+      if (res.status === 401) {
+        // The project does not allow new users, e.g. because it has ended.
+        return setCreateError(
+          'In dit project kunnen geen nieuwe gebruikers worden aangemaakt.'
+        );
+      }
       if (!res.ok) throw new Error('create failed');
       const user = await res.json();
       select({
@@ -203,7 +214,7 @@ export function ResourceSubmitterField({
       });
     } catch {
       setCreateError(
-        'Deze persoon kon niet worden toegevoegd. Probeer het opnieuw.'
+        'Deze persoon kon niet worden toegevoegd. Bestaat er al een gebruiker met dit e-mailadres? Zoek die dan op.'
       );
     } finally {
       setIsCreating(false);
@@ -229,7 +240,10 @@ export function ResourceSubmitterField({
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <Initials
-            user={shownUser || (value ? null : { id: 0, name: session.name })}
+            user={
+              shownUser ||
+              (value || !isNew ? null : { id: 0, name: session.name })
+            }
           />
           <div className="min-w-0">
             <p
@@ -239,14 +253,18 @@ export function ResourceSubmitterField({
                 ? shownUser
                   ? submitterName(shownUser)
                   : `Gebruiker ${value}`
-                : session.name
-                  ? `${session.name} (jij)`
-                  : 'Jij'}
+                : !isNew
+                  ? 'Geen indiener'
+                  : session.name
+                    ? `${session.name} (jij)`
+                    : 'Jij'}
             </p>
             <p className="truncate text-sm text-gray-600">
               {value
                 ? shownUser?.email || 'Geen e-mailadres bekend'
-                : 'De inzending komt op je eigen naam te staan.'}
+                : isNew
+                  ? 'De inzending komt op je eigen naam te staan.'
+                  : 'Deze inzending is aan niemand gekoppeld.'}
             </p>
           </div>
         </div>
@@ -289,7 +307,9 @@ export function ResourceSubmitterField({
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={onEnter(() => {
-                        if (results.length === 1) select(results[0]);
+                        // Results of an earlier term may still be shown.
+                        if (!isSearching && results.length === 1)
+                          select(results[0]);
                       })}
                     />
                   </div>

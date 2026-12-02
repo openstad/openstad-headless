@@ -360,9 +360,15 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
         values.extraData.locationIndependent = locationIndependent;
       }
 
+      // Only send the user when it changed. The owner can be an admin from the
+      // admin project, and the API rejects a userId outside this project.
+      if (existingData && values.userId === existingData.userId) {
+        delete values.userId;
+      }
+
       return values;
     },
-    [extraData]
+    [extraData, existingData]
   );
 
   function onSubmit(values: FormType) {
@@ -698,6 +704,7 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
                       shouldTouch: true,
                     })
                   }
+                  isNew={!id}
                   originalUser={
                     existingData?.user?.id
                       ? existingData.user
