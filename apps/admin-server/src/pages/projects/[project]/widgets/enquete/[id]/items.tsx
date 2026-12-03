@@ -36,6 +36,7 @@ import {
   applySelectedMatrixEdit,
   applySelectedOptionEdit,
   fieldKeyError,
+  keepPendingMatrixEntries,
   mergeSelectedItem,
 } from '@/lib/open-item-merge';
 import { generateId, withId } from '@/lib/widget-item-helpers';
@@ -493,7 +494,7 @@ export default function WidgetEnqueteItems(
     values: FormData,
     updatedMatrixOption: 'rows' | 'columns'
   ) {
-    if (matrixOption) {
+    if (matrixOption?.type === updatedMatrixOption) {
       setMatrixOptions((currentMatrix) =>
         applySelectedMatrixEdit(
           currentMatrix,
@@ -529,16 +530,23 @@ export default function WidgetEnqueteItems(
         text: newText,
       };
 
-      setMatrixOptions((currentMatrix) => ({
-        rows:
-          updatedMatrixOption === 'rows'
-            ? [...currentMatrix.rows, newMatrixOption]
-            : currentMatrix.rows,
-        columns:
-          updatedMatrixOption === 'columns'
-            ? [...currentMatrix.columns, newMatrixOption]
-            : currentMatrix.columns,
-      }));
+      setMatrixOptions((currentMatrix) => {
+        const editedMatrix = applySelectedMatrixEdit(
+          currentMatrix,
+          matrixOption,
+          values.matrix
+        );
+        return {
+          rows:
+            updatedMatrixOption === 'rows'
+              ? [...editedMatrix.rows, newMatrixOption]
+              : editedMatrix.rows,
+          columns:
+            updatedMatrixOption === 'columns'
+              ? [...editedMatrix.columns, newMatrixOption]
+              : editedMatrix.columns,
+        };
+      });
     }
   }
 
@@ -750,7 +758,11 @@ export default function WidgetEnqueteItems(
   useEffect(() => {
     form.reset({
       ...form.getValues(),
-      matrix: matrixOptions,
+      matrix: keepPendingMatrixEntries(
+        matrixOptions,
+        form.getValues('matrix'),
+        matrixOption?.type
+      ),
     });
   }, [matrixOption, form, matrixOptions]);
 
@@ -816,7 +828,14 @@ export default function WidgetEnqueteItems(
       };
       setMatrixOptions(newMatrixOptions);
 
-      form.setValue('matrix', newMatrixOptions);
+      form.setValue(
+        'matrix',
+        keepPendingMatrixEntries(
+          newMatrixOptions,
+          form.getValues('matrix'),
+          matrixOption?.type
+        )
+      );
     } else {
       setOptions((currentLinks) => {
         return handleMovementOrDeletion(

@@ -67,6 +67,22 @@ describe('WidgetEnqueteItems answer options', () => {
     );
   }
 
+  function matrixList(heading: string) {
+    return findByText('h1, h2, h3, h4, h5, h6', heading)?.closest(
+      '.justify-between'
+    );
+  }
+
+  function matrixEntries(heading: string) {
+    return Array.from(
+      matrixList(heading)?.querySelectorAll('.gap-1 > div') || []
+    ).map((element) => element.textContent?.trim());
+  }
+
+  function input(name: string) {
+    return container!.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+  }
+
   function optionInput() {
     return container!.querySelector<HTMLInputElement>(
       'input[name$=".titles.0.key"]'
@@ -95,6 +111,67 @@ describe('WidgetEnqueteItems answer options', () => {
       { trigger: '1', titles: [{ key: 'Blauw' }] },
     ],
   };
+
+  const matrixQuestion = {
+    id: 'q2',
+    trigger: '2',
+    title: 'Hoe tevreden?',
+    fieldKey: 'tevreden',
+    questionType: 'matrix',
+    matrix: {
+      rows: [
+        { trigger: '0', text: 'Rij A' },
+        { trigger: '1', text: 'Rij B' },
+      ],
+      columns: [{ trigger: '0', text: 'Kolom 1' }],
+    },
+  };
+
+  function openMatrix() {
+    render({
+      items: [matrixQuestion],
+      onFieldChanged: vi.fn(),
+      updateConfig: vi.fn(),
+    });
+    click(findByText('span', 'Hoe tevreden?'));
+    click(findByText('button', 'Matrix antwoordopties aanpassen'));
+  }
+
+  it('keeps a typed column when a row is added first', () => {
+    openMatrix();
+
+    type(input('matrix.columns.1.text')!, 'Kolom 2');
+    type(input('matrix.rows.2.text')!, 'Rij C');
+    click(
+      buttonIn(matrixList('Lijst van onderwerpen'), 'Voeg optie toe aan lijst')
+    );
+    click(buttonIn(matrixList('Lijst van kopjes'), 'Voeg optie toe aan lijst'));
+
+    expect(matrixEntries('Lijst van onderwerpen')).toEqual([
+      'Rij A',
+      'Rij B',
+      'Rij C',
+    ]);
+    expect(matrixEntries('Lijst van kopjes')).toEqual(['Kolom 1', 'Kolom 2']);
+  });
+
+  it('adds a row while a column is selected and keeps the column edit', () => {
+    openMatrix();
+
+    click(findByText('span', 'Kolom 1'));
+    type(input('matrix.columns.0.text')!, 'Kolom 1 aangepast');
+    type(input('matrix.rows.2.text')!, 'Rij C');
+    click(
+      buttonIn(matrixList('Lijst van onderwerpen'), 'Voeg optie toe aan lijst')
+    );
+
+    expect(matrixEntries('Lijst van onderwerpen')).toEqual([
+      'Rij A',
+      'Rij B',
+      'Rij C',
+    ]);
+    expect(matrixEntries('Lijst van kopjes')).toEqual(['Kolom 1 aangepast']);
+  });
 
   it('starts a new option with an empty field after editing one', () => {
     render({
@@ -149,5 +226,38 @@ describe('WidgetEnqueteItems answer options', () => {
 
     expect(card('Lijst van antwoordopties')).toBeFalsy();
     expect(findByText('button', 'Voeg item toe aan lijst')).toBeTruthy();
+  });
+
+  function selectType(value: string) {
+    const select = Array.from(
+      container!.querySelectorAll<HTMLSelectElement>(
+        'select[aria-hidden="true"]'
+      )
+    ).find((element) => element.querySelector(`option[value="${value}"]`));
+    expect(select).toBeTruthy();
+    act(() => {
+      select!.value = value;
+      select!.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  it('starts a new item without the selected matrix entry', () => {
+    openMatrix();
+
+    click(findByText('span', 'Kolom 1'));
+    expect(
+      buttonIn(matrixList('Lijst van kopjes'), 'Nieuwe optie')
+    ).toBeTruthy();
+
+    click(buttonIn(card('Lijst van huidige items'), 'Nieuw item'));
+    selectType('matrix');
+    click(findByText('button', 'Matrix antwoordopties aanpassen'));
+
+    expect(
+      buttonIn(matrixList('Lijst van kopjes'), 'Voeg optie toe aan lijst')
+    ).toBeTruthy();
+    expect(
+      buttonIn(matrixList('Lijst van kopjes'), 'Nieuwe optie')
+    ).toBeUndefined();
   });
 });
