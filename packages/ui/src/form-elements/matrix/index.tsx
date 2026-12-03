@@ -23,6 +23,7 @@ import React, { FC, useEffect, useRef, useState } from 'react';
 import { InfoImage } from '../../infoImage';
 import RteContent, { InlineParagraph } from '../../rte-formatting/rte-content';
 import { FormFieldLabel } from '../form-field-label';
+import { isMatrixAnswerForRow } from './matrix-answer';
 import './matrix.css';
 
 export type MatrixFieldProps = {
@@ -126,14 +127,14 @@ const MatrixField: FC<MatrixFieldProps> = ({
   const handleChoiceChange = (value: string, rowId: string): void => {
     const removeSelectedRadio =
       !matrixMultiple &&
-      selectedChoices.find((choice) => choice.startsWith(rowId));
+      selectedChoices.find((choice) => isMatrixAnswerForRow(choice, rowId));
     const removeSelectedCheckbox =
       matrixMultiple && selectedChoices.includes(value);
 
     let newSelectedChoices = [...selectedChoices];
     if (removeSelectedRadio) {
       newSelectedChoices = newSelectedChoices.filter(
-        (choice) => !choice.startsWith(rowId)
+        (choice) => !isMatrixAnswerForRow(choice, rowId)
       );
       newSelectedChoices.push(value);
     } else if (removeSelectedCheckbox) {
