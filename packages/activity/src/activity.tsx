@@ -5,7 +5,6 @@ import '@utrecht/component-library-css';
 import { Heading, Paragraph } from '@utrecht/component-library-react';
 import '@utrecht/design-tokens/dist/root.css';
 import React from 'react';
-import { useState } from 'react';
 
 import './activity.css';
 
@@ -49,8 +48,6 @@ function Activity({
   noActivityTextOther,
   ...props
 }: ActivityProps) {
-  const [activityData, setActivityData] = useState<ActivityDataStructure>();
-
   const datastore: any = new DataStore({
     projectId: props.projectId,
     api: props.api,
@@ -72,8 +69,8 @@ function Activity({
     userId: userId,
   });
 
-  const getActivityData = () => {
-    if (activityDataLoading === false && activityData === undefined) {
+  const getActivityData = (): ActivityDataStructure | undefined => {
+    if (activityDataLoading === false) {
       // Get all activities, and sort them by project id (other than this project id and current project id), data.activitiy is the array
       const others = userActivityData?.activity?.filter(
         (data: any) => data?.resource?.projectId != props.projectId
@@ -106,17 +103,15 @@ function Activity({
         });
       });
 
-      setActivityData({
+      return {
         currentSite: formattedCurrent,
         otherSites: formattedOthers,
-      });
+      };
     }
+    return undefined;
   };
 
-  // Init
-  React.useEffect(() => {
-    getActivityData();
-  }, [activityDataLoading]);
+  const activityData = getActivityData();
 
   const listItem = (data: ActivityData, key: number) => {
     const options: Intl.DateTimeFormatOptions = {

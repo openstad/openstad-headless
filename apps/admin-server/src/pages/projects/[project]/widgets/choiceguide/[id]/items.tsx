@@ -791,10 +791,6 @@ export default function WidgetChoiceGuideItems(
     const finalDimensions =
       chosenConfig === 'hidden' || typeWithoutDimension ? [] : dimensions;
 
-    if (finalDimensions.length > 0) {
-      form.setValue('weights', {});
-    }
-
     setDimensions(finalDimensions);
   }, [form.watch('type')]);
 
@@ -1644,7 +1640,12 @@ export default function WidgetChoiceGuideItems(
                             <FormLabel>Type antwoorden</FormLabel>
                             <Select
                               value={field.value}
-                              onValueChange={field.onChange}>
+                              onValueChange={(value: string) => {
+                                if (value !== field.value) {
+                                  form.setValue('weights', {});
+                                }
+                                field.onChange(value);
+                              }}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Kies type" />
