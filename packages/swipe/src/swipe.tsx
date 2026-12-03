@@ -775,9 +775,7 @@ function SwipeField({
       const combinedAnswers: valueObject = swipeCards
         .map((card) => ({
           cardId: card.id,
-          answer:
-            swipeAnswers[card.id] ??
-            (skipChoicesSummary ? previousAnswers[card.id] : undefined),
+          answer: swipeAnswers[card.id] ?? previousAnswers[card.id],
           title: card.title || '',
           explanation: explanations[card.id] || '',
         }))

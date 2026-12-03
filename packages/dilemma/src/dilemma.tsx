@@ -384,9 +384,7 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
       const combinedAnswers: valueObject = dilemmaCards
         .map((card) => {
           const answer =
-            dilemmaAnswers[card.id] ||
-            (skipChoicesSummary ? previousAnswers[card.id] : '') ||
-            '';
+            dilemmaAnswers[card.id] || previousAnswers[card.id] || '';
           const title = card[answer as 'a' | 'b']?.title || '';
 
           return {
