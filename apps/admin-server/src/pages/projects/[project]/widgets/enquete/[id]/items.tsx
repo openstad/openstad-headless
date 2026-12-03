@@ -2829,14 +2829,12 @@ export default function WidgetEnqueteItems(
                         render={({ field }) => (
                           <FormItem>
                             <FormLabel>
-                              Overzicht 'Gemaakte keuzes' overslaan?
+                              Wil je het overzicht van gemaakte keuzes
+                              overslaan?
                             </FormLabel>
                             <FormDescription>
-                              Bij Ja gaat de deelnemer na de laatste kaart
-                              direct naar de volgende pagina. Staat deze vraag
-                              op de laatste pagina, dan wordt de enquête direct
-                              verzonden. Dit werkt alleen als deze vraag het
-                              laatste onderdeel op de pagina is.
+                              De deelnemer gaat dan na de laatste keuze direct
+                              verder.
                             </FormDescription>
                             <Select
                               onValueChange={(e: string) =>

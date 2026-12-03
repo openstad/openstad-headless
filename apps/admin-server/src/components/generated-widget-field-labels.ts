@@ -415,7 +415,7 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     scaleDisplay: 'Hoe wil je de stappen van de schaal tonen?',
     showMinMaxAfterBlur: 'Toon min/max waarschuwing na verlaten van het veld',
     showSmileys: 'Wil je smileys tonen in plaats van een schaal?',
-    skipChoicesSummary: "Overzicht 'Gemaakte keuzes' overslaan?",
+    skipChoicesSummary: 'Wil je het overzicht van gemaakte keuzes overslaan?',
     stepName: 'Stapnaam (analytics)',
     title: 'Titel/Vraag',
     userEmailAddress:

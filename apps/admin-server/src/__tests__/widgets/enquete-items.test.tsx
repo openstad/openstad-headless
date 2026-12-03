@@ -261,7 +261,8 @@ describe('WidgetEnqueteItems answer options', () => {
     ).toBeUndefined();
   });
 
-  const skipSummaryLabel = "Overzicht 'Gemaakte keuzes' overslaan?";
+  const skipSummaryLabel =
+    'Wil je het overzicht van gemaakte keuzes overslaan?';
 
   it('shows the saved skip summary setting for a dilemma question', () => {
     render({
