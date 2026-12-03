@@ -596,6 +596,55 @@ function handleFileResponse(filePath, readStream, res) {
   readStream.pipe(res);
 }
 
+/**
+ * Serves CMS (Apostrophe uploadfs) attachments from the S3 bucket, so browsers
+ * load them from this domain instead of the bucket's public host.
+ * Only objects under attachments/ are reachable.
+ */
+app.get('/attachments/*', rateLimiter(), async function (req, res) {
+  if (!s3.isEnabled()) return res.status(404).send('Not found');
+
+  const objectPath = req.path.replace(/^\/attachments\//, '');
+  const endpoint = getPublicS3BaseUrl();
+  if (!objectPath || !isSafeDocumentPath(objectPath, endpoint, 'attachments')) {
+    return res.status(403).send('Forbidden');
+  }
+
+  let response;
+  try {
+    response = await fetch(`${endpoint}/attachments/${objectPath}`);
+  } catch (err) {
+    console.error('Upstream fetch failed', err);
+    return res.status(502).send('Upstream fetch failed');
+  }
+  if (!response.ok || !response.body) {
+    return res
+      .status(response.ok ? 502 : response.status)
+      .send('File not found');
+  }
+
+  const mimeType = mime.lookup(path.extname(objectPath));
+  res.setHeader('Content-Type', mimeType || 'application/octet-stream');
+  // fetch() decodes gzip (uploadfs stores SVGs gzipped), so the upstream length
+  // only matches the body when the object is not encoded.
+  const contentLength = response.headers.get('content-length');
+  if (contentLength && !response.headers.get('content-encoding')) {
+    res.setHeader('Content-Length', contentLength);
+  }
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Uploaded SVGs are served inline from this domain: never let them run scripts.
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
+  );
+
+  const { Readable, pipeline } = require('stream');
+  pipeline(Readable.fromWeb(response.body), res, (err) => {
+    if (err) console.error('Attachment stream failed', err.message);
+  });
+});
+
 app.get('/document/*', rateLimiter(), async function (req, res, next) {
   if (s3.isEnabled()) {
     // remove /document/ from the path
