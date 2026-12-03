@@ -91,9 +91,9 @@ describe('getWidgetJavascriptOutput string embedding', () => {
     const componentId = "osc-component-x'+(1+1)+'-2";
     const output = render('{}', componentId);
 
-    expect(evalLine(output, 'randomComponentId')).toMatch(
-      new RegExp(`^${componentId.replace(/[()+]/g, '\\$&')}-\\d+$`)
-    );
+    const value = evalLine(output, 'randomComponentId');
+    expect(value.startsWith(`${componentId}-`)).toBe(true);
+    expect(value.slice(componentId.length + 1)).toMatch(/^\d+$/);
   });
 });
 

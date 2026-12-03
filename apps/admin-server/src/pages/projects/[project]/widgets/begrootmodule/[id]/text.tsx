@@ -60,7 +60,7 @@ export default function BegrootmoduleText(
   }
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       headingLevel: props?.headingLevel || 2,
       step1Tab: props.step1Tab ?? '',

@@ -83,7 +83,7 @@ export default function WidgetStemBegrootSorting(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displaySorting: props?.displaySorting || false,
       defaultSorting: props?.defaultSorting || 'random',

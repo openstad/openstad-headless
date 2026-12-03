@@ -77,7 +77,7 @@ export default function LikesDisplay({
   }
 
   const form = useForm<FinalSchemaInfer>({
-    resolver: zodResolver<any>(finalSchema),
+    resolver: zodResolver<any, any, any>(finalSchema),
     defaultValues: {
       titleHeadingLevel: Number(props?.titleHeadingLevel) || 4,
       resourceId: props?.resourceId || '',

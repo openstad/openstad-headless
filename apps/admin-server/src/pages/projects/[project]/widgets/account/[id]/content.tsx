@@ -42,7 +42,7 @@ export default function AccountContent(
   }
 
   const form = useForm<Formdata>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       overview_title: props.overview_title,
       overview_description: props.overview_description,

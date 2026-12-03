@@ -44,7 +44,7 @@ export default function WidgetDistributionModuleGeneral(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       title: props?.title || '',
       description: props?.description || '',

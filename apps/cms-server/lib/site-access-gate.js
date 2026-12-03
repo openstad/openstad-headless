@@ -47,7 +47,9 @@ function safeReturnPath(value, fallback) {
     const base = 'http://site.invalid';
     const parsed = new URL(value, base);
     if (parsed.origin !== base) return fallback;
-    return parsed.pathname + parsed.search;
+    const path = parsed.pathname + parsed.search;
+    if (path.startsWith('/' + '/')) return fallback;
+    return path;
   } catch {
     return fallback;
   }

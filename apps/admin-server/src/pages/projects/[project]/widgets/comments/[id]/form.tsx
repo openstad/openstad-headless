@@ -27,7 +27,7 @@ export default function ArgumentsForm(
   props: ArgumentWidgetTabProps & EditFieldProps<ArgumentWidgetTabProps>
 ) {
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       formIntro: props.formIntro ?? '',
       loginText: props.loginText ?? '',

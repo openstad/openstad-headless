@@ -61,7 +61,7 @@ export default function WidgetResourceOverviewInclude(
   }>;
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       includeOrExcludeTagIds: props?.includeOrExcludeTagIds || 'include',
       includeOrExcludeStatusIds: props?.includeOrExcludeStatusIds || 'include',

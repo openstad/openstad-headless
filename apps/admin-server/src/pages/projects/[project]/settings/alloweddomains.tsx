@@ -22,6 +22,7 @@ import * as React from 'react';
 import { useCallback, useMemo } from 'react';
 import {
   Controller,
+  FieldValues,
   UseFormProps,
   useFieldArray,
   useForm,
@@ -38,12 +39,12 @@ const formSchema = z.object({
   ),
 });
 
-function useZodForm<TSchema extends z.ZodType>(
-  props: Omit<UseFormProps<TSchema['_input']>, 'resolver'> & {
-    schema: TSchema;
+function useZodForm<TInput extends FieldValues, TOutput>(
+  props: Omit<UseFormProps<TInput, unknown, TOutput>, 'resolver'> & {
+    schema: z.ZodType<TOutput, TInput>;
   }
 ) {
-  const form = useForm<TSchema['_input']>({
+  const form = useForm<TInput, unknown, TOutput>({
     ...props,
     resolver: zodResolver(props.schema),
   });
