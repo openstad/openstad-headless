@@ -58,13 +58,14 @@ const config = {
   ],
 } as unknown as EnqueteWidgetProps;
 
-const optionInputSizes = () =>
-  cy.get('.--label-grid > .utrecht-form-field__input').then(($inputs) =>
-    $inputs.toArray().map((input) => {
+const expectOptionInputSizes = (expected: string[]) =>
+  cy.get('.--label-grid > .utrecht-form-field__input').should(($inputs) => {
+    const sizes = $inputs.toArray().map((input) => {
       const { width, height } = input.getBoundingClientRect();
       return `${Math.round(width)}x${Math.round(height)}`;
-    })
-  );
+    });
+    expect(sizes).to.deep.equal(expected);
+  });
 
 describe('option input shape next to a long label', () => {
   beforeEach(() => {
@@ -80,7 +81,7 @@ describe('option input shape next to a long label', () => {
           <Enquete {...config} />
         </div>
       );
-      optionInputSizes().should('deep.equal', Array(6).fill(square));
+      expectOptionInputSizes(Array(6).fill(square));
     });
 
     it(`keeps the skip checkbox of an a-b slider square at ${size}`, () => {
@@ -101,7 +102,7 @@ describe('option input shape next to a long label', () => {
           />
         </div>
       );
-      optionInputSizes().should('deep.equal', [square]);
+      expectOptionInputSizes([square]);
     });
   });
 });
