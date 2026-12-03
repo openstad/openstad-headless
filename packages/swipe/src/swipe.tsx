@@ -1,4 +1,5 @@
 import { FormValue } from '@openstad-headless/form/src/form';
+import { reopenLastAnswer } from '@openstad-headless/lib/reopen-last-answer';
 import type { BaseProps } from '@openstad-headless/types';
 import { ClickableImage } from '@openstad-headless/ui/src';
 import { Button, Heading, Paragraph } from '@utrecht/component-library-react';
@@ -38,6 +39,8 @@ export type SwipeProps = {
   fieldKey: string;
   type?: string;
   required?: boolean;
+  skipChoicesSummary?: boolean;
+  onAnswersComplete?: () => void;
   overrideDefaultValue?: FormValue;
   onChange?: (
     e: {
@@ -68,6 +71,8 @@ function SwipeField({
   enableKeyboard = true,
   imageClickable = false,
   required = false,
+  skipChoicesSummary = false,
+  onAnswersComplete,
   onChange,
   fieldKey,
   overrideDefaultValue,
@@ -77,10 +82,6 @@ function SwipeField({
   // Generate unique ID for this component instance
   const componentId = useId();
 
-  // Track previous answers per card for visual feedback
-  const [previousAnswers, setPreviousAnswers] = useState<
-    Record<string, string>
-  >({});
   const swipeCards = useMemo(() => (cards.length > 0 ? cards : []), [cards]);
 
   // Track the card IDs this component is responsible for
@@ -132,12 +133,25 @@ function SwipeField({
     return { initialAnswers, initialAnswersExplanation };
   }, [overrideDefaultValue, validateOverrideData, componentCardIds]);
 
+  const [initialState] = useState(() => {
+    const { initialAnswers, initialAnswersExplanation } = getInitialAnswers();
+    const reopened = skipChoicesSummary
+      ? reopenLastAnswer(
+          swipeCards.map((card) => card.id),
+          initialAnswers
+        )
+      : { answers: initialAnswers, previousAnswers: {} };
+    return { ...reopened, explanations: initialAnswersExplanation };
+  });
   const [swipeAnswers, setSwipeAnswers] = useState<Record<string, string>>(
-    () => getInitialAnswers().initialAnswers
+    initialState.answers
   );
   const [explanations, setExplanations] = useState<Record<string, string>>(
-    () => getInitialAnswers().initialAnswersExplanation
+    initialState.explanations
   );
+  const [previousAnswers, setPreviousAnswers] = useState<
+    Record<string, string>
+  >(initialState.previousAnswers);
 
   // Track if we've already initialized from overrideDefaultValue to prevent loops
   const hasInitialized = useRef(false);
@@ -146,6 +160,7 @@ function SwipeField({
   const pendingExplanationRef = useRef(false);
   // Track the cards this component was initialized with
   const initializedCardIds = useRef<Set<string>>(componentCardIds);
+  const answeredByUserRef = useRef(false);
   const [isFinished, setIsFinished] = useState(false);
 
   const [swipeDirection, setSwipeDirection] = useState<string | null>(null);
@@ -232,6 +247,7 @@ function SwipeField({
     if (unansweredCards.length > 0) {
       // Markeer de huidige kaart als 'skipped'
       const currentCard = unansweredCards[0];
+      answeredByUserRef.current = true;
       setSwipeAnswers((prev) => ({
         ...prev,
         [currentCard.id]: 'skipped',
@@ -382,6 +398,7 @@ function SwipeField({
       if (unansweredCards.length > 0 && !isAnimating) {
         const currentCard = unansweredCards[0];
 
+        answeredByUserRef.current = true;
         setIsAnimating(true);
         setSwipeDirection(disagreeText);
         setAnimationType(fromButton ? 'button' : 'drag');
@@ -405,6 +422,7 @@ function SwipeField({
       if (unansweredCards.length > 0 && !isAnimating) {
         const currentCard = unansweredCards[0];
 
+        answeredByUserRef.current = true;
         setIsAnimating(true);
         setSwipeDirection(agreeText);
         setAnimationType(fromButton ? 'button' : 'drag');
@@ -757,7 +775,9 @@ function SwipeField({
       const combinedAnswers: valueObject = swipeCards
         .map((card) => ({
           cardId: card.id,
-          answer: swipeAnswers[card.id],
+          answer:
+            swipeAnswers[card.id] ??
+            (skipChoicesSummary ? previousAnswers[card.id] : undefined),
           title: card.title || '',
           explanation: explanations[card.id] || '',
         }))
@@ -777,13 +797,24 @@ function SwipeField({
       });
     }
     didInitRef.current = true;
-  }, [swipeAnswers, explanations]);
+  }, [swipeAnswers, explanations, previousAnswers]);
+
+  const allCardsAnswered = getUnansweredCards().length === 0;
+
+  useEffect(() => {
+    if (!allCardsAnswered || !answeredByUserRef.current) return;
+    answeredByUserRef.current = false;
+    onAnswersComplete?.();
+  }, [allCardsAnswered]);
 
   const unansweredCards = getUnansweredCards();
 
   const currentIndex = swipeCards.length - unansweredCards.length;
 
   if (isFinished || unansweredCards.length === 0) {
+    if (onAnswersComplete) {
+      return <div className="swipe-finished" hidden />;
+    }
     return (
       <>
         <button

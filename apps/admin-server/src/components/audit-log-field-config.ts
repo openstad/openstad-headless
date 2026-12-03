@@ -44,6 +44,7 @@ export const FIELD_LABELS: Record<string, string> = {
   placeholder: 'Placeholder',
   required: 'Verplicht',
   fieldRequired: 'Verplicht',
+  skipChoicesSummary: 'Overzicht gemaakte keuzes overslaan',
   requiredMessage: 'Foutmelding bij verplicht',
   minCharacters: 'Minimaal aantal tekens',
   maxCharacters: 'Maximaal aantal tekens',

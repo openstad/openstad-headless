@@ -1,4 +1,5 @@
 import type { FormValue } from '@openstad-headless/form/src/form';
+import { reopenLastAnswer } from '@openstad-headless/lib/reopen-last-answer';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
 import type { BaseProps } from '@openstad-headless/types';
 import { ClickableImage } from '@openstad-headless/ui/src';
@@ -46,6 +47,8 @@ export type DilemmaProps = {
   fieldKey?: string;
   type?: string;
   required?: boolean;
+  skipChoicesSummary?: boolean;
+  onAnswersComplete?: () => void;
   overrideDefaultValue?: FormValue;
   onChange?: (
     e: {
@@ -82,6 +85,8 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
   setCurrentPage,
   currentPage = 0,
   required = false,
+  skipChoicesSummary = false,
+  onAnswersComplete,
   onChange,
   fieldKey = 'dilemma',
   overrideDefaultValue,
@@ -107,15 +112,23 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
     });
   }
 
+  const initialState = skipChoicesSummary
+    ? reopenLastAnswer(
+        dilemmaCards.map((card) => card.id),
+        initialAnswers
+      )
+    : { answers: initialAnswers, previousAnswers: {} };
+
   const [currentDilemmaIndex, setCurrentDilemmaIndex] = useState(0);
-  const [dilemmaAnswers, setDilemmaAnswers] =
-    useState<Record<string, string>>(initialAnswers);
+  const [dilemmaAnswers, setDilemmaAnswers] = useState<Record<string, string>>(
+    initialState.answers
+  );
   const [isFinished, setIsFinished] = useState(false);
   const [selectedOption, setSelectedOption] = useState<'a' | 'b' | null>(null);
 
   const [previousAnswers, setPreviousAnswers] = useState<
     Record<string, string>
-  >({});
+  >(initialState.previousAnswers);
 
   const [infoDialog, setInfoDialog] = useState<boolean>(false);
   const [interacted, setInteracted] = useState(false);
@@ -125,6 +138,7 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
   // Mount detection + marking whether the next emit is an explanation.
   const didInitRef = useRef(false);
   const pendingExplanationRef = useRef(false);
+  const finishedByUserRef = useRef(false);
 
   const [explanations, setExplanations] = useState<Record<string, string>>(
     initialAnswersExplanation
@@ -187,6 +201,7 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
       const nextIndex = dilemmaCards.findIndex((d) => d.id === nextId);
       setCurrentDilemmaIndex(nextIndex);
     } else {
+      finishedByUserRef.current = true;
       setIsFinished(true);
     }
   }, [
@@ -218,6 +233,7 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
     if (unanswered.length > 0) {
       setCurrentDilemmaIndex(0);
     } else {
+      finishedByUserRef.current = true;
       setIsFinished(true);
     }
   }, [currentDilemma, dilemmaAnswers, dilemmaCards]);
@@ -367,7 +383,10 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
     if (onChange) {
       const combinedAnswers: valueObject = dilemmaCards
         .map((card) => {
-          const answer = dilemmaAnswers[card.id] || '';
+          const answer =
+            dilemmaAnswers[card.id] ||
+            (skipChoicesSummary ? previousAnswers[card.id] : '') ||
+            '';
           const title = card[answer as 'a' | 'b']?.title || '';
 
           return {
@@ -393,7 +412,13 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
       });
     }
     didInitRef.current = true;
-  }, [dilemmaAnswers, explanations]);
+  }, [dilemmaAnswers, explanations, previousAnswers]);
+
+  useEffect(() => {
+    if (!isFinished || !finishedByUserRef.current) return;
+    finishedByUserRef.current = false;
+    onAnswersComplete?.();
+  }, [isFinished]);
 
   useEffect(() => {
     setCurrentDilemmaIndex(0);
@@ -411,6 +436,9 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
   ]);
 
   if (isFinished || unansweredDilemmas.length === 0) {
+    if (onAnswersComplete) {
+      return <div className="dilemma-finished" hidden />;
+    }
     return (
       <div
         className="dilemma-field dilemma-finished"

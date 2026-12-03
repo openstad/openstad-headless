@@ -159,6 +159,7 @@ const formSchema = z.object({
   enableAddressSearch: z.boolean().optional(),
   createImageSlider: z.boolean().optional(),
   imageClickable: z.boolean().optional(),
+  skipChoicesSummary: z.boolean().optional(),
   maxChoices: z.string().optional(),
   maxChoicesMessage: z.string().optional(),
   minChoices: z.string().optional(),
@@ -418,6 +419,7 @@ export default function WidgetEnqueteItems(
             enableAddressSearch: values.enableAddressSearch || false,
             createImageSlider: values.createImageSlider || false,
             imageClickable: values.imageClickable || false,
+            skipChoicesSummary: values.skipChoicesSummary || false,
             maxChoices: values.maxChoices || '',
             maxChoicesMessage: values.maxChoicesMessage || '',
             minChoices: values.minChoices || '',
@@ -590,6 +592,7 @@ export default function WidgetEnqueteItems(
     enableAddressSearch: false,
     createImageSlider: false,
     imageClickable: false,
+    skipChoicesSummary: false,
     maxChoices: '',
     maxChoicesMessage: '',
     minChoices: '',
@@ -699,6 +702,7 @@ export default function WidgetEnqueteItems(
       enableAddressSearch: item.enableAddressSearch || false,
       createImageSlider: item.createImageSlider || false,
       imageClickable: item.imageClickable || false,
+      skipChoicesSummary: item.skipChoicesSummary || false,
       maxChoices: item.maxChoices || '',
       maxChoicesMessage: item.maxChoicesMessage || '',
       minChoices: item.minChoices || '',
@@ -2795,6 +2799,45 @@ export default function WidgetEnqueteItems(
                               Moeten de afbeeldingen uitvergroot worden als erop
                               geklikt wordt?
                             </FormLabel>
+                            <Select
+                              onValueChange={(e: string) =>
+                                field.onChange(e === 'true')
+                              }
+                              value={field.value ? 'true' : 'false'}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Kies een optie" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="false">Nee</SelectItem>
+                                <SelectItem value="true">Ja</SelectItem>
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+
+                    {['dilemma', 'swipe'].includes(
+                      form.watch('questionType') || ''
+                    ) && (
+                      <FormField
+                        control={form.control}
+                        name="skipChoicesSummary"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>
+                              Overzicht 'Gemaakte keuzes' overslaan?
+                            </FormLabel>
+                            <FormDescription>
+                              Bij Ja gaat de deelnemer na de laatste kaart
+                              direct naar de volgende pagina. Staat deze vraag
+                              op de laatste pagina, dan wordt de enquête direct
+                              verzonden. Dit werkt alleen als deze vraag het
+                              laatste onderdeel op de pagina is.
+                            </FormDescription>
                             <Select
                               onValueChange={(e: string) =>
                                 field.onChange(e === 'true')

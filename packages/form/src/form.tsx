@@ -156,6 +156,7 @@ function Form({
     () =>
       Object.fromEntries((initialTouchedFields || []).map((key) => [key, true]))
   );
+  const [advanceRequested, setAdvanceRequested] = useState(false);
 
   const {
     effectiveTotalPages,
@@ -215,6 +216,12 @@ function Form({
     }
   }, [effectiveCurrentPage]);
 
+  useEffect(() => {
+    if (!advanceRequested) return;
+    setAdvanceRequested(false);
+    formRef.current?.requestSubmit();
+  }, [advanceRequested]);
+
   let fieldsToRender = fields;
   let fieldsToRenderOffset = 0;
   if (
@@ -228,6 +235,18 @@ function Form({
     fieldsToRenderOffset = start;
     fieldsToRender = fields.slice(start, end);
   }
+
+  const lastVisibleFieldIndex = fieldsToRender.reduce(
+    (lastIndex, field, index) => {
+      const routingKey = routingKeys[fieldsToRenderOffset + index];
+      const isHidden =
+        (routingKey && routingHiddenFields.includes(routingKey)) ||
+        field.type === 'pagination' ||
+        field.type === 'hidden';
+      return isHidden ? lastIndex : index;
+    },
+    -1
+  );
 
   const handleFormSubmit = (event: React.FormEvent) => {
     let pageHandler = undefined;
@@ -606,6 +625,10 @@ function Form({
           setCurrentPage={setCurrentPage}
           confirmed={confirmed}
           optionFeedback={optionFeedback}
+          {...((field as any).skipChoicesSummary &&
+          index === lastVisibleFieldIndex
+            ? { onAnswersComplete: () => setAdvanceRequested(true) }
+            : {})}
           {...(field as any)}
         />
       );

@@ -101,6 +101,7 @@ export type Item = {
   }>;
   createImageSlider?: boolean;
   imageClickable?: boolean;
+  skipChoicesSummary?: boolean;
   feedbackMode?: string;
   feedbackText?: string;
   feedbackCorrect?: string;

@@ -752,6 +752,7 @@ function Enquete(props: EnqueteWidgetProps) {
           fieldData['type'] = 'swipe';
           fieldData['required'] = item?.fieldRequired || false;
           fieldData['imageClickable'] = item?.imageClickable || false;
+          fieldData['skipChoicesSummary'] = item?.skipChoicesSummary || false;
           fieldData['cards'] = item?.options?.map((card) => {
             return {
               id: card.trigger,
@@ -772,6 +773,7 @@ function Enquete(props: EnqueteWidgetProps) {
           fieldData['title'] = item?.title || '';
           fieldData['required'] = item?.fieldRequired || false;
           fieldData['imageClickable'] = item?.imageClickable || false;
+          fieldData['skipChoicesSummary'] = item?.skipChoicesSummary || false;
           fieldData['infoField'] = item?.infoField || '';
           fieldData['infofieldExplanation'] =
             item?.infofieldExplanation || false;

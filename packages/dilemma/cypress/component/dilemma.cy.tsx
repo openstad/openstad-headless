@@ -61,6 +61,92 @@ describe('<DilemmaField />', () => {
     });
   });
 
+  describe('skipChoicesSummary', () => {
+    const dilemmas = [
+      {
+        id: '1',
+        a: { title: 'Parkeren', description: '', image: '' },
+        b: { title: 'Groen', description: '', image: '' },
+      },
+      {
+        id: '2',
+        a: { title: 'Bus', description: '', image: '' },
+        b: { title: 'Fiets', description: '', image: '' },
+      },
+    ];
+
+    const answeredValue = [
+      { dilemmaId: '1', answer: 'a' },
+      { dilemmaId: '2', answer: 'b' },
+    ];
+
+    const mountDilemmas = (props: Record<string, unknown>) => {
+      const onAnswersComplete = cy.stub().as('onAnswersComplete');
+      const onChange = cy.stub().as('onChange');
+      cy.mount(
+        <DilemmaField
+          {...({
+            fieldKey: 'dilemma',
+            title: 'Dilemma',
+            dilemmas,
+            onChange,
+            ...(props.skipChoicesSummary ? { onAnswersComplete } : {}),
+            ...props,
+          } as any)}
+        />
+      );
+    };
+
+    const choose = (dilemmaId: string, option: 'a' | 'b') => {
+      cy.get(`label[for="option-${dilemmaId}-${option}"]`).click();
+      cy.get('.dilemma-next-button').click();
+    };
+
+    it('reports completion once after the last dilemma', () => {
+      mountDilemmas({ skipChoicesSummary: true });
+      choose('1', 'a');
+      cy.get('@onAnswersComplete').should('not.have.been.called');
+      choose('2', 'b');
+      cy.get('@onAnswersComplete').should('have.been.calledOnce');
+      cy.contains('h2', 'Gemaakte keuzes').should('not.exist');
+      cy.get('.dilemma-finished').should('exist').and('not.be.visible');
+    });
+
+    it('shows the summary after the last dilemma when the setting is off', () => {
+      mountDilemmas({ skipChoicesSummary: false });
+      choose('1', 'a');
+      choose('2', 'b');
+      cy.contains('h2', 'Gemaakte keuzes').should('be.visible');
+    });
+
+    it('reopens the last dilemma with its answer and keeps every answer in the value', () => {
+      mountDilemmas({
+        skipChoicesSummary: true,
+        overrideDefaultValue: answeredValue,
+      });
+      cy.get('#option-2-b').should('be.checked');
+      cy.contains('h2', 'Gemaakte keuzes').should('not.exist');
+      cy.get('@onAnswersComplete').should('not.have.been.called');
+      cy.get('@onChange')
+        .its('lastCall.args.0.value')
+        .should('deep.equal', [
+          { dilemmaId: '1', answer: 'a', title: 'Parkeren', explanation: '' },
+          { dilemmaId: '2', answer: 'b', title: 'Fiets', explanation: '' },
+        ]);
+
+      cy.get('.dilemma-next-button').click();
+      cy.get('@onAnswersComplete').should('have.been.calledOnce');
+    });
+
+    it('shows the summary for an answered field when the setting is off', () => {
+      mountDilemmas({
+        skipChoicesSummary: false,
+        overrideDefaultValue: answeredValue,
+      });
+      cy.contains('h2', 'Gemaakte keuzes').should('be.visible');
+    });
+  });
+
   [
     ['empty string', ''],
     ['spaces', '   '],

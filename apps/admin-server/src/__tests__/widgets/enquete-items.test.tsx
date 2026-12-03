@@ -260,4 +260,46 @@ describe('WidgetEnqueteItems answer options', () => {
       buttonIn(matrixList('Lijst van kopjes'), 'Nieuwe optie')
     ).toBeUndefined();
   });
+
+  const skipSummaryLabel = "Overzicht 'Gemaakte keuzes' overslaan?";
+
+  it('shows the saved skip summary setting for a dilemma question', () => {
+    render({
+      items: [
+        {
+          id: 'q3',
+          trigger: '3',
+          title: 'Kies je richting',
+          fieldKey: 'richting',
+          questionType: 'dilemma',
+          skipChoicesSummary: true,
+          options: [
+            { trigger: '0', titles: [{ key: 'Parkeren', key_b: 'Groen' }] },
+          ],
+        },
+      ],
+      onFieldChanged: vi.fn(),
+      updateConfig: vi.fn(),
+    });
+    click(findByText('span', 'Kies je richting'));
+
+    const label = findByText('label', skipSummaryLabel);
+    expect(label).toBeTruthy();
+    expect(
+      label!.parentElement!.querySelector('button[role="combobox"]')
+        ?.textContent
+    ).toContain('Ja');
+  });
+
+  it('hides the skip summary setting for a multiple choice question', () => {
+    render({
+      items: [question],
+      onFieldChanged: vi.fn(),
+      updateConfig: vi.fn(),
+    });
+    click(findByText('span', 'Welke kleur?'));
+
+    expect(findByText('label', 'Is dit veld verplicht?')).toBeTruthy();
+    expect(findByText('label', skipSummaryLabel)).toBeUndefined();
+  });
 });
