@@ -55,6 +55,18 @@ describe('WidgetEnqueteItems answer options', () => {
     );
   }
 
+  function card(heading: string) {
+    return findByText('h1, h2, h3, h4, h5, h6', heading)?.closest(
+      '.rounded-md'
+    );
+  }
+
+  function buttonIn(container: Element | null | undefined, text: string) {
+    return Array.from(container?.querySelectorAll('button') || []).find(
+      (element) => element.textContent?.trim() === text
+    );
+  }
+
   function optionInput() {
     return container!.querySelector<HTMLInputElement>(
       'input[name$=".titles.0.key"]'
@@ -104,5 +116,38 @@ describe('WidgetEnqueteItems answer options', () => {
     expect(optionInput()?.value).toBe('');
     expect(findByText('span', 'Rood aangepast')).toBeTruthy();
     expect(findByText('button', 'Voeg optie toe aan lijst')).toBeTruthy();
+  });
+
+  it('shows the new item button in the list instead of below the form', () => {
+    render({
+      items: [question],
+      onFieldChanged: vi.fn(),
+      updateConfig: vi.fn(),
+    });
+
+    click(findByText('span', 'Welke kleur?'));
+
+    expect(buttonIn(card('Enquete items'), 'Nieuw item')).toBeUndefined();
+    click(buttonIn(card('Lijst van huidige items'), 'Nieuw item'));
+
+    expect(findByText('button', 'Voeg item toe aan lijst')).toBeTruthy();
+    expect(findByText('button', 'Nieuw item')).toBeUndefined();
+  });
+
+  it('closes the answer options panel when starting a new item', () => {
+    render({
+      items: [question],
+      onFieldChanged: vi.fn(),
+      updateConfig: vi.fn(),
+    });
+
+    click(findByText('span', 'Welke kleur?'));
+    click(findByText('button', 'Antwoordopties (2) aanpassen'));
+    expect(card('Lijst van antwoordopties')).toBeTruthy();
+
+    click(buttonIn(card('Lijst van huidige items'), 'Nieuw item'));
+
+    expect(card('Lijst van antwoordopties')).toBeFalsy();
+    expect(findByText('button', 'Voeg item toe aan lijst')).toBeTruthy();
   });
 });

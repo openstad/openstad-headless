@@ -738,6 +738,14 @@ export default function WidgetResourceFormItems(
     setSelectedItemId(null);
   }
 
+  function startNewItem() {
+    if (!releaseOpenItem()) return;
+    resetForm();
+    setSettingOptions(false);
+    setOption(null);
+    setMatrixOption(null);
+  }
+
   function selectOption(option: Option) {
     if (option.id === selectedOption?.id) return;
     setOptions((currentOptions) =>
@@ -974,6 +982,14 @@ export default function WidgetResourceFormItems(
                         ))
                     : 'Geen items'}
                 </div>
+                {selectedItem && (
+                  <Button
+                    className="w-full mt-4"
+                    type="button"
+                    onClick={startNewItem}>
+                    Nieuw item
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -2691,25 +2707,14 @@ export default function WidgetResourceFormItems(
                 <div>
                   <div className="flex gap-2">
                     {selectedItem && (
-                      <>
-                        <Button
-                          className="w-fit mt-4 bg-secondary text-black hover:text-white"
-                          type="button"
-                          onClick={() => {
-                            resetForm();
-                          }}>
-                          Annuleer
-                        </Button>
-                        <Button
-                          className="w-fit mt-4"
-                          type="button"
-                          onClick={() => {
-                            if (!releaseOpenItem()) return;
-                            resetForm();
-                          }}>
-                          Nieuw item
-                        </Button>
-                      </>
+                      <Button
+                        className="w-fit mt-4 bg-secondary text-black hover:text-white"
+                        type="button"
+                        onClick={() => {
+                          resetForm();
+                        }}>
+                        Annuleer
+                      </Button>
                     )}
                     {!selectedItem && (
                       <Button

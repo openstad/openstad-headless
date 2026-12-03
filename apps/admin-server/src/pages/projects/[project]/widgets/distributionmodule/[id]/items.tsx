@@ -189,6 +189,11 @@ export default function WidgetDistributionModuleItems(
     setSelectedItemId(null);
   }
 
+  function startNewItem() {
+    if (!releaseOpenItem()) return;
+    resetForm();
+  }
+
   return (
     <div>
       <Form {...form}>
@@ -247,6 +252,14 @@ export default function WidgetDistributionModuleItems(
                         ))
                     : 'Geen items'}
                 </div>
+                {selectedItem && (
+                  <Button
+                    className="w-full mt-4"
+                    type="button"
+                    onClick={startNewItem}>
+                    Nieuw item
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -306,25 +319,14 @@ export default function WidgetDistributionModuleItems(
               <div>
                 <div className="flex gap-2">
                   {selectedItem && (
-                    <>
-                      <Button
-                        className="w-fit mt-4 bg-secondary text-black hover:text-white"
-                        type="button"
-                        onClick={() => {
-                          resetForm();
-                        }}>
-                        Annuleer
-                      </Button>
-                      <Button
-                        className="w-fit mt-4"
-                        type="button"
-                        onClick={() => {
-                          if (!releaseOpenItem()) return;
-                          resetForm();
-                        }}>
-                        Nieuw item
-                      </Button>
-                    </>
+                    <Button
+                      className="w-fit mt-4 bg-secondary text-black hover:text-white"
+                      type="button"
+                      onClick={() => {
+                        resetForm();
+                      }}>
+                      Annuleer
+                    </Button>
                   )}
 
                   {!selectedItem && (
