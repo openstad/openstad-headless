@@ -40,7 +40,7 @@ import {
 } from '@openstad-headless/enquete/src/types/enquete-props';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -580,7 +580,7 @@ export default function WidgetEnqueteItems(
                           currentOption !== -1 ? currentOption : options.length;
                         return form.watch('questionType') !== 'images' &&
                           form.watch('questionType') !== 'swipe' ? (
-                          <>
+                          <Fragment key={activeOption}>
                             <FormField
                               control={form.control}
                               name={`options.${activeOption}.titles.0.key`}
@@ -660,9 +660,9 @@ export default function WidgetEnqueteItems(
                                 )}
                               />
                             )}
-                          </>
+                          </Fragment>
                         ) : (
-                          <>
+                          <Fragment key={activeOption}>
                             <ImageUploader
                               form={form}
                               project={project as string}
@@ -749,7 +749,7 @@ export default function WidgetEnqueteItems(
                                 )}
                               />
                             )}
-                          </>
+                          </Fragment>
                         );
                       })()}
 

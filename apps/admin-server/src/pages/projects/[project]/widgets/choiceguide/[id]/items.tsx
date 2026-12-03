@@ -1234,6 +1234,7 @@ export default function WidgetChoiceGuideItems(
 
                             return (
                               <FormField
+                                key={activeOption}
                                 control={form.control}
                                 name={`matrix.${matrixItem.type}.${activeOption}.text`}
                                 render={({ field }) => (
@@ -1291,7 +1292,7 @@ export default function WidgetChoiceGuideItems(
                               : options.length;
 
                           return form.watch('type') !== 'images' ? (
-                            <>
+                            <React.Fragment key={activeOption}>
                               <FormField
                                 control={form.control}
                                 name={`options.${activeOption}.titles.0.key`}
@@ -1372,9 +1373,9 @@ export default function WidgetChoiceGuideItems(
                                   )}
                                 />
                               )}
-                            </>
+                            </React.Fragment>
                           ) : (
-                            <>
+                            <React.Fragment key={activeOption}>
                               <ImageUploader
                                 form={form}
                                 project={project as string}
@@ -1457,7 +1458,7 @@ export default function WidgetChoiceGuideItems(
                                   </>
                                 )}
                               />
-                            </>
+                            </React.Fragment>
                           );
                         })()}
 

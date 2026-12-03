@@ -53,7 +53,7 @@ import {
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -1077,6 +1077,7 @@ export default function WidgetResourceFormItems(
 
                             return (
                               <FormField
+                                key={activeOption}
                                 control={form.control}
                                 name={`matrix.${matrixItem.type}.${activeOption}.text`}
                                 render={({ field }) => (
@@ -1134,7 +1135,7 @@ export default function WidgetResourceFormItems(
                               : options.length;
 
                           return (
-                            <>
+                            <Fragment key={activeOption}>
                               <FormField
                                 control={form.control}
                                 name={`options.${activeOption}.titles.0.key`}
@@ -1215,7 +1216,7 @@ export default function WidgetResourceFormItems(
                                   )}
                                 />
                               )}
-                            </>
+                            </Fragment>
                           );
                         })()}
 

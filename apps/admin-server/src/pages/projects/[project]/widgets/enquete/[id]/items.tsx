@@ -52,7 +52,7 @@ import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Path, useFieldArray, useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import * as z from 'zod';
@@ -1343,6 +1343,7 @@ export default function WidgetEnqueteItems(
 
                             return (
                               <FormField
+                                key={activeOption}
                                 control={form.control}
                                 name={`matrix.${matrixItem.type}.${activeOption}.text`}
                                 render={({ field }) => (
@@ -1401,7 +1402,7 @@ export default function WidgetEnqueteItems(
                           return form.watch('questionType') !== 'images' &&
                             form.watch('questionType') !== 'swipe' &&
                             form.watch('questionType') !== 'dilemma' ? (
-                            <>
+                            <Fragment key={activeOption}>
                               <FormField
                                 control={form.control}
                                 name={`options.${activeOption}.titles.0.key`}
@@ -1533,9 +1534,9 @@ export default function WidgetEnqueteItems(
                                     )}
                                   />
                                 )}
-                            </>
+                            </Fragment>
                           ) : (
-                            <>
+                            <Fragment key={activeOption}>
                               {form.watch('questionType') === 'dilemma' && (
                                 <b>Dilemma A</b>
                               )}
@@ -1825,7 +1826,7 @@ export default function WidgetEnqueteItems(
                                   )}
                                 />
                               )}
-                            </>
+                            </Fragment>
                           );
                         })()}
                       <Button
