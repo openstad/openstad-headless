@@ -43,6 +43,17 @@ iron-session cookie and sent as `Bearer` on API calls. Calls to the api-server g
   package's **prebuilt** `dist/` bundle — if a package was changed without `npm run build`, the
   preview shows stale code. Details and diagrams: [WIDGETS_CONTEXT.md](WIDGETS_CONTEXT.md).
 
+## Saving settings
+
+Settings and widget pages share one save bar (`components/ui/save-controller.tsx`). It saves
+all registered forms and warns before leaving the page with unsaved changes
+(`hooks/use-unsaved-changes.tsx`).
+
+- Register a react-hook-form form with `useRegisterFormSave(form, save)`, or any other state
+  with `useRegisterSave({ isDirty, save })`. The bar calls `save`; it must throw when saving fails.
+- Never save a setting directly on change (an update hook plus a toast in an `onChange`). That
+  bypasses the bar and its unsaved-changes warning, so the page behaves inconsistently.
+
 ## Conventions
 
 - Data fetching belongs in `src/hooks/`, page logic in `src/pages/`, shared UI in
