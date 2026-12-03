@@ -1,4 +1,5 @@
 import { stripHtmlTags } from '@openstad-headless/lib/strip-html-tags';
+import { isMatrixAnswerForRow } from '@openstad-headless/ui/src/form-elements/matrix/matrix-answer';
 import {
   EMPTY_MODBREAK_MESSAGE,
   hasModBreakContent,
@@ -231,7 +232,9 @@ export const getSchemaForField = (field: CombinedFieldPropsWithType) => {
         return z.array(z.string()).refine(
           (answers) =>
             uniqueTriggers.every((trigger) => {
-              return answers.some((answer) => answer.startsWith(trigger));
+              return answers.some((answer) =>
+                isMatrixAnswerForRow(answer, trigger)
+              );
             }),
           { message: warning }
         );
