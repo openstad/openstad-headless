@@ -1640,12 +1640,7 @@ export default function WidgetChoiceGuideItems(
                             <FormLabel>Type antwoorden</FormLabel>
                             <Select
                               value={field.value}
-                              onValueChange={(value: string) => {
-                                if (value !== field.value) {
-                                  form.setValue('weights', {});
-                                }
-                                field.onChange(value);
-                              }}>
+                              onValueChange={field.onChange}>
                               <FormControl>
                                 <SelectTrigger>
                                   <SelectValue placeholder="Kies type" />
