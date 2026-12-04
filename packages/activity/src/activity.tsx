@@ -79,33 +79,17 @@ function Activity({
         (data: any) => data?.resource?.projectId == props.projectId
       );
 
-      let formattedCurrent: ActivityData[] = [];
-      let formattedOthers: ActivityData[] = [];
-
-      // format each activity like the activityData type
-      current?.forEach((activity: any) => {
-        formattedCurrent.push({
-          date: activity?.createdAt ?? '',
-          description: activity?.description ?? '-',
-          title: activity?.title ?? '-',
-          label: activity?.label ?? '-',
-          site: activity?.project?.url ?? '',
-        });
-      });
-
-      others?.forEach((activity: any) => {
-        formattedOthers.push({
-          date: activity?.createdAt ?? '',
-          description: activity?.description ?? '-',
-          title: activity?.type?.label ?? '-',
-          label: activity?.type?.label ?? '-',
-          site: activity?.project?.url ?? '',
-        });
+      const toActivityData = (activity: any): ActivityData => ({
+        date: activity?.createdAt ?? '',
+        description: activity?.description ?? '-',
+        title: activity?.resource?.title ?? '-',
+        label: activity?.type?.label ?? '-',
+        site: activity?.project?.url ?? '',
       });
 
       return {
-        currentSite: formattedCurrent,
-        otherSites: formattedOthers,
+        currentSite: current?.map(toActivityData) ?? [],
+        otherSites: others?.map(toActivityData) ?? [],
       };
     }
     return undefined;

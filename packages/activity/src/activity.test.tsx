@@ -98,4 +98,40 @@ describe('Activity', () => {
     expect(items.length).toBe(1);
     expect(items[0].textContent).toContain('Mijn reactie');
   });
+
+  test('shows the resource title and the activity type', async () => {
+    store.activity = {
+      data: {
+        activity: [
+          {
+            description: '',
+            type: { slug: 'vote', label: 'stem' },
+            createdAt: '2026-12-02T10:00:00.000Z',
+            resource: { projectId: 2, title: 'Likes voorbeeld 1' },
+            project: { url: 'site.example.com' },
+          },
+          {
+            description: 'Mooi plan',
+            type: { slug: 'comment', label: 'reactie' },
+            createdAt: '2026-12-01T10:00:00.000Z',
+            resource: { projectId: 3, title: 'Plein' },
+            project: { url: 'other.example.com' },
+          },
+        ],
+      },
+      isLoading: false,
+    };
+    await renderActivity();
+
+    const headers = Array.from(
+      container.querySelectorAll('.activity__header')
+    ).map((header) => ({
+      text: header.textContent,
+      label: header.querySelector('.activity__header--label')?.textContent,
+    }));
+    expect(headers).toEqual([
+      { text: 'Likes voorbeeld 1 stem', label: 'stem' },
+      { text: 'Plein reactie', label: 'reactie' },
+    ]);
+  });
 });
