@@ -30,6 +30,7 @@ const {
   isSafeImageFileName,
   isSafeImageSteps,
   isSafeDocumentPath,
+  attachmentHeaders,
 } = require('./utils');
 const {
   HEIC_EXTENSIONS,
@@ -624,20 +625,13 @@ app.get('/attachments/*', rateLimiter(), async function (req, res) {
   }
 
   const mimeType = mime.lookup(path.extname(objectPath));
-  res.setHeader('Content-Type', mimeType || 'application/octet-stream');
+  res.set(attachmentHeaders(mimeType));
   // fetch() decodes gzip (uploadfs stores SVGs gzipped), so the upstream length
   // only matches the body when the object is not encoded.
   const contentLength = response.headers.get('content-length');
   if (contentLength && !response.headers.get('content-encoding')) {
     res.setHeader('Content-Length', contentLength);
   }
-  res.setHeader('Cache-Control', 'public, max-age=86400');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  // Uploaded SVGs are served inline from this domain: never let them run scripts.
-  res.setHeader(
-    'Content-Security-Policy',
-    "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox"
-  );
 
   const { Readable, pipeline } = require('stream');
   pipeline(Readable.fromWeb(response.body), res, (err) => {

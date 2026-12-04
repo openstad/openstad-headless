@@ -176,8 +176,32 @@ const isSafeDocumentPath = (rawPath, endpoint, folder = 'documents') => {
   }
 };
 
+const SCRIPT_CAPABLE_TYPES = [
+  'image/svg+xml',
+  'text/html',
+  'application/xhtml+xml',
+  'text/xml',
+  'application/xml',
+];
+
+const ATTACHMENT_SANDBOX_CSP =
+  "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+
+const attachmentHeaders = (mimeType) => {
+  const headers = {
+    'Content-Type': mimeType || 'application/octet-stream',
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (SCRIPT_CAPABLE_TYPES.includes(mimeType)) {
+    headers['Content-Security-Policy'] = ATTACHMENT_SANDBOX_CSP;
+  }
+  return headers;
+};
+
 module.exports = {
   ALLOWED_IMAGE_EXTENSIONS,
+  attachmentHeaders,
   isSafeImageFileName,
   isSafeImageSteps,
   isSafeDocumentPath,
