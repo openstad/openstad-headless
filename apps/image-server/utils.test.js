@@ -141,3 +141,18 @@ test('isSafeDocumentPath rejects percent-encoded dot-dot segments', () => {
     isSafeDocumentPath('%2e%2e/x.pdf', 'https://s3.example.com/bucket')
   ).toBe(false);
 });
+
+test('isSafeDocumentPath keeps requests inside the given folder', () => {
+  const endpoint = 'https://b.s3.example.com';
+  expect(
+    isSafeDocumentPath('abc-photo.full.jpg', endpoint, 'attachments')
+  ).toBe(true);
+  for (const p of [
+    '../images/x.jpg',
+    '%2e%2e/documents/x.pdf',
+    'a/../../x',
+    '%2e%2e%2fx',
+  ]) {
+    expect(isSafeDocumentPath(p, endpoint, 'attachments'), p).toBe(false);
+  }
+});

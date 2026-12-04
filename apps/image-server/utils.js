@@ -154,7 +154,7 @@ const isSafeImageSteps = (rawSteps) => {
  * Whether a document path (already stripped of the /document/ prefix) can
  * leave the documents/ prefix once decoded by the upstream URL parser.
  */
-const isSafeDocumentPath = (rawPath, endpoint) => {
+const isSafeDocumentPath = (rawPath, endpoint, folder = 'documents') => {
   if (/#|%23/i.test(rawPath)) return false;
   let decoded;
   try {
@@ -168,8 +168,8 @@ const isSafeDocumentPath = (rawPath, endpoint) => {
   if (endpoint === undefined) return true;
   // Final check on what fetch() will actually request
   try {
-    const prefix = new URL(`${endpoint}/documents/`).pathname;
-    const target = new URL(`${endpoint}/documents/${rawPath}`);
+    const prefix = new URL(`${endpoint}/${folder}/`).pathname;
+    const target = new URL(`${endpoint}/${folder}/${rawPath}`);
     return target.pathname.startsWith(prefix) && !target.hash;
   } catch (e) {
     return false;
