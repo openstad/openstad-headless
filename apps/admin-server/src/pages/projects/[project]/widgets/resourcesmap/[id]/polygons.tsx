@@ -79,7 +79,7 @@ export default function WidgetResourcesMapButton(
   );
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       customPolygon: props?.customPolygon || [],
       customPolygonUrl: polygonUrlDefaults(

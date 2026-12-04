@@ -62,7 +62,7 @@ export default function WidgetResourceFormGeneral(
   const general = (props as any)[category] || {};
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       redirectUrl: general.redirectUrl || '',
       minCharactersWarning:

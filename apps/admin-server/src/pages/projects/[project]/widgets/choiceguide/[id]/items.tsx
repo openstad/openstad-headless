@@ -70,12 +70,17 @@ const TrixEditor = dynamic(
   }
 );
 
-const weightSchema: z.ZodSchema = z.object({
+const weightSchema: z.ZodType<any> = z.object({
   weightX: z.any().optional(),
   weightY: z.any().optional(),
   weightAB: z.any().optional(),
   weightABY: z.any().optional(),
-  choice: z.record(z.lazy(() => weightSchema)).optional(),
+  choice: z
+    .record(
+      z.string(),
+      z.lazy(() => weightSchema)
+    )
+    .optional(),
 });
 
 const formSchema = z.object({
@@ -118,7 +123,7 @@ const formSchema = z.object({
           z.object({
             text: z.string().optional(),
             key: z.string(),
-            weights: z.record(weightSchema).optional(),
+            weights: z.record(z.string(), weightSchema).optional(),
             isOtherOption: z.boolean().optional(),
             defaultValue: z.boolean().optional(),
             image: z.string().optional(),
@@ -161,7 +166,7 @@ const formSchema = z.object({
   imageUploadA: z.string().optional(),
   imageUploadB: z.string().optional(),
   defaultValue: z.string().optional(),
-  weights: z.record(weightSchema).optional(),
+  weights: z.record(z.string(), weightSchema).optional(),
   skipQuestion: z.boolean().optional(),
   skipQuestionAllowExplanation: z.boolean().optional(),
   skipQuestionExplanation: z.string().optional(),
@@ -532,7 +537,7 @@ export default function WidgetChoiceGuideItems(
   });
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 

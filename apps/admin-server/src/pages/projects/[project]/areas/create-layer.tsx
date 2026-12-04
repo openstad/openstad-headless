@@ -35,7 +35,7 @@ export default function ProjectDatalayerCreate() {
   const { createDatalayer } = useDatalayers();
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {},
   });
 

@@ -32,7 +32,7 @@ export default function WidgetResourceOverviewPagination(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       itemsPerPage: props?.itemsPerPage || 30,
       displayPagination: props?.displayPagination || false,

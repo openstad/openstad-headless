@@ -46,7 +46,7 @@ export default function BegrootmoduleExplanation(
   const voteType = data?.config?.votes?.voteType || 'likes';
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       step0: props.step0 ?? '',
       step1: props.step1 ?? '',

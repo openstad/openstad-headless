@@ -39,7 +39,7 @@ export default function WidgetResourceOverviewSearch(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displaySearch: props.displaySearch || false,
       displaySearchText: props.displaySearchText || false,

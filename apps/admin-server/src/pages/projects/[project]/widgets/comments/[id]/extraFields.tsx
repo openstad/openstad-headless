@@ -71,7 +71,7 @@ export default function ArgumentsExtraFields(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       extraFieldsTagGroups: props.extraFieldsTagGroups || [],
       defaultTags: props?.defaultTags || '',

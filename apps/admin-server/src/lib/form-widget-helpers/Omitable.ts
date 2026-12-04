@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const createOmittedSchema = (
-  formSchema: z.AnyZodObject,
+  formSchema: z.ZodObject,
   schemaKeysToOmit: Array<keyof (typeof formSchema)['shape']> = []
 ) =>
   formSchema.omit(
