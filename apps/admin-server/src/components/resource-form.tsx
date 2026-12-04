@@ -446,16 +446,7 @@ export default function ResourceForm({ onFormSubmit, useGlobalSave }: Props) {
     // parse as well, or those fields persist as strings.
     const sent = cloneDeep(form.getValues());
     const finalValues = buildSubmitValues(schema.parse(sent) as FormType);
-    // The save bar shows a thrown message as-is, and the resource hooks throw
-    // English or network errors, so replace them with the message the removed
-    // submit button showed.
-    try {
-      await onFormSubmit(finalValues);
-    } catch {
-      throw new Error(
-        `Inzending kon niet ${id ? 'aangepast' : 'aangemaakt'} worden`
-      );
-    }
+    await onFormSubmit(finalValues);
 
     rebaselineAfterSave(form, sent);
 

@@ -10,25 +10,39 @@ process.env.NODE_CONFIG_DIR = path.resolve(
 process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 
 const require = createRequire(import.meta.url);
+const config = require('config');
 const db = require('../db');
 const requireBodyUserInProject = require('./require-body-user-in-project');
 
 let count;
-db.User.unscoped = () => ({ count });
+let findOne;
+db.User.unscoped = () => ({ count, findOne });
 
-const run = async (body, user = { id: 10 }) => {
+const run = async (
+  body,
+  { user = { id: 10 }, results, projectId = '1' } = {}
+) => {
   const next = vi.fn();
   await requireBodyUserInProject(
-    { body, user, params: { projectId: '1' } },
+    { body, user, results, params: { projectId } },
     {},
     next
   );
   return next.mock.calls[0][0];
 };
 
+const foreignOwner = {
+  projectId: 90,
+  idpUser: { identifier: 'abc', provider: 'openstad' },
+};
+
+const mockFindOne = ({ owner = null, sameIdentity = null } = {}) =>
+  vi.fn(async ({ where }) => (where.id ? owner : sameIdentity));
+
 describe('requireBodyUserInProject', () => {
   beforeEach(() => {
     count = vi.fn(async () => 0);
+    findOne = mockFindOne();
   });
 
   it('passes when no userId is sent', async () => {
@@ -50,5 +64,81 @@ describe('requireBodyUserInProject', () => {
   it('rejects non-numeric ids', async () => {
     expect((await run({ userId: [1] })).status).toBe(400);
     expect((await run({ userId: 'abc' })).status).toBe(400);
+  });
+
+  it('keeps a current owner from the admin project', async () => {
+    findOne = mockFindOne({
+      owner: { projectId: config.get('admin').projectId, idpUser: null },
+    });
+    const error = await run(
+      { userId: 30 },
+      { results: { userId: 30 }, projectId: '114' }
+    );
+    expect(error).toBeUndefined();
+  });
+
+  it('names the account of the same person when the current owner is from another project', async () => {
+    findOne = mockFindOne({ owner: foreignOwner, sameIdentity: { id: 77 } });
+    const error = await run(
+      { userId: '30' },
+      { results: { userId: 30 }, projectId: '114' }
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).toContain('ID 30');
+    expect(error.message).toContain('ID 77');
+    expect(findOne.mock.calls[1][0].where).toEqual({
+      idpUser: { identifier: 'abc', provider: 'openstad' },
+      projectId: '114',
+    });
+  });
+
+  it('explains a current owner from another project without an account here', async () => {
+    findOne = mockFindOne({ owner: foreignOwner });
+    const error = await run(
+      { userId: 30 },
+      { results: { userId: 30 }, projectId: '114' }
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).toContain('ID 30');
+    expect(error.message).not.toContain('Dezelfde persoon');
+  });
+
+  it('explains a current owner that no longer exists', async () => {
+    const error = await run(
+      { userId: 30 },
+      { results: { userId: 30 }, projectId: '114' }
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).toContain('bestaat niet meer');
+    expect(findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not look for an account of an anonymous owner', async () => {
+    findOne = mockFindOne({
+      owner: {
+        projectId: 90,
+        idpUser: { identifier: 'anonymous', provider: 'anonymous' },
+      },
+      sameIdentity: { id: 77 },
+    });
+    const error = await run(
+      { userId: 30 },
+      { results: { userId: 30 }, projectId: '114' }
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).not.toContain('ID 77');
+    expect(findOne).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a new owner from another project without looking up identities', async () => {
+    const error = await run(
+      { userId: 20 },
+      { results: { userId: 30 }, projectId: '114' }
+    );
+    expect(error.status).toBe(400);
+    expect(error.message).toBe(
+      'Gebruiker met ID 20 hoort niet bij dit project.'
+    );
+    expect(findOne).not.toHaveBeenCalled();
   });
 });
