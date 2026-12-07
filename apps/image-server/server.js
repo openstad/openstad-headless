@@ -30,8 +30,8 @@ const {
   isSafeImageFileName,
   isSafeImageSteps,
   isSafeDocumentPath,
-  attachmentHeaders,
 } = require('./utils');
+const { bucketFolderHandler } = require('./bucket-proxy');
 const {
   HEIC_EXTENSIONS,
   HEIC_TOO_MANY_PIXELS,
@@ -597,47 +597,26 @@ function handleFileResponse(filePath, readStream, res) {
   readStream.pipe(res);
 }
 
-/**
- * Serves CMS (Apostrophe uploadfs) attachments from the S3 bucket, so browsers
- * load them from this domain instead of the bucket's public host.
- * Only objects under attachments/ are reachable.
- */
-app.get('/attachments/*', rateLimiter(), async function (req, res) {
-  if (!s3.isEnabled()) return res.status(404).send('Not found');
+app.get(
+  '/attachments/*',
+  rateLimiter(),
+  bucketFolderHandler({
+    folder: 'attachments',
+    isEnabled: () => s3.isEnabled(),
+    getEndpoint: getPublicS3BaseUrl,
+  })
+);
 
-  const objectPath = req.path.replace(/^\/attachments\//, '');
-  const endpoint = getPublicS3BaseUrl();
-  if (!objectPath || !isSafeDocumentPath(objectPath, endpoint, 'attachments')) {
-    return res.status(403).send('Forbidden');
-  }
-
-  let response;
-  try {
-    response = await fetch(`${endpoint}/attachments/${objectPath}`);
-  } catch (err) {
-    console.error('Upstream fetch failed', err);
-    return res.status(502).send('Upstream fetch failed');
-  }
-  if (!response.ok || !response.body) {
-    return res
-      .status(response.ok ? 502 : response.status)
-      .send('File not found');
-  }
-
-  const mimeType = mime.lookup(path.extname(objectPath));
-  res.set(attachmentHeaders(mimeType));
-  // fetch() decodes gzip (uploadfs stores SVGs gzipped), so the upstream length
-  // only matches the body when the object is not encoded.
-  const contentLength = response.headers.get('content-length');
-  if (contentLength && !response.headers.get('content-encoding')) {
-    res.setHeader('Content-Length', contentLength);
-  }
-
-  const { Readable, pipeline } = require('stream');
-  pipeline(Readable.fromWeb(response.body), res, (err) => {
-    if (err) console.error('Attachment stream failed', err.message);
-  });
-});
+app.get(
+  '/exports/*',
+  rateLimiter(),
+  bucketFolderHandler({
+    folder: 'exports',
+    isEnabled: () => s3.isEnabled(),
+    getEndpoint: getPublicS3BaseUrl,
+    cacheControl: 'no-store',
+  })
+);
 
 app.get('/document/*', rateLimiter(), async function (req, res, next) {
   if (s3.isEnabled()) {
