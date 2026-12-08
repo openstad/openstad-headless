@@ -11,6 +11,7 @@ process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 
 const require = createRequire(import.meta.url);
 const nodemailer = require('nodemailer');
+const AzureTransport = require('@openstad-headless/lib/azure-transport');
 const db = require('../../db');
 const sendEngines = require('./index');
 const sendEmail = require('./email');
@@ -45,6 +46,47 @@ describe('email send engine', () => {
     await sendEmail({ message });
 
     expect(sendMail.mock.calls[0][0]).not.toHaveProperty('replyTo');
+  });
+});
+
+describe('email send engine on Microsoft Graph', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  async function graphMessageFor(args) {
+    vi.stubEnv('MAIL_TRANSPORTER_TYPE', 'ms-graph');
+    vi.stubEnv('MAIL_MICROSOFT_GRAPH_CLIENT_ID', 'client');
+    vi.stubEnv('MAIL_MICROSOFT_GRAPH_CLIENT_SECRET', 'secret');
+    vi.stubEnv('MAIL_MICROSOFT_GRAPH_TENANT_ID', 'tenant');
+    vi.spyOn(AzureTransport.prototype, 'getAccessToken').mockResolvedValue(
+      'token'
+    );
+    const fetchMock = vi.fn(async () => ({ ok: true, text: async () => '' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await sendEmail(args);
+
+    return JSON.parse(fetchMock.mock.calls[0][1].body).message;
+  }
+
+  it('adds the Reply-To to the Graph message', async () => {
+    const graphMessage = await graphMessageFor({
+      message,
+      replyTo: 'Team <reply@example.com>',
+    });
+
+    expect(graphMessage.replyTo).toEqual([
+      { emailAddress: { address: 'reply@example.com' } },
+    ]);
+  });
+
+  it('leaves Reply-To out of the Graph message when none is given', async () => {
+    const graphMessage = await graphMessageFor({ message });
+
+    expect(graphMessage).not.toHaveProperty('replyTo');
   });
 });
 
