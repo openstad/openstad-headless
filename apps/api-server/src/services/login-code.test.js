@@ -29,6 +29,10 @@ const validInput = (overrides = {}) => ({
   ...overrides,
 });
 
+// Relative to now: a fixed date makes the signed jwt expire once the stored
+// lifetime has passed, which breaks these tests on a later day.
+const CREATED_AT = new Date(Date.now() - 60 * 1000);
+
 const storedRow = (overrides = {}) => {
   const row = {
     id: 1,
@@ -40,7 +44,7 @@ const storedRow = (overrides = {}) => {
     expireOnClose: false,
     expiresAt: new Date(Date.now() + 60 * 1000),
     consumedAt: null,
-    createdAt: new Date('2026-11-30T09:00:00.000Z'),
+    createdAt: CREATED_AT,
     ...overrides,
   };
   row.update = vi.fn(async (values) => Object.assign(row, values));
@@ -233,9 +237,7 @@ describe('consumeLoginCode', () => {
       userId: 42,
       projectId: 2,
       expiresIn: 7 * 24 * 60 * 60,
-      issuedAt: Math.floor(
-        new Date('2026-11-30T09:00:00.000Z').getTime() / 1000
-      ),
+      issuedAt: Math.floor(CREATED_AT.getTime() / 1000),
     });
   });
 
