@@ -197,7 +197,7 @@ router
     const targetProjectId = parseInt(req.params.projectId, 10);
     const sourceProjectId = req.body.sourceProjectId;
     const ids = Array.isArray(req.body.ids)
-      ? req.body.ids.filter((id) => Number.isInteger(id))
+      ? [...new Set(req.body.ids.filter((id) => Number.isInteger(id)))]
       : [];
 
     if (!Number.isInteger(sourceProjectId) || sourceProjectId < 1) {
@@ -238,9 +238,14 @@ router
       const sourceWidgets = await db.Widget.findAll({
         where: { id: ids, projectId: sourceProjectId },
       });
-      if (sourceWidgets.length === 0) {
+      const foundIds = sourceWidgets.map((widget) => widget.id);
+      const missingIds = ids.filter((id) => !foundIds.includes(id));
+      if (missingIds.length > 0) {
         return next(
-          createError(404, 'No widgets found for these ids in the project')
+          createError(
+            404,
+            `Widgets not found in the source project: ${missingIds.join(', ')}`
+          )
         );
       }
 

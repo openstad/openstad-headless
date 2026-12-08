@@ -97,4 +97,27 @@ describe('POST /project/:projectId/widgets/copy', () => {
       projectId: 2,
     });
   });
+
+  it('answers 404 and copies nothing when some of the ids are missing', async () => {
+    vi.spyOn(db.Widget, 'findAll').mockResolvedValue([
+      { id: 1, can: () => true },
+    ]);
+    const transaction = vi.spyOn(db.sequelize, 'transaction');
+
+    const res = await post(superuser, { sourceProjectId: 2, ids: [1, 2, 3] });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe(
+      'Widgets not found in the source project: 2, 3'
+    );
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('looks up a repeated id once', async () => {
+    const findAll = vi.spyOn(db.Widget, 'findAll').mockResolvedValue([]);
+
+    await post(superuser, { sourceProjectId: 2, ids: [1, 1] });
+
+    expect(findAll.mock.calls[0][0].where.id).toEqual([1]);
+  });
 });
