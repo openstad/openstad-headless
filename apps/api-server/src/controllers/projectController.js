@@ -32,6 +32,7 @@ const getWidgetSettings = require('../routes/widget/widget-settings');
 const dup = require('../services/projectDuplication');
 const projectUsers = require('../services/projectUsers');
 const authClientSync = require('../services/authClientSync');
+const projectPermissions = require('../services/projectPermissions');
 const projectCertificates = require('../services/projectCertificates');
 
 const widgetDefinitions = getWidgetSettings();
@@ -449,9 +450,9 @@ async function prepareDuplicationPayload(req, res, next) {
     let sourceProjectForAuthSync = null;
     if (req.sourceProjectId) {
       const canUseSourceProject =
-        await authClientSync.canUserUseSourceProjectForDuplication({
+        await projectPermissions.isProjectAdminOrEditor({
           user: req.user,
-          sourceProjectId: req.sourceProjectId,
+          projectId: req.sourceProjectId,
         });
       if (!canUseSourceProject) {
         return next(

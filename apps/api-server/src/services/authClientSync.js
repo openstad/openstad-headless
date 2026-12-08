@@ -7,11 +7,7 @@
  * objects / ids (no Express `req`), so they are unit-testable.
  */
 const merge = require('merge');
-const Sequelize = require('sequelize');
-const { Op } = Sequelize;
-const db = require('../db');
 const authSettings = require('../util/auth-settings');
-const hasRole = require('../lib/sequelize-authorization/lib/hasRole');
 
 // Build the per-provider auth config to sync, fetching current client data from
 // the source project's providers where available.
@@ -58,33 +54,6 @@ async function buildAuthProviderSyncConfig({
   }
 
   return providerConfigForSync;
-}
-
-async function isProjectAdminOrEditor({ user, projectId }) {
-  if (hasRole(user, 'superuser')) return true;
-
-  const identifier = user?.idpUser?.identifier;
-  const provider = user?.idpUser?.provider;
-  if (!identifier || !provider) return false;
-
-  const projectUser = await db.User.findOne({
-    where: {
-      projectId,
-      idpUser: { identifier, provider },
-      [Op.or]: [{ role: 'admin' }, { role: 'editor' }],
-    },
-  });
-
-  return !!projectUser;
-}
-
-// Whether `user` may duplicate from the given source project.
-async function canUserUseSourceProjectForDuplication({
-  user,
-  sourceProjectId,
-}) {
-  if (!sourceProjectId) return true;
-  return isProjectAdminOrEditor({ user, projectId: sourceProjectId });
 }
 
 // Strip project-specific credentials/provider ids so a duplicate regenerates them.
@@ -147,8 +116,6 @@ function stripAuthClientManagedFieldsFromProjectConfig(config = {}) {
 
 module.exports = {
   buildAuthProviderSyncConfig,
-  canUserUseSourceProjectForDuplication,
-  isProjectAdminOrEditor,
   sanitizeAuthConfigForDuplication,
   stripAuthClientManagedFieldsFromProjectConfig,
 };

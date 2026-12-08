@@ -1,18 +1,8 @@
 import { createRequire } from 'module';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-// Same CJS singleton the service holds; stub db methods on it. hasRole is a pure
-// function captured at module load, so we exercise it with crafted user roles
-// rather than mocking it.
 const require = createRequire(import.meta.url);
-const db = require('../db');
 const authClientSync = require('./authClientSync');
-
-const origUserFindOne = db.User.findOne;
-
-afterEach(() => {
-  db.User.findOne = origUserFindOne;
-});
 
 describe('sanitizeAuthConfigForDuplication', () => {
   it('strips credentials and provider ids from every provider', () => {
@@ -91,46 +81,6 @@ describe('stripAuthClientManagedFieldsFromProjectConfig', () => {
     expect(
       authClientSync.stripAuthClientManagedFieldsFromProjectConfig(config)
     ).toBe(config);
-  });
-});
-
-describe('canUserUseSourceProjectForDuplication', () => {
-  it('allows when no source project is given', async () => {
-    expect(
-      await authClientSync.canUserUseSourceProjectForDuplication({
-        user: { role: 'member' },
-        sourceProjectId: null,
-      })
-    ).toBe(true);
-  });
-
-  it('allows superusers', async () => {
-    expect(
-      await authClientSync.canUserUseSourceProjectForDuplication({
-        user: { role: 'superuser' },
-        sourceProjectId: 5,
-      })
-    ).toBeTruthy();
-  });
-
-  it('denies when the user has no idpUser identity', async () => {
-    db.User.findOne = vi.fn();
-    expect(
-      await authClientSync.canUserUseSourceProjectForDuplication({
-        user: { role: 'member' },
-        sourceProjectId: 5,
-      })
-    ).toBe(false);
-    expect(db.User.findOne).not.toHaveBeenCalled();
-  });
-
-  it('allows when the user is admin/editor on the source project', async () => {
-    db.User.findOne = vi.fn().mockResolvedValue({ id: 1 });
-    const result = await authClientSync.canUserUseSourceProjectForDuplication({
-      user: { role: 'member', idpUser: { identifier: 'a', provider: 'p' } },
-      sourceProjectId: 5,
-    });
-    expect(result).toBe(true);
   });
 });
 

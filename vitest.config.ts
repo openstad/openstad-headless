@@ -37,6 +37,7 @@ export default defineConfig({
         // #1640 PR1: project route split into services (each unit-tested).
         'apps/api-server/src/services/projectDuplication.js',
         'apps/api-server/src/services/authClientSync.js',
+        'apps/api-server/src/services/projectPermissions.js',
         'apps/api-server/src/services/projectCertificates.js',
         // #1640 PR3: resource route split into services (each unit-tested).
         'apps/api-server/src/services/resourceExtraData.js',

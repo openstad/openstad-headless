@@ -7,10 +7,7 @@ const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const getWidgetSettings = require('../widget/widget-settings');
 const createError = require('http-errors');
 const { snapshotWidgetVersion } = require('../../services/widget-version');
-const {
-  canUserUseSourceProjectForDuplication,
-  isProjectAdminOrEditor,
-} = require('../../services/authClientSync');
+const { isProjectAdminOrEditor } = require('../../services/projectPermissions');
 const { copyWidgetsBetweenProjects } = require('../../services/widgetCopy');
 router.all('*', function (req, res, next) {
   req.scope = [];
@@ -215,9 +212,9 @@ router
     }
 
     try {
-      const canReadSource = await canUserUseSourceProjectForDuplication({
+      const canReadSource = await isProjectAdminOrEditor({
         user: req.user,
-        sourceProjectId,
+        projectId: sourceProjectId,
       });
       if (!canReadSource) {
         return next(
