@@ -36,7 +36,8 @@ module.exports = function (db, sequelize, DataTypes) {
     viewableBy: 'all',
     createableBy: 'editor',
     updateableBy: ['editor', 'owner'],
-    deleteableBy: ['editor', 'owner'],
+    // The admin panel shows the delete button to admins only.
+    deleteableBy: 'admin',
   };
 
   Widget.scopes = function scopes() {

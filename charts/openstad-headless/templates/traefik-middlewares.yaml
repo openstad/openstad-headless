@@ -14,7 +14,8 @@ spec:
       X-Frame-Options: "SAMEORIGIN"
       X-Xss-Protection: "0"
       Referrer-Policy: "same-origin"
-{{- with include "openstad.csp.header" . }}
+{{- $cspHeader := include "openstad.csp.header" . }}
+{{- if and $cspHeader (include "openstad.csp.policy" .) }}
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -26,7 +27,21 @@ metadata:
 spec:
   headers:
     customResponseHeaders:
-      {{ . }}: {{ $.Values.contentSecurityPolicy.policy | quote }}
+      {{ $cspHeader }}: {{ include "openstad.csp.policy" $ | quote }}
+{{- end }}
+{{- if and $cspHeader (include "openstad.csp.adminPolicy" .) }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "openstad.fullname" $ }}-admin-content-security-policy
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "openstad.labels" $ | nindent 4 }}
+spec:
+  headers:
+    customResponseHeaders:
+      {{ $cspHeader }}: {{ include "openstad.csp.adminPolicy" $ | quote }}
 {{- end }}
 ---
 apiVersion: traefik.io/v1alpha1
