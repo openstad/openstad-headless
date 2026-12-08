@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 process.env.NODE_CONFIG_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -12,6 +12,11 @@ process.env.NODE_CONFIG_DIR = path.resolve(
 process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 
 const require = createRequire(import.meta.url);
+const widgetOutput = require('./widget-output');
+vi.spyOn(widgetOutput, 'getWidgetJavascriptOutput').mockImplementation(
+  (settings, type, componentId, config) => `${componentId}\n${config}`
+);
+delete require.cache[require.resolve('./widget')];
 const widgetRouter = require('./widget');
 const widgetSettings = require('./widget-settings');
 
