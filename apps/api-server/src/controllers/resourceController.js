@@ -417,6 +417,31 @@ function requireCanAddResources(req, res, next) {
   return next();
 }
 
+// Anonymous submissions are a resource form setting; enforce it here so the
+// API cannot be used to bypass a form that requires login.
+async function requireAnonymousSubmissionsAllowed(req, res, next) {
+  if (req.user?.id) return next();
+
+  try {
+    const widget = req.body?.widgetId
+      ? await db.Widget.findOne({
+          where: {
+            id: req.body.widgetId,
+            projectId: req.project.id,
+            type: 'resourceform',
+          },
+        })
+      : null;
+
+    if (widget?.config?.info?.allowAnonymousSubmissions !== true) {
+      return next(createError(401, 'Je moet ingelogd zijn om in te zenden'));
+    }
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
 // Build the create payload from the request: parse location, merge submitted
 // data and run spam detection (sets req.isSpamSubmission).
 function prepareCreateResourceData(req) {
@@ -1053,7 +1078,7 @@ async function submitUpdateLinkRequests(req, res, next) {
 function deleteResource(req, res, next) {
   const resource = req.results;
   if (!(resource && resource.can && resource.can('delete')))
-    return next(new Error('You cannot delete this resource'));
+    return next(createError(403, 'You cannot delete this resource'));
 
   resource
     .destroy()
@@ -1240,6 +1265,7 @@ module.exports = {
   // create
   requireProject,
   requireCanAddResources,
+  requireAnonymousSubmissionsAllowed,
   createResource,
   stripStatusesIfCannotMutate,
   applyDefaultStatuses,
