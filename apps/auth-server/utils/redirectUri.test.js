@@ -172,6 +172,15 @@ describe('backslash and returnTo handling', () => {
     ).toThrow(/backslashes/);
   });
 
+  test('rejects a path starting with // on an allowed host', () => {
+    expect(() =>
+      validateRedirectUri(
+        'https://example.nl//evil.example/?openstadlogintoken=x',
+        client
+      )
+    ).toThrow(/must not start with \/\//);
+  });
+
   test('encodeReturnTo only encodes the suffix after returnTo=', () => {
     expect(encodeReturnTo('https://example.nl/?returnTo=/a?b=1&c=2')).toBe(
       'https://example.nl/?returnTo=%2Fa%3Fb%3D1%26c%3D2'

@@ -128,6 +128,10 @@ function validateRedirectUri(value, client, fieldName = 'redirect_uri') {
   if (url.hash) {
     throw invalid('must not contain a fragment', fieldName);
   }
+  // A path starting with // reads as another host when a frontend redirects to it
+  if (url.pathname.startsWith('//')) {
+    throw invalid('path must not start with //', fieldName);
+  }
 
   const allowedDomains = prefillAllowedDomains(
     (client && client.allowedDomains) || []
