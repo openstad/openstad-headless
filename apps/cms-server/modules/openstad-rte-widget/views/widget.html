@@ -1,3 +1,6 @@
-<div
-  data-openstad-rte
-  data-content="{{ data.widget.text.items[0].content }}"></div>
+{% set content = data.widget.text.items[0].content %}
+<div data-openstad-rte data-content="{{ content }}">
+  {% if content %}
+  <div class="rte">{{ content | safe }}</div>
+  {% endif %}
+</div>
