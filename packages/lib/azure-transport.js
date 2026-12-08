@@ -61,6 +61,14 @@ class AzureTransport {
     return emailMatch ? emailMatch[1] : address;
   }
 
+  toRecipients(addresses) {
+    return (Array.isArray(addresses) ? addresses : [addresses]).map(
+      (recipient) => ({
+        emailAddress: { address: this.returnOnlyEmail(recipient) },
+      })
+    );
+  }
+
   /**
    * Send mail.
    * @param {any} mail - mail object (nodemailer MailMessage-like)
@@ -72,6 +80,7 @@ class AzureTransport {
         subject,
         from,
         to,
+        replyTo,
         text,
         html,
         attachments = [],
@@ -83,15 +92,11 @@ class AzureTransport {
 
       const accessToken = await this.getAccessToken();
 
-      const toRecipients = (Array.isArray(to) ? to : [to]).map((recipient) => ({
-        emailAddress: { address: this.returnOnlyEmail(recipient) },
-      }));
-
       const mailMessage = {
         message: {
           subject,
           from: { emailAddress: { address: this.returnOnlyEmail(from) } },
-          toRecipients,
+          toRecipients: this.toRecipients(to),
           body: {
             content: html || text || '',
             contentType: html ? 'HTML' : 'Text',
@@ -105,6 +110,10 @@ class AzureTransport {
         },
         saveToSentItems: false,
       };
+
+      if (replyTo) {
+        mailMessage.message.replyTo = this.toRecipients(replyTo);
+      }
 
       const response = await fetch(
         `${this.graphEndpoint}/v1.0/users/${this.returnOnlyEmail(
