@@ -44,10 +44,16 @@ export default function GlobalSettings({
             <TabsContent value="display" className="p-0">
               <ProjectTags preset="global" />
             </TabsContent>
-            <TabsContent value="branding" className="p-0">
+            <TabsContent
+              value="branding"
+              forceMount
+              className="p-0 data-[state=inactive]:hidden">
               <GlobalBrandingForm />
             </TabsContent>
-            <TabsContent value="email" className="p-0">
+            <TabsContent
+              value="email"
+              forceMount
+              className="p-0 data-[state=inactive]:hidden">
               <GlobalEmailForm whitelistedEmails={whitelistedEmails} />
             </TabsContent>
           </Tabs>
