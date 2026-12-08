@@ -192,6 +192,14 @@ describe('authenticate picks up a login from the url', () => {
       session: {
         save: vi.fn((cb) => cb()),
         destroy: vi.fn((cb) => cb()),
+        // express-session replaces req.session with an empty one
+        regenerate: vi.fn((cb) => {
+          req.session = {
+            save: req.session.save,
+            destroy: req.session.destroy,
+          };
+          cb();
+        }),
         ...session,
       },
     };
@@ -239,6 +247,24 @@ describe('authenticate picks up a login from the url', () => {
     expect(req.session.openStadlastJWTCheck).toBe(0);
     expect(res.redirect).toHaveBeenCalledWith('/page?foo=bar');
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it('regenerates the session id before storing the jwt', async () => {
+    vi.stubGlobal('fetch', loginCodeFetch(200, { jwt: 'session.jwt' }));
+    const { self, req, res, next } = setupPickup({
+      query: { openstadlogintoken: code, openstadprojectid: '1' },
+      originalUrl: `/page?openstadlogintoken=${code}&openstadprojectid=1`,
+      session: { fixated: true },
+    });
+    const oldSession = req.session;
+
+    await middleware(self).authenticate(req, res, next);
+
+    expect(oldSession.regenerate).toHaveBeenCalledTimes(1);
+    expect(req.session).not.toBe(oldSession);
+    expect(oldSession.openstadLoginToken).toBeUndefined();
+    expect(req.session.openstadLoginToken).toBe('session.jwt');
+    expect(req.session.fixated).toBeUndefined();
   });
 
   it('keeps the existing session when the code is refused', async () => {
@@ -305,6 +331,34 @@ describe('authenticate picks up a login from the url', () => {
 
     expect(res.redirect).toHaveBeenCalledWith('/page');
   });
+
+  it.each([
+    [
+      'a protocol-relative path',
+      '//evil.example/?openstadlogintoken=x&code=abc',
+      undefined,
+    ],
+    ['a backslash path', '/\\evil.example/?openstadlogintoken=x', undefined],
+    [
+      'a path that becomes // after the site prefix strip',
+      '/site//evil.example/?openstadlogintoken=x',
+      'site',
+    ],
+  ])(
+    'never redirects off-site for %s',
+    async (_label, originalUrl, sitePrefix) => {
+      vi.stubGlobal('fetch', vi.fn());
+      const { self, req, res } = setupPickup({
+        query: { openstadlogintoken: 'x' },
+        originalUrl,
+        sitePrefix,
+      });
+
+      await middleware(self).authenticate(req, res, vi.fn());
+
+      expect(res.redirect).toHaveBeenCalledWith('/');
+    }
+  );
 
   it('never logs the code or the jwt', async () => {
     vi.stubGlobal('fetch', loginCodeFetch(200, { jwt: 'session.jwt' }));

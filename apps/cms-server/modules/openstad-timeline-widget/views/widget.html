@@ -21,7 +21,7 @@
         {% for link in item.links %} {% if link.url %}
         <li>
           <a
-            href="{{ link.url }}"
+            href="{{ link.url | safeRelativeUrl }}"
             title="{{ link.title }}"
             {%
             if

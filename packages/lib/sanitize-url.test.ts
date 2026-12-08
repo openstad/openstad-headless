@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { sanitizeUrl } from './sanitize-url';
+import { redirectTo, sanitizeUrl } from './sanitize-url';
 
 describe('sanitizeUrl', () => {
   it('returns an empty string for empty or nullish input', () => {
@@ -43,5 +43,28 @@ describe('sanitizeUrl', () => {
 
   it('allows bare domains without a scheme', () => {
     expect(sanitizeUrl('example.com/path')).toBe('example.com/path');
+  });
+});
+
+describe('redirectTo', () => {
+  const setup = () => {
+    const loc = { href: 'http://site.test/' };
+    vi.stubGlobal('document', { location: loc });
+    return loc;
+  };
+
+  it('navigates to safe urls', () => {
+    const loc = setup();
+    redirectTo('https://example.com/done');
+    expect(loc.href).toBe('https://example.com/done');
+    vi.unstubAllGlobals();
+  });
+
+  it('ignores javascript: urls', () => {
+    const loc = setup();
+    redirectTo('javascript:alert(1)');
+    redirectTo('');
+    expect(loc.href).toBe('http://site.test/');
+    vi.unstubAllGlobals();
   });
 });

@@ -104,6 +104,11 @@ module.exports = {
               code: loginToken.value,
             });
             if (result.ok) {
+              // issue a fresh session id so a pre-set (fixated) id never
+              // becomes an authenticated session
+              await new Promise((resolve, reject) =>
+                req.session.regenerate((err) => (err ? reject(err) : resolve()))
+              );
               req.session.openstadLoginToken = result.jwt;
               req.session.openStadlastJWTCheck = 0;
               console.log(
@@ -127,6 +132,12 @@ module.exports = {
             console.log(
               `[${new Date().toISOString()}][cms-auth] sitePrefix stripped: "${originalReturnTo}" -> "${returnTo}"`
             );
+          }
+
+          // Guard against open redirect: url.parse keeps a leading // (and the
+          // sitePrefix strip can create one), which browsers read as another host
+          if (!/^\/(?![/\\])/.test(returnTo)) {
+            returnTo = '/';
           }
 
           console.log(

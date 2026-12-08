@@ -15,6 +15,10 @@ const INVALID_TOKEN_ERRORS = [
   'JsonWebTokenError',
   'NotBeforeError',
 ];
+const REJECTED_SESSION_ERRORS = [
+  'Auth server rejected access token',
+  'Auth server user lookup returned 404',
+];
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 let adapters = {};
@@ -137,14 +141,9 @@ module.exports = async function getUser(req, res, next) {
         userId,
         isFixed,
         projectId,
-      })) || {};
+      })) || anonymousUser();
 
-    if (
-      process.env.MULTI_PROJECT_LOGIN === 'true' &&
-      !isFixed &&
-      userEntity.idpUser &&
-      userEntity.idpUser.identifier
-    ) {
+    if (!isFixed && userEntity.idpUser && userEntity.idpUser.identifier) {
       const ownProjectId = tokenOwnProjectId({
         tokenProjectId,
         userEntity,
@@ -164,6 +163,8 @@ module.exports = async function getUser(req, res, next) {
     }
 
     req.user = userEntity;
+    // lets sensitive self-service changes demand a recent login (fixed tokens have no iat)
+    req.sessionIssuedAt = issuedAt;
 
     return next();
   } catch (error) {
@@ -303,8 +304,13 @@ async function logExpiredTokenUse(req, apiToken) {
  * @param next
  * @returns {*}
  */
+// Own role/id, so a polluted Object.prototype can never supply them
+function anonymousUser() {
+  return { role: 'anonymous', id: null };
+}
+
 function nextWithEmptyUser(req, res, next) {
-  req.user = { role: 'anonymous', id: null };
+  req.user = anonymousUser();
   return next();
 }
 
@@ -433,7 +439,8 @@ async function getUserInstance({
       accessToken: dbUser.idpUser.accesstoken,
     });
 
-    let mergedUser = merge(dbUser, userData);
+    // spread: merge() would also copy inherited (prototype) keys
+    let mergedUser = merge(dbUser, { ...userData });
     if (
       mergedUser.projectId == config.admin.projectId &&
       mergedUser.role == 'admin'
@@ -453,7 +460,9 @@ async function getUserInstance({
         `[${new Date().toISOString()}][auth-middleware] auth server fetch failed: userId=${dbUser?.id || 'unknown'} error=${err?.message}`
       );
     }
-    return await resetUserToken(dbUser);
+    const resetUser = await resetUserToken(dbUser);
+    // the auth server no longer knows this session: do not keep it alive on the stored role
+    return REJECTED_SESSION_ERRORS.includes(err?.message) ? null : resetUser;
   }
 }
 
@@ -464,7 +473,7 @@ async function getUserInstance({
  * @returns {Promise<{}>}
  */
 async function resetUserToken(user) {
-  if (!(user && user.update)) return {};
+  if (!(user && user.update)) return anonymousUser();
   let idpUser = { ...user.idpUser };
   delete idpUser.accesstoken;
   await user.update({

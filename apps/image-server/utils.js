@@ -127,6 +127,9 @@ const isSafeImageSteps = (rawSteps) => {
   }
   for (const step of steps.split('/')) {
     const [name, params = ''] = step.split('=');
+    // image-steam looks step names up on plain objects, so inherited names
+    // (hasOwnProperty, __defineGetter__) would run as commands
+    if (name in Object.prototype) return false;
     const values = {};
     for (const param of params.split(',')) {
       const [key, value] = param.split(':');

@@ -14,6 +14,7 @@ import { getHashBackPath } from '@openstad-headless/lib/hash-back-path';
 import { humanizeDate } from '@openstad-headless/lib/humanize-date';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
+import { redirectTo } from '@openstad-headless/lib/sanitize-url';
 import { LikeWidgetProps, Likes } from '@openstad-headless/likes/src/likes';
 import { BaseProps, ProjectSettingProps } from '@openstad-headless/types';
 import {
@@ -569,7 +570,7 @@ function ResourceDetail({
               appearance="primary-action-button"
               onClick={() => {
                 const hrefUrl = `${urlWithResourceFormForEditing}?openstadResourceId=${resource.id}`;
-                document.location.href = hrefUrl;
+                redirectTo(hrefUrl);
               }}>
               <Icon icon="ri-edit-box-line"></Icon>
               Bewerk de inzending

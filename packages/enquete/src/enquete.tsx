@@ -16,6 +16,7 @@ import type {
   FormStatus,
 } from '@openstad-headless/lib/gtm-datalayer';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
+import { redirectTo } from '@openstad-headless/lib/sanitize-url';
 import { BaseProps, ProjectSettingProps } from '@openstad-headless/types';
 import {
   Banner,
@@ -393,7 +394,7 @@ function Enquete(props: EnqueteWidgetProps) {
       }
 
       if (props.afterSubmitUrl) {
-        location.href = props.afterSubmitUrl.replace('[id]', result.id);
+        redirectTo(props.afterSubmitUrl.replace('[id]', result.id));
       } else {
         notifyCreate();
         if (

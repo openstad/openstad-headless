@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { isUsableJwtSecret } = require('../util/jwt-secret');
 
 function parseAuthHeader(authorizationHeader, { jwtSecret, fixedAuthTokens }) {
   if (authorizationHeader.match(/^bearer /i)) {
@@ -34,6 +35,10 @@ function parseAuthHeader(authorizationHeader, { jwtSecret, fixedAuthTokens }) {
 
 function parseJwt(authorizationHeader, jwtSecret) {
   let token = authorizationHeader.replace(/^bearer /i, '');
+  // never verify against an empty or placeholder secret
+  if (!isUsableJwtSecret(jwtSecret)) {
+    throw new jwt.JsonWebTokenError('jwt secret not configured');
+  }
   try {
     return jwt.verify(token, jwtSecret);
   } catch (err) {

@@ -143,6 +143,22 @@ validate.refreshToken = (token, refreshToken, client) => {
 };
 
 /**
+ * True when both URIs parse and share origin and path.
+ * @param   {String}  given    - The redirect_uri sent with the token request
+ * @param   {String}  expected - The redirect_uri the code was issued to
+ * @returns {Boolean}
+ */
+validate.sameRedirectTarget = (given, expected) => {
+  try {
+    const a = new URL(given);
+    const b = new URL(expected);
+    return a.origin === b.origin && a.pathname === b.pathname;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Given a auth code, client, and redirectURI this will return the auth code if it exists and is
  * not 0, the client id matches it, and the redirectURI matches it, otherwise this will throw an
  * error.
@@ -160,9 +176,15 @@ validate.authCode = (code, authCode, client, redirectURI) => {
     validate.logAndThrow('AuthCode clientID does not match client id given');
   }
 
-  // Fixme: why is this disabled?
-  if (redirectURI !== authCode.redirectURI) {
-    //    validate.logAndThrow('AuthCode redirectURI does not match redirectURI given');
+  // Bind the code to where it was sent (RFC 6749 4.1.3). Compare origin + path
+  // only: the query is rewritten during authorize (returnTo encoding, code param)
+  if (
+    authCode.redirectURI &&
+    !validate.sameRedirectTarget(redirectURI, authCode.redirectURI)
+  ) {
+    validate.logAndThrow(
+      'AuthCode redirectURI does not match redirectURI given'
+    );
   }
   return authCode;
 };

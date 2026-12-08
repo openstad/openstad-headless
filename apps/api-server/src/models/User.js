@@ -686,9 +686,10 @@ module.exports = function (db, sequelize, DataTypes) {
   User.auth = User.prototype.auth = {
     listableBy: 'moderator',
     viewableBy: 'all',
-    createableBy: 'moderator',
-    updateableBy: ['moderator', 'owner'],
-    deleteableBy: ['moderator', 'owner'],
+    // User management is admin-only in the admin panel; owners may still edit themselves.
+    createableBy: 'admin',
+    updateableBy: ['admin', 'owner'],
+    deleteableBy: ['admin', 'owner'],
 
     canCreate: function (user, self) {
       // copy the base functionality

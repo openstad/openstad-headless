@@ -241,6 +241,9 @@ spec:
           - name: MULTI_PROJECT_LOGIN
             value: {{ .Values.multiProjectLogin | default false | toString | quote }}
 
+          - name: AUTH_ALLOW_IMPLICIT_GRANT
+            value: {{ .Values.auth.allowImplicitGrant | default false | toString | quote }}
+
           - name: TRUST_PROXY
             value: {{ .Values.trustProxy | toString | quote }}
 

@@ -188,6 +188,17 @@ describe('GET digest-login hands over a login code instead of the session jwt', 
     });
   });
 
+  it('sends its own digest-login url as redirect_uri when exchanging the code', async () => {
+    const config = require('config');
+    await login({ query: { returnTo: 'https://site.example.com/page' } });
+
+    const [url, init] = global.fetch.mock.calls[0];
+    expect(url).toBe('http://auth.local/oauth/token');
+    expect(JSON.parse(init.body).redirect_uri).toBe(
+      `${config.url}/auth/project/4/digest-login`
+    );
+  });
+
   it('replaces every placeholder in the return url', async () => {
     const res = await login({
       query: {

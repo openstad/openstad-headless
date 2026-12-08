@@ -391,6 +391,31 @@ describe('exchangeAuthorizationCode (exchange)', () => {
     expect(done).toHaveBeenCalledWith(null, false);
   });
 
+  it('accepts the same redirect origin and path with a different query', async () => {
+    const done = vi.fn();
+    const code = await issueCode();
+
+    oauth2.exchangeAuthorizationCode(client, code, `${redirectURI}?x=1`, done);
+    await flush();
+
+    expect(done.mock.calls[0][0]).toBeNull();
+    expect(done.mock.calls[0][1]).toBeTruthy();
+  });
+
+  it.each([
+    ['another path on the same host', 'https://app.example.com//evil.example/'],
+    ['another host', 'https://evil.example/cb'],
+    ['no redirect_uri', undefined],
+  ])('calls done(null, false) for %s', async (_label, given) => {
+    const done = vi.fn();
+    const code = await issueCode();
+
+    oauth2.exchangeAuthorizationCode(client, code, given, done);
+    await flush();
+
+    expect(done).toHaveBeenCalledWith(null, false);
+  });
+
   it('calls done(null, false) when the code was already consumed (replay)', async () => {
     const done = vi.fn();
     const code = await issueCode();

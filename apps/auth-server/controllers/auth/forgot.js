@@ -5,7 +5,6 @@
 const passport = require('passport');
 const bcrypt = require('bcrypt');
 const saltRounds = 10;
-const hat = require('hat');
 const login = require('connect-ensure-login');
 const db = require('../../db');
 const tokenUrl = require('../../services/tokenUrl');

@@ -2,9 +2,17 @@ const express = require('express');
 const db = require('../../db');
 const auth = require('../../middleware/sequelize-authorization-middleware');
 const pagination = require('../../middleware/pagination');
+const requireAdmin = require('../../middleware/require-admin');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 
 let router = express.Router({ mergeParams: true });
+
+// Global tags (project 0) are managed on a settings page the admin panel shows only to admins.
+router.all('*', function (req, res, next) {
+  const isGlobal = String(req.params.projectId ?? '0') === '0';
+  if (isGlobal && req.method !== 'GET') return requireAdmin(req, res, next);
+  next();
+});
 
 router.all('*', function (req, res, next) {
   req.scope = [];

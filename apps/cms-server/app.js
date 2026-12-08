@@ -27,6 +27,7 @@ const messageStreaming = require('./services/message-streaming');
 
 const compression = require('compression');
 const path = require('node:path');
+const { projectDomainKey } = require('./lib/project-domain-key');
 const { loginUrlSuffix } = require('./modules/openstad-auth/lib/login-url');
 
 let projects = {};
@@ -103,9 +104,21 @@ async function setupProject(project) {
     project.domain = project.url;
     project.url = protocol + project.url;
   }
-  let url = Url.parse(project.url);
+  const domain = projectDomainKey(project.url);
+  if (!domain) {
+    console.log(
+      `Project ${project.id} skipped: url does not parse to its own host`
+    );
+    return;
+  }
 
-  const domain = url.host + (url.path && url.path != '/' ? url.path : '');
+  // never let a project overwrite the routing key of another project
+  if (projects[domain] && projects[domain].id !== project.id) {
+    console.log(
+      `Project ${project.id} skipped: routing key ${domain} is used by project ${projects[domain].id}`
+    );
+    return;
+  }
 
   // for convenience and speed we set the domain name as the key
   projects[domain] = project;
@@ -240,6 +253,8 @@ async function run(id, projectData, options, callback) {
         options: {
           session: {
             secret: sessionSecret,
+            // Apostrophe also applies these options to its CSRF cookie.
+            cookie: { secure: process.env.NODE_ENV === 'production' },
           },
         },
       },
