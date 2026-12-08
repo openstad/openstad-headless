@@ -332,6 +332,34 @@ describe('authenticate picks up a login from the url', () => {
     expect(res.redirect).toHaveBeenCalledWith('/page');
   });
 
+  it.each([
+    [
+      'a protocol-relative path',
+      '//evil.example/?openstadlogintoken=x&code=abc',
+      undefined,
+    ],
+    ['a backslash path', '/\\evil.example/?openstadlogintoken=x', undefined],
+    [
+      'a path that becomes // after the site prefix strip',
+      '/site//evil.example/?openstadlogintoken=x',
+      'site',
+    ],
+  ])(
+    'never redirects off-site for %s',
+    async (_label, originalUrl, sitePrefix) => {
+      vi.stubGlobal('fetch', vi.fn());
+      const { self, req, res } = setupPickup({
+        query: { openstadlogintoken: 'x' },
+        originalUrl,
+        sitePrefix,
+      });
+
+      await middleware(self).authenticate(req, res, vi.fn());
+
+      expect(res.redirect).toHaveBeenCalledWith('/');
+    }
+  );
+
   it('never logs the code or the jwt', async () => {
     vi.stubGlobal('fetch', loginCodeFetch(200, { jwt: 'session.jwt' }));
     const { self, req, res } = setupPickup({

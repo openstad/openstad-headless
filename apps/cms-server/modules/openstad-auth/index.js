@@ -134,6 +134,12 @@ module.exports = {
             );
           }
 
+          // Guard against open redirect: url.parse keeps a leading // (and the
+          // sitePrefix strip can create one), which browsers read as another host
+          if (!/^\/(?![/\\])/.test(returnTo)) {
+            returnTo = '/';
+          }
+
           console.log(
             `[${new Date().toISOString()}][cms-auth] login token received, redirecting to: ${returnTo}`
           );
