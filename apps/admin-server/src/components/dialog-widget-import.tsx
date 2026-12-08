@@ -95,7 +95,11 @@ function ImportWidgetDialogBody({
   const importInFlight = useRef(false);
 
   const widgetDefinitions = useWidgetDefinitions();
-  const { data: projects, isLoading: isLoadingProjects } = useProjectList();
+  const {
+    data: projects,
+    isLoading: isLoadingProjects,
+    error: projectsError,
+  } = useProjectList();
   const {
     data: sourceWidgets,
     isLoading: isLoadingSourceWidgets,
@@ -181,11 +185,20 @@ function ImportWidgetDialogBody({
               ))}
             </SelectContent>
           </Select>
-          {!isLoadingProjects && otherProjects.length === 0 && (
-            <p className="text-sm text-muted-foreground mt-2">
-              Er zijn geen andere projecten waaruit je kunt importeren.
-            </p>
-          )}
+          <div aria-live="polite">
+            {!isLoadingProjects && projectsError && (
+              <p className="text-sm text-destructive mt-2">
+                De projecten konden niet worden opgehaald.
+              </p>
+            )}
+            {!isLoadingProjects &&
+              !projectsError &&
+              otherProjects.length === 0 && (
+                <p className="text-sm text-muted-foreground mt-2">
+                  Er zijn geen andere projecten waaruit je kunt importeren.
+                </p>
+              )}
+          </div>
         </div>
 
         {sourceProjectId && (
