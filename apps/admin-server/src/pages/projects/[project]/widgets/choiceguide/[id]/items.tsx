@@ -33,6 +33,7 @@ import {
   applySelectedMatrixEdit,
   applySelectedOptionEdit,
   ensureABDefaultsOnWeights,
+  keepPendingMatrixEntries,
   mergeChoiceGuideWeights,
   mergeSelectedItem,
 } from '@/lib/open-item-merge';
@@ -69,12 +70,17 @@ const TrixEditor = dynamic(
   }
 );
 
-const weightSchema: z.ZodSchema = z.object({
+const weightSchema: z.ZodType<any> = z.object({
   weightX: z.any().optional(),
   weightY: z.any().optional(),
   weightAB: z.any().optional(),
   weightABY: z.any().optional(),
-  choice: z.record(z.lazy(() => weightSchema)).optional(),
+  choice: z
+    .record(
+      z.string(),
+      z.lazy(() => weightSchema)
+    )
+    .optional(),
 });
 
 const formSchema = z.object({
@@ -117,7 +123,7 @@ const formSchema = z.object({
           z.object({
             text: z.string().optional(),
             key: z.string(),
-            weights: z.record(weightSchema).optional(),
+            weights: z.record(z.string(), weightSchema).optional(),
             isOtherOption: z.boolean().optional(),
             defaultValue: z.boolean().optional(),
             image: z.string().optional(),
@@ -160,7 +166,7 @@ const formSchema = z.object({
   imageUploadA: z.string().optional(),
   imageUploadB: z.string().optional(),
   defaultValue: z.string().optional(),
-  weights: z.record(weightSchema).optional(),
+  weights: z.record(z.string(), weightSchema).optional(),
   skipQuestion: z.boolean().optional(),
   skipQuestionAllowExplanation: z.boolean().optional(),
   skipQuestionExplanation: z.string().optional(),
@@ -398,7 +404,7 @@ export default function WidgetChoiceGuideItems(
     values: FormData,
     updatedMatrixOption: 'rows' | 'columns'
   ) {
-    if (matrixOption) {
+    if (matrixOption?.type === updatedMatrixOption) {
       setMatrixOptions((currentMatrix) => {
         const updatedMatrix = { ...currentMatrix };
 
@@ -457,16 +463,23 @@ export default function WidgetChoiceGuideItems(
         text: newText,
       };
 
-      setMatrixOptions((currentMatrix) => ({
-        rows:
-          updatedMatrixOption === 'rows'
-            ? [...currentMatrix.rows, newMatrixOption]
-            : currentMatrix.rows,
-        columns:
-          updatedMatrixOption === 'columns'
-            ? [...currentMatrix.columns, newMatrixOption]
-            : currentMatrix.columns,
-      }));
+      setMatrixOptions((currentMatrix) => {
+        const editedMatrix = applySelectedMatrixEdit(
+          currentMatrix,
+          matrixOption,
+          values.matrix
+        );
+        return {
+          rows:
+            updatedMatrixOption === 'rows'
+              ? [...editedMatrix.rows, newMatrixOption]
+              : editedMatrix.rows,
+          columns:
+            updatedMatrixOption === 'columns'
+              ? [...editedMatrix.columns, newMatrixOption]
+              : editedMatrix.columns,
+        };
+      });
     }
   }
 
@@ -524,7 +537,7 @@ export default function WidgetChoiceGuideItems(
   });
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
@@ -632,7 +645,11 @@ export default function WidgetChoiceGuideItems(
   useEffect(() => {
     form.reset({
       ...form.getValues(),
-      matrix: matrixOptions,
+      matrix: keepPendingMatrixEntries(
+        matrixOptions,
+        form.getValues('matrix'),
+        matrixOption?.type
+      ),
     });
   }, [matrixOption, form, matrixOptions]);
 
@@ -698,7 +715,14 @@ export default function WidgetChoiceGuideItems(
       };
       setMatrixOptions(newMatrixOptions);
 
-      form.setValue('matrix', newMatrixOptions);
+      form.setValue(
+        'matrix',
+        keepPendingMatrixEntries(
+          newMatrixOptions,
+          form.getValues('matrix'),
+          matrixOption?.type
+        )
+      );
     } else {
       setOptions((currentLinks) => {
         return handleMovementOrDeletion(
@@ -767,10 +791,6 @@ export default function WidgetChoiceGuideItems(
     const finalDimensions =
       chosenConfig === 'hidden' || typeWithoutDimension ? [] : dimensions;
 
-    if (finalDimensions.length > 0) {
-      form.setValue('weights', {});
-    }
-
     setDimensions(finalDimensions);
   }, [form.watch('type')]);
 
@@ -804,6 +824,15 @@ export default function WidgetChoiceGuideItems(
     setOptions([]);
     setMatrixOptions(matrixDefault);
     setSelectedItemId(null);
+  }
+
+  function startNewItem() {
+    if (!releaseOpenItem()) return;
+    resetForm();
+    setActiveTab('1');
+    setSettingOptions(false);
+    setOption(null);
+    setMatrixOption(null);
   }
 
   function selectOption(option: Option) {
@@ -1131,6 +1160,14 @@ export default function WidgetChoiceGuideItems(
                         ))
                     : 'Geen items'}
                 </div>
+                {selectedItem && (
+                  <Button
+                    className="w-full mt-4"
+                    type="button"
+                    onClick={startNewItem}>
+                    Nieuw item
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1234,6 +1271,7 @@ export default function WidgetChoiceGuideItems(
 
                             return (
                               <FormField
+                                key={activeOption}
                                 control={form.control}
                                 name={`matrix.${matrixItem.type}.${activeOption}.text`}
                                 render={({ field }) => (
@@ -1291,7 +1329,7 @@ export default function WidgetChoiceGuideItems(
                               : options.length;
 
                           return form.watch('type') !== 'images' ? (
-                            <>
+                            <React.Fragment key={activeOption}>
                               <FormField
                                 control={form.control}
                                 name={`options.${activeOption}.titles.0.key`}
@@ -1372,9 +1410,9 @@ export default function WidgetChoiceGuideItems(
                                   )}
                                 />
                               )}
-                            </>
+                            </React.Fragment>
                           ) : (
-                            <>
+                            <React.Fragment key={activeOption}>
                               <ImageUploader
                                 form={form}
                                 project={project as string}
@@ -1457,7 +1495,7 @@ export default function WidgetChoiceGuideItems(
                                   </>
                                 )}
                               />
-                            </>
+                            </React.Fragment>
                           );
                         })()}
 
@@ -3037,27 +3075,15 @@ export default function WidgetChoiceGuideItems(
 
                   <div className="flex gap-2">
                     {selectedItem && (
-                      <>
-                        <Button
-                          className="w-fit mt-4 bg-secondary text-black hover:text-white"
-                          type="button"
-                          onClick={() => {
-                            resetForm();
-                            setActiveTab('1');
-                          }}>
-                          Annuleer
-                        </Button>
-                        <Button
-                          className="w-fit mt-4"
-                          type="button"
-                          onClick={() => {
-                            if (!releaseOpenItem()) return;
-                            resetForm();
-                            setActiveTab('1');
-                          }}>
-                          Nieuw item
-                        </Button>
-                      </>
+                      <Button
+                        className="w-fit mt-4 bg-secondary text-black hover:text-white"
+                        type="button"
+                        onClick={() => {
+                          resetForm();
+                          setActiveTab('1');
+                        }}>
+                        Annuleer
+                      </Button>
                     )}
                     {!selectedItem && (
                       <Button className="w-fit mt-4" type="submit">

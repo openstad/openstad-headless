@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import {
   ALLOWED_IMAGE_EXTENSIONS,
+  attachmentHeaders,
   createFilename,
   isAllowedImageUpload,
   isSafeDocumentPath,
@@ -151,4 +152,57 @@ test('isSafeDocumentPath rejects percent-encoded dot-dot segments', () => {
   expect(
     isSafeDocumentPath('%2e%2e/x.pdf', 'https://s3.example.com/bucket')
   ).toBe(false);
+});
+
+test('isSafeDocumentPath keeps requests inside the given folder', () => {
+  const endpoint = 'https://b.s3.example.com';
+  expect(
+    isSafeDocumentPath('abc-photo.full.jpg', endpoint, 'attachments')
+  ).toBe(true);
+  for (const p of [
+    '../images/x.jpg',
+    '%2e%2e/documents/x.pdf',
+    'a/../../x',
+    '%2e%2e%2fx',
+  ]) {
+    expect(isSafeDocumentPath(p, endpoint, 'attachments'), p).toBe(false);
+  }
+});
+
+test('attachmentHeaders sandboxes only files a browser can run script in', () => {
+  const csp =
+    "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+
+  for (const type of [
+    'image/svg+xml',
+    'text/html',
+    'application/xhtml+xml',
+    'text/xml',
+    'application/xml',
+  ]) {
+    expect(attachmentHeaders(type)['Content-Security-Policy']).toBe(csp);
+  }
+
+  for (const type of [
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+    'text/plain',
+    'text/csv',
+  ]) {
+    expect(attachmentHeaders(type)).not.toHaveProperty(
+      'Content-Security-Policy'
+    );
+  }
+});
+
+test('attachmentHeaders keeps type, cache and nosniff on every file', () => {
+  expect(attachmentHeaders('application/pdf')).toEqual({
+    'Content-Type': 'application/pdf',
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  expect(attachmentHeaders(false)['Content-Type']).toBe(
+    'application/octet-stream'
+  );
 });

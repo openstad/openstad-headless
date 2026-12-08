@@ -67,7 +67,7 @@ export default function WidgetDistributionModuleDistribute(
   };
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       total: defaultValue('total', 30000, 0) as number,
       choice: defaultValue('choice', 'budget', 'budget') as string,

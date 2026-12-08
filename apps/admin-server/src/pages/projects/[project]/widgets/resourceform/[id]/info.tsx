@@ -33,7 +33,7 @@ export default function WidgetResourceFormInfo(
   const info = (props as any)[category] || {};
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       allowAnonymousSubmissions: info.allowAnonymousSubmissions || false,
       loginText: info.loginText || '',

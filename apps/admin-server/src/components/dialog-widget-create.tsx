@@ -80,7 +80,7 @@ export function CreateWidgetDialog({ projectId }: Props) {
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       description: '',
       type: widgetTypes[0][0],

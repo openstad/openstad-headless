@@ -157,7 +157,7 @@ const isSafeImageSteps = (rawSteps) => {
  * Whether a document path (already stripped of the /document/ prefix) can
  * leave the documents/ prefix once decoded by the upstream URL parser.
  */
-const isSafeDocumentPath = (rawPath, endpoint) => {
+const isSafeDocumentPath = (rawPath, endpoint, folder = 'documents') => {
   if (/#|%23/i.test(rawPath)) return false;
   let decoded;
   try {
@@ -171,16 +171,40 @@ const isSafeDocumentPath = (rawPath, endpoint) => {
   if (endpoint === undefined) return true;
   // Final check on what fetch() will actually request
   try {
-    const prefix = new URL(`${endpoint}/documents/`).pathname;
-    const target = new URL(`${endpoint}/documents/${rawPath}`);
+    const prefix = new URL(`${endpoint}/${folder}/`).pathname;
+    const target = new URL(`${endpoint}/${folder}/${rawPath}`);
     return target.pathname.startsWith(prefix) && !target.hash;
   } catch (e) {
     return false;
   }
 };
 
+const SCRIPT_CAPABLE_TYPES = [
+  'image/svg+xml',
+  'text/html',
+  'application/xhtml+xml',
+  'text/xml',
+  'application/xml',
+];
+
+const ATTACHMENT_SANDBOX_CSP =
+  "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
+
+const attachmentHeaders = (mimeType) => {
+  const headers = {
+    'Content-Type': mimeType || 'application/octet-stream',
+    'Cache-Control': 'public, max-age=86400',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (SCRIPT_CAPABLE_TYPES.includes(mimeType)) {
+    headers['Content-Security-Policy'] = ATTACHMENT_SANDBOX_CSP;
+  }
+  return headers;
+};
+
 module.exports = {
   ALLOWED_IMAGE_EXTENSIONS,
+  attachmentHeaders,
   isSafeImageFileName,
   isSafeImageSteps,
   isSafeDocumentPath,

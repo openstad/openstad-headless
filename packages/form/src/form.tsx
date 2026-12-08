@@ -37,6 +37,7 @@ import type {
 } from './props';
 import { evaluateFeedback, isGraded } from './utils/feedback';
 import { resolveFieldInteraction } from './utils/interaction';
+import { pickOtherOptionValues } from './utils/other-option-values';
 import { computeEffectivePagination } from './utils/pagination';
 import { updateRouting } from './utils/routing';
 import { scrollToFirstError } from './utils/scroll';
@@ -602,6 +603,11 @@ function Form({
           randomId={randomId}
           fieldInvalid={fieldInvalid}
           overrideDefaultValue={field.fieldKey && formValues[field.fieldKey]}
+          overrideOtherOptionValues={
+            field.fieldKey
+              ? pickOtherOptionValues(formValues, field.fieldKey)
+              : undefined
+          }
           currentPage={currentPage}
           setCurrentPage={setCurrentPage}
           confirmed={confirmed}

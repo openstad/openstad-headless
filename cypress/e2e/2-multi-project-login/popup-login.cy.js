@@ -150,24 +150,30 @@ describe('Multi-project login: first login through a popup', () => {
       .its('request.url')
       .should((url) => {
         expect(new URL(url).searchParams.get('popup')).to.eq('1');
+      })
+      .then((loginUrl) => cy.request(loginUrl))
+      .then((loginPage) => {
+        const csrf = loginPage.body.match(/name="_csrf" value="([^"]+)"/)[1];
+        const formUrl = loginPage.redirects.at(-1).replace(/^\d+: /, '');
+        return cy.request({
+          method: 'POST',
+          url: formUrl,
+          form: true,
+          body: { unique_code: code, _csrf: csrf },
+        });
+      })
+      .then(({ body }) => {
+        const loginCode = body.match(/olc1_\d+_[A-Za-z0-9_-]{43}/)[0];
+        cy.window().then((win) => {
+          win.dispatchEvent(
+            new win.MessageEvent('message', {
+              data: { type: 'openstad-login', projectId, code: loginCode },
+              origin: new URL(apiUrl()).origin,
+              source: popup,
+            })
+          );
+        });
       });
-
-    cy.request(
-      'POST',
-      `${apiUrl()}/auth/project/${projectId}/uniquecode-login?useAuth=default`,
-      { code }
-    ).then(({ body }) => {
-      expect(body.jwt).to.be.a('string');
-      cy.window().then((win) => {
-        win.dispatchEvent(
-          new win.MessageEvent('message', {
-            data: { type: 'openstad-login', projectId, jwt: body.jwt },
-            origin: new URL(apiUrl()).origin,
-            source: popup,
-          })
-        );
-      });
-    });
 
     cy.wait('@vote').its('response.statusCode').should('eq', 200);
     cy.get('button[aria-pressed="true"]').should('exist');

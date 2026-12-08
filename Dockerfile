@@ -158,6 +158,7 @@ WORKDIR /opt/openstad-headless
 
 # Install only necessary system dependencies for runtime and clean up unnecessary files
 RUN apt-get update && \
+    apt-get upgrade -y && \
     apt-get install -y netcat-traditional && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*

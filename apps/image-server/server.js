@@ -31,6 +31,7 @@ const {
   isSafeImageSteps,
   isSafeDocumentPath,
 } = require('./utils');
+const { bucketFolderHandler } = require('./bucket-proxy');
 const {
   HEIC_EXTENSIONS,
   HEIC_TOO_MANY_PIXELS,
@@ -595,6 +596,27 @@ function handleFileResponse(filePath, readStream, res) {
 
   readStream.pipe(res);
 }
+
+app.get(
+  '/attachments/*',
+  rateLimiter(),
+  bucketFolderHandler({
+    folder: 'attachments',
+    isEnabled: () => s3.isEnabled(),
+    getEndpoint: getPublicS3BaseUrl,
+  })
+);
+
+app.get(
+  '/exports/*',
+  rateLimiter(),
+  bucketFolderHandler({
+    folder: 'exports',
+    isEnabled: () => s3.isEnabled(),
+    getEndpoint: getPublicS3BaseUrl,
+    cacheControl: 'no-store',
+  })
+);
 
 app.get('/document/*', rateLimiter(), async function (req, res, next) {
   if (s3.isEnabled()) {

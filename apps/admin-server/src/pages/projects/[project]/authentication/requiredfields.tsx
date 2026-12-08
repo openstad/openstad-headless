@@ -106,7 +106,7 @@ const requiredUserFields = [
 
 const formSchema = z.object({
   requiredUserFields: z.string().array().default([]),
-  requiredUserFieldsLabels: z.record(z.string()).default({}),
+  requiredUserFieldsLabels: z.record(z.string(), z.string()).default({}),
   title: z.string().optional(),
   description: z.string().optional(),
   buttonText: z.string().optional(),
@@ -189,13 +189,13 @@ export default function ProjectAuthenticationRequiredFields() {
 
   // User form instance
   const userForm = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: userDefaults(),
   });
 
   // Anonymous form instance
   const anonymousForm = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: anonymousDefaults(),
   });
 
