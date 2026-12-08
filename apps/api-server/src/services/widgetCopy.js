@@ -36,8 +36,6 @@ async function copyWidgetsBetweenProjects({ sourceWidgets, targetProjectId }) {
       const config = JSON.parse(JSON.stringify(copy.config));
       const { clearedKeys } = remapConfig(config, {
         tagMap,
-        statusMap: {},
-        markerSetMap: {},
         widgetMap,
         targetProjectId,
       });

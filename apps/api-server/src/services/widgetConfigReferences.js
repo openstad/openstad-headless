@@ -93,10 +93,7 @@ function remapSingleId(value, idMap) {
   };
 }
 
-function remapConfig(
-  config,
-  { tagMap, statusMap, markerSetMap, widgetMap, targetProjectId }
-) {
+function remapConfig(config, { tagMap, widgetMap, targetProjectId }) {
   const clearedKeys = [];
 
   const walk = (node, path) => {
@@ -108,14 +105,8 @@ function remapConfig(
 
       if (MARKER_SET_LIST_KEYS.has(key)) {
         if (!Array.isArray(value)) continue;
-        const kept = value
-          .filter((entry) => entry && markerSetMap[String(entry.id)])
-          .map((entry) => ({
-            ...entry,
-            id: Number(markerSetMap[String(entry.id)]),
-          }));
-        if (kept.length !== value.length) clearedKeys.push(keyPath);
-        node[key] = kept;
+        if (value.length > 0) clearedKeys.push(keyPath);
+        node[key] = [];
         continue;
       }
 
@@ -144,7 +135,7 @@ function remapConfig(
         node[key] = mapped;
         if (lostIds) clearedKeys.push(keyPath);
       } else if (STATUS_ID_LIST_KEYS.has(key)) {
-        const { value: mapped, lostIds } = remapIdList(value, statusMap);
+        const { value: mapped, lostIds } = remapIdList(value, {});
         node[key] = mapped;
         if (lostIds) clearedKeys.push(keyPath);
       } else if (WIDGET_ID_KEYS.has(key)) {

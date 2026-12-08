@@ -20,8 +20,6 @@ const GLOBAL_TAG_ID = 50;
 
 const maps = {
   tagMap: { [GLOBAL_TAG_ID]: GLOBAL_TAG_ID },
-  statusMap: {},
-  markerSetMap: {},
   widgetMap: { 11: 211, 12: 212 },
   targetProjectId: 9,
 };
