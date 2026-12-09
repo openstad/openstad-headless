@@ -272,6 +272,44 @@ async function unsubscribe(req, res, next) {
 // List users  (GET /)
 // ----------------------------------------------------------------------------
 
+const SUBMITTER_SEARCH_LIMIT = 8;
+
+/**
+ * Search the users of one project for the "Indiener" field of the admin's resource form.
+ * The general user list is for admins only; staff who may submit a resource on behalf of
+ * someone else (moderators and up, see the resource controller) get this narrow search:
+ * one project, no anonymous accounts, at most 8 results, only what the field shows.
+ */
+async function searchSubmitters(req, res, next) {
+  if (!hasRole(req.user, 'moderator')) {
+    return next(createError(403, 'You are not allowed to search users'));
+  }
+  const term = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (term.length < 2) return res.json([]);
+  try {
+    const where = {
+      projectId: req.params.projectId,
+      role: { [Op.not]: 'anonymous' },
+    };
+    applyUserSearchFilter(where, term);
+    const users = await db.User.findAll({
+      where,
+      limit: SUBMITTER_SEARCH_LIMIT,
+      order: [['name', 'ASC']],
+    });
+    return res.json(
+      users.map((user) => ({
+        id: user.id,
+        name: user.name,
+        displayName: user.displayName,
+        email: user.email,
+      }))
+    );
+  } catch (err) {
+    return next(err);
+  }
+}
+
 function applyListableScope(req, res, next) {
   let role = req.user.role == 'superuser' ? 'admin' : req.user.role;
   req.scope.push({ method: ['onlyListable', req.user.id, role] });
@@ -1082,6 +1120,7 @@ module.exports = {
   // unsubscribe
   unsubscribe,
   // list
+  searchSubmitters,
   applyListableScope,
   listUsers,
   respondResults,

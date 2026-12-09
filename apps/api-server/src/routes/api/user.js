@@ -21,6 +21,9 @@ router.route('/unsubscribe/:userId/:userHash').get(ctrl.unsubscribe);
 // /user is only available for admins
 router.all('*', ctrl.requireProjectOrAdminGet);
 
+// search for the submitter field of the resource form; open to moderators and up
+router.route('/submitter-search').get(ctrl.searchSubmitters);
+
 router
   .route('/')
   // list users

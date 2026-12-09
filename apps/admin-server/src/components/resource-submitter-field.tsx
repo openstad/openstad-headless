@@ -30,7 +30,6 @@ type Props = {
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_SEARCH_LENGTH = 2;
-const MAX_RESULTS = 8;
 
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
@@ -38,14 +37,11 @@ export function submitterName(user?: SubmitterUser | null) {
   return user?.displayName || user?.name || user?.email || 'Naam onbekend';
 }
 
+// A dedicated search: the general user list is for admins only, and moderators and
+// editors add submissions on behalf of others too.
 function usersUrl(projectId: string, q: string) {
-  const params = new URLSearchParams({
-    q,
-    page: '0',
-    pageSize: String(MAX_RESULTS),
-    excludeAnonymous: '1',
-  });
-  return `/api/openstad/api/project/${projectId}/user?${params.toString()}`;
+  const params = new URLSearchParams({ q });
+  return `/api/openstad/api/project/${projectId}/user/submitter-search?${params.toString()}`;
 }
 
 async function searchUsers(
