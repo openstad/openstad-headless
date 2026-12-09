@@ -22,7 +22,13 @@ import {
   prepareStatuses,
 } from './utils/status-import-helper';
 import { extractUniqueTags, prepareTags } from './utils/tags-import-helper';
-import { extractUniqueUserIds, prepareUsers } from './utils/user-import-helper';
+import {
+  extractUniqueUserIds,
+  extractUniqueUsersByEmail,
+  prepareUsers,
+  prepareUsersByEmail,
+  rowUserEmail,
+} from './utils/user-import-helper';
 import validateFileData from './validate-file-data';
 import { processXlsFile } from './xls-extractor';
 
@@ -196,8 +202,13 @@ export const ImportButton = ({ project }: { project: string }) => {
     );
     const tagMapping = await prepareTags(uniqueTags, tags || [], createTag);
     const userMapping = await prepareUsers(uniqueUserIds, project, createUser);
+    const userEmailMapping = await prepareUsersByEmail(
+      extractUniqueUsersByEmail(translatedValues),
+      project,
+      createUser
+    );
 
-    return { statusMapping, tagMapping, userMapping };
+    return { statusMapping, tagMapping, userMapping, userEmailMapping };
   };
 
   const getStatusIdsFromMapping = (
@@ -241,15 +252,29 @@ export const ImportButton = ({ project }: { project: string }) => {
 
   const getUserIdFromMapping = (
     value: any,
-    mapping: Map<number, number>
+    mapping: Map<number, number>,
+    emailMapping: Map<string, number>
   ): number | undefined => {
     const originalUserId = value['user.id'] || value?.user?.id;
-    return originalUserId ? mapping.get(originalUserId) : undefined;
+    if (originalUserId) return mapping.get(originalUserId);
+
+    const email = rowUserEmail(value);
+    if (!email) return undefined;
+
+    // Without this the row would silently end up on the name of the importer.
+    const userId = emailMapping.get(email);
+    if (!userId) {
+      throw new Error(
+        `de gebruiker met e-mailadres ${email} kon niet worden gevonden of aangemaakt`
+      );
+    }
+    return userId;
   };
 
   const handleSubmitCreate = async () => {
     // Prepare all statuses, tags, and user ids
-    const { statusMapping, tagMapping, userMapping } = await prepareSubmit();
+    const { statusMapping, tagMapping, userMapping, userEmailMapping } =
+      await prepareSubmit();
 
     const callback = async (value: any) => {
       value = translateHeaders(value);
@@ -257,7 +282,7 @@ export const ImportButton = ({ project }: { project: string }) => {
 
       const statusIds = getStatusIdsFromMapping(value, statusMapping);
       const tagIds = getTagIdsFromMapping(value, tagMapping);
-      const userId = getUserIdFromMapping(value, userMapping);
+      const userId = getUserIdFromMapping(value, userMapping, userEmailMapping);
 
       value = prepareData(value);
       value.statuses = statusIds;
@@ -295,14 +320,15 @@ export const ImportButton = ({ project }: { project: string }) => {
 
   const handleSubmitOverwrite = async () => {
     // Prepare all statuses, tags, and user ids
-    const { statusMapping, tagMapping, userMapping } = await prepareSubmit();
+    const { statusMapping, tagMapping, userMapping, userEmailMapping } =
+      await prepareSubmit();
 
     const callback = async (value: any) => {
       value = translateHeaders(value);
 
       const statusIds = getStatusIdsFromMapping(value, statusMapping);
       const tagIds = getTagIdsFromMapping(value, tagMapping);
-      const userId = getUserIdFromMapping(value, userMapping);
+      const userId = getUserIdFromMapping(value, userMapping, userEmailMapping);
 
       value = prepareData(value);
 
@@ -361,12 +387,16 @@ export const ImportButton = ({ project }: { project: string }) => {
 
     setFileName(file.name);
 
-    let match = file.name.match(/\.(csv|tsv|xlsx?)$/);
+    let match = file.name.match(/\.(csv|tsv|xlsx?)$/i);
     if (!match) throw new Error('File type not recognized');
-    let ext = match[1];
+    let ext = match[1].toLowerCase();
 
     try {
-      const values = await processXlsFile(file, {});
+      // A csv has no encoding of its own; read it as UTF-8.
+      const values = await processXlsFile(
+        file,
+        ext === 'csv' || ext === 'tsv' ? { codepage: 65001 } : {}
+      );
 
       setValues(values);
       setFileValidationNotifications(
@@ -434,7 +464,8 @@ export const ImportButton = ({ project }: { project: string }) => {
             ) : (
               <>
                 <p style={{ marginBottom: '10px' }}>
-                  Upload een xls(x)-bestand voor bulkbewerking of bulkaanmaak.
+                  Upload een xls(x)- of csv-bestand voor bulkbewerking of
+                  bulkaanmaak.
                 </p>
                 <ul style={{ marginBottom: '10px' }} className="list-disc pl-5">
                   <li>
@@ -451,15 +482,22 @@ export const ImportButton = ({ project }: { project: string }) => {
                   Vereisten voor het databestand
                 </p>
                 <ol className="list-decimal pl-5">
-                  <li>Het bestand moet een &apos;.xls(x)&apos;-bestand zijn</li>
+                  <li>
+                    Het bestand moet een &apos;.xls(x)&apos;- of
+                    &apos;.csv&apos;-bestand (UTF-8) zijn
+                  </li>
                   <li>
                     Alleen kolommen die overeenkomen met het datamodel worden
                     geïmporteerd; kolommen met gebruikers- of geaggregeerde
                     gegevens worden genegeerd.
                   </li>
                   <li>
-                    Om een specifieke gebruiker aan een rij toe te wijzen,
-                    gebruik een kolomkop genaamd &apos;userId&apos; in je csv.
+                    Om een rij op naam van iemand te zetten, gebruik de kolommen
+                    &apos;Gebruiker e-mailadres&apos; en &apos;Gebruiker
+                    naam&apos;. Bestaat er in dit project nog geen gebruiker met
+                    dat e-mailadres, dan wordt die aangemaakt. Voor een
+                    bestaande gebruiker kan ook de kolom &apos;Gebruiker
+                    ID&apos; worden gebruikt.
                   </li>
                 </ol>
                 <ImportUseIdCheckboxLine
