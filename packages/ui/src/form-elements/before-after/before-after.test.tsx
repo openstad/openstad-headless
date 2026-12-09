@@ -40,6 +40,16 @@ describe('BeforeAfterField', () => {
     expect(markup).not.toContain('type="range"');
   });
 
+  it('renders the handle beside the divider so CSS can keep it inside the frame', () => {
+    const markup = renderToStaticMarkup(<BeforeAfterField {...props} />);
+    expect(markup).toContain(
+      '<div class="before-after-divider" aria-hidden="true"></div>'
+    );
+    expect(markup).toContain(
+      '<span class="before-after-handle" aria-hidden="true">'
+    );
+  });
+
   it('keeps the position between 0 and 100', () => {
     expect(clampPosition(-12)).toBe(0);
     expect(clampPosition(42.6)).toBe(43);

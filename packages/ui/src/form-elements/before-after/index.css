@@ -15,6 +15,9 @@
     --utrecht-button-primary-action-background-color,
     #004699
   );
+  --before-after-handle-size: 2.75rem;
+  /* half the handle plus room for the focus ring */
+  --before-after-handle-inset: calc(var(--before-after-handle-size) / 2 + 6px);
   position: relative;
   overflow: hidden;
   border-radius: var(--utrecht-border-radius-md, 4px);
@@ -83,17 +86,23 @@
 .before-after-handle {
   position: absolute;
   top: 50%;
-  left: 50%;
+  /* follows the divider, but stops short of the edges so it stays whole */
+  left: clamp(
+    var(--before-after-handle-inset),
+    var(--before-after-position),
+    calc(100% - var(--before-after-handle-inset))
+  );
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: var(--before-after-handle-size);
+  height: var(--before-after-handle-size);
   border-radius: 50%;
   transform: translate(-50%, -50%);
   background: #fff;
   color: var(--before-after-accent);
   box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .before-after-handle svg {
@@ -118,7 +127,7 @@
   pointer-events: none;
 }
 
-.before-after-range:focus-visible ~ .before-after-divider .before-after-handle {
+.before-after-range:focus-visible ~ .before-after-handle {
   outline: 3px solid var(--utrecht-focus-outline-color, #000);
   outline-offset: 2px;
   box-shadow:

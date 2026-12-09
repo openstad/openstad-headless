@@ -180,13 +180,15 @@ const BeforeAfterField: FC<BeforeAfterFieldProps> = ({
             }
           />
 
-          <div className="before-after-divider" aria-hidden="true">
-            <span className="before-after-handle">
-              <svg viewBox="0 0 24 24" focusable="false">
-                <path d="M9 6l-6 6 6 6M15 6l6 6-6 6" />
-              </svg>
-            </span>
-          </div>
+          <div className="before-after-divider" aria-hidden="true" />
+          {/* A sibling of the divider rather than its child, so its position
+              can be clamped to the frame and it is never cut off at 0% or
+              100%. */}
+          <span className="before-after-handle" aria-hidden="true">
+            <svg viewBox="0 0 24 24" focusable="false">
+              <path d="M9 6l-6 6 6 6M15 6l6 6-6 6" />
+            </svg>
+          </span>
 
           <span
             className={`before-after-label --before${
