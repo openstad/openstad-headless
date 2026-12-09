@@ -9,6 +9,7 @@ import '@utrecht/design-tokens/dist/root.css';
 import React, { useState } from 'react';
 
 import './follow.css';
+import { followedMessage, mailEnabledMessage } from './mail-status';
 
 // Following a whole project is deliberately not offered.
 export type FollowTargetType = 'resource' | 'tag';
@@ -87,11 +88,9 @@ function Follow({
 
   if (!targetId || userIsLoading) return null;
 
-  const needsConsent =
-    isMember &&
-    isFollowing &&
-    !currentUser?.emailNotificationConsent &&
-    !consentGiven;
+  const hasConsent = !!currentUser?.emailNotificationConsent || consentGiven;
+  const needsConsent = isMember && isFollowing && !hasConsent;
+  const user = { ...currentUser, emailNotificationConsent: hasConsent };
 
   async function toggle() {
     if (!isMember) {
@@ -107,7 +106,7 @@ function Follow({
         await follow({ targetType, targetId });
         setStatus({
           kind: 'done',
-          message: 'Je volgt dit nu. Je krijgt een e-mail bij nieuws.',
+          message: followedMessage(user, targetType),
         });
       }
     } catch (err) {
@@ -126,7 +125,10 @@ function Follow({
         user: { id: currentUser.id, emailNotificationConsent: true },
       });
       setConsentGiven(true);
-      setStatus({ kind: 'done', message: 'E-mails staan aan.' });
+      setStatus({
+        kind: 'done',
+        message: mailEnabledMessage(user, targetType),
+      });
     } catch (err) {
       setStatus({
         kind: 'error',
