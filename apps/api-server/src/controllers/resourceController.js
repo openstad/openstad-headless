@@ -461,8 +461,13 @@ function prepareCreateResourceData(req) {
     req.body.location = null;
   }
 
+  // Moderators, editors and admins can submit on behalf of someone else, for
+  // instance an idea that came in on paper. requireBodyUserInProject has
+  // already checked that this user belongs to the project.
   let userId = req.user.id;
-  if (hasRole(req.user, 'admin') && req.body.userId) userId = req.body.userId;
+  if (hasRole(req.user, 'moderator') && req.body.userId) {
+    userId = req.body.userId;
+  }
 
   if (!!req.body.submittedData) {
     req.body = {

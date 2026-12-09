@@ -15,8 +15,10 @@ const origWidgetFindAll = db.Widget.findAll;
 const origStatusFindAll = db.Status.findAll;
 const origTagFindAll = db.Tag.findAll;
 const origProjectScope = db.Project.scope;
+const origUserUnscoped = db.User.unscoped;
 
 afterEach(() => {
+  db.User.unscoped = origUserUnscoped;
   db.Resource.can = origResourceCan;
   db.Resource.scope = origResourceScope;
   db.Resource.create = origResourceCreate;
@@ -44,6 +46,32 @@ function makeProject(overrides = {}) {
 
 function makeUser(role = 'member') {
   return { id: 1, role };
+}
+
+// Posts a new resource with the given body as the given role and returns the
+// userId the resource was created with.
+async function createdUserIdFor(role, body) {
+  process.env.IMAGE_APP_URL = 'https://images.allowed.com';
+
+  const createdInstance = makeResource({ id: 99 });
+  const createSpy = vi.fn().mockResolvedValue(createdInstance);
+  db.Resource.authorizeData = vi.fn().mockReturnValue({ create: createSpy });
+  db.Resource.can = vi.fn().mockReturnValue(true);
+  db.Status.findAll = vi.fn().mockResolvedValue([]);
+  db.Tag.findAll = vi.fn().mockResolvedValue([]);
+  db.Resource.scope = vi.fn().mockReturnValue({
+    findByPk: vi.fn().mockResolvedValue(createdInstance),
+    findOne: vi
+      .fn()
+      .mockResolvedValue(
+        makeResource({ id: 99, getTags: vi.fn().mockResolvedValue([]) })
+      ),
+  });
+
+  const app = createApp({ project: makeProject(), user: makeUser(role) });
+  const res = await request(app).post('/1/').send(body);
+
+  return { res, userId: createSpy.mock.calls[0]?.[0]?.userId };
 }
 
 function makeResource(overrides = {}) {
@@ -292,6 +320,69 @@ describe('POST / — create resource guards', () => {
         isSpam: false,
       })
     );
+  });
+});
+
+// ----------------------------------------------------------------------------------------------------
+// POST / — create resource on behalf of another user
+// ----------------------------------------------------------------------------------------------------
+
+describe('POST / — create resource on behalf of another user', () => {
+  it.each(['moderator', 'editor', 'admin'])(
+    'lets a %s create a resource for another user of the project',
+    async (role) => {
+      const count = vi.fn().mockResolvedValue(1);
+      db.User.unscoped = vi.fn().mockReturnValue({ count });
+
+      const { res, userId } = await createdUserIdFor(role, {
+        title: 'Idea from a paper form',
+        userId: 7,
+      });
+
+      expect(res.status).toBe(200);
+      expect(userId).toBe(7);
+      expect(count).toHaveBeenCalledWith({
+        where: { id: 7, projectId: '1' },
+      });
+    }
+  );
+
+  it('ignores the userId of a member and uses the logged in user', async () => {
+    db.User.unscoped = vi
+      .fn()
+      .mockReturnValue({ count: vi.fn().mockResolvedValue(1) });
+
+    const { res, userId } = await createdUserIdFor('member', {
+      title: 'My own idea',
+      userId: 7,
+    });
+
+    expect(res.status).toBe(200);
+    expect(userId).toBe(1);
+  });
+
+  it('rejects a userId that does not belong to the project', async () => {
+    db.User.unscoped = vi
+      .fn()
+      .mockReturnValue({ count: vi.fn().mockResolvedValue(0) });
+
+    const { res, userId } = await createdUserIdFor('moderator', {
+      title: 'Idea from a paper form',
+      userId: 7,
+    });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/user not found/i);
+    expect(userId).toBeUndefined();
+  });
+
+  it('uses the logged in user when a moderator sends no userId', async () => {
+    const { res, userId } = await createdUserIdFor('moderator', {
+      title: 'My own idea',
+    });
+
+    expect(res.status).toBe(200);
+    expect(userId).toBe(1);
   });
 });
 
