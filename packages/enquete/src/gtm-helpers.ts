@@ -28,7 +28,8 @@ export function buildQuestionIdMap(
     if (
       !item?.fieldKey ||
       item.questionType === 'pagination' ||
-      item.questionType === 'none'
+      item.questionType === 'none' ||
+      item.questionType === 'beforeAfter'
     ) {
       continue;
     }

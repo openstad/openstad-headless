@@ -93,6 +93,12 @@ export type Item = {
   videoSubtitle?: boolean;
   videoLang?: string;
   videoLoop?: boolean;
+  beforeImage?: string;
+  beforeImageAlt?: string;
+  beforeLabel?: string;
+  afterImage?: string;
+  afterImageAlt?: string;
+  afterLabel?: string;
   images?: Array<{
     url: string;
     name?: string;

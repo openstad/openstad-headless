@@ -8,7 +8,12 @@
 // remark field that has to stay below the questions it refers to.
 // Every page derives its own order from the same session seed.
 
-export const PINNED_FIELD_TYPES = ['pagination', 'none', 'video'];
+export const PINNED_FIELD_TYPES = [
+  'pagination',
+  'none',
+  'video',
+  'beforeAfter',
+];
 
 const ORDER_SEED_PREFIX = 'enquete-order-seed';
 

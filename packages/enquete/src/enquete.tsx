@@ -749,6 +749,16 @@ function Enquete(props: EnqueteWidgetProps) {
           fieldData['images'] = item?.images || [];
           fieldData['headingLevel'] = item?.headingLevel || 3;
           break;
+        case 'beforeAfter':
+          fieldData['type'] = 'beforeAfter';
+          fieldData['headingLevel'] = item?.headingLevel || 3;
+          fieldData['beforeImage'] = item?.beforeImage || '';
+          fieldData['beforeImageAlt'] = item?.beforeImageAlt || '';
+          fieldData['beforeLabel'] = item?.beforeLabel || '';
+          fieldData['afterImage'] = item?.afterImage || '';
+          fieldData['afterImageAlt'] = item?.afterImageAlt || '';
+          fieldData['afterLabel'] = item?.afterLabel || '';
+          break;
         case 'swipe':
           fieldData['type'] = 'swipe';
           fieldData['required'] = item?.fieldRequired || false;
@@ -959,7 +969,8 @@ function Enquete(props: EnqueteWidgetProps) {
       !item ||
       !questionId ||
       item.questionType === 'pagination' ||
-      item.questionType === 'none'
+      item.questionType === 'none' ||
+      item.questionType === 'beforeAfter'
     )
       return;
 
