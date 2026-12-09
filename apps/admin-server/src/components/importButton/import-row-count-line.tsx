@@ -9,7 +9,11 @@ const ImportRowCount = (props: { values: any[] }) => {
   const tooltipContent = values
     .map((row) =>
       Object.keys(row)
-        .map((key) => `${key}: ${row[key]}`)
+        .map((key) => {
+          const value = row[key];
+          // nested columns (for example the user of a row) would show as [object Object]
+          return `${key}: ${value && typeof value === 'object' ? JSON.stringify(value) : value}`;
+        })
         .join(', ')
     )
     .join('\n');
