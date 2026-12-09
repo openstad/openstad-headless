@@ -74,6 +74,13 @@ router.use(
 );
 router.use('/user', require('./user'));
 
+// follows and notification preferences
+router.use('/project/:projectId(\\d+)/follow', require('./follow'));
+router.use(
+  '/project/:projectId(\\d+)/notification-preferences',
+  require('./notification-preferences')
+);
+
 // submissions
 router.use('/project/:projectId(\\d+)/submission', require('./submission'));
 

@@ -135,6 +135,7 @@ module.exports = function (db, sequelize, DataTypes) {
               'role',
               'displayName',
               'projectDisplayName',
+              'avatar',
               'nickName',
               'name',
               'email',

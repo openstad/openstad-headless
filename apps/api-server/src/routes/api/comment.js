@@ -6,6 +6,10 @@ const pagination = require('../../middleware/pagination');
 const searchInResults = require('../../middleware/search-in-results');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
 const requireBodyUserInProject = require('../../lib/require-body-user-in-project');
+const {
+  wantsNotification,
+} = require('../../services/notification-preferences');
+const { notifyFollowersOfComment } = require('../../services/follows');
 
 const express = require('express');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
@@ -285,7 +289,7 @@ router
         const resource = await db.Resource.findByPk(req.results.resourceId);
         if (resource && resource.userId) {
           const user = await db.User.findByPk(resource.userId);
-          if (user && user.email && user.emailNotificationConsent) {
+          if (wantsNotification(user, 'notification comment - user')) {
             receiver = user.email;
             receiverUserId = user.id;
             receiverProjectId = user.projectId;
@@ -303,9 +307,7 @@ router
           : null;
 
         if (
-          parentUser &&
-          parentUser.emailNotificationConsent &&
-          parentUser.email
+          wantsNotification(parentUser, 'notification comment reply - user')
         ) {
           receiver = parentUser.email;
           receiverUserId = parentUser.id;
@@ -400,6 +402,14 @@ router
     } catch (e) {
       console.error('Error sending admin notification for comment:', e);
     }
+
+    // followers of the resource; whoever got a direct mail above is skipped
+    notifyFollowersOfComment({
+      projectId: req.project.id,
+      resourceId: req.results.resourceId,
+      comment: req.results,
+      excludeUserIds: [req.results.userId, receiverUserId],
+    });
 
     req.results.confirmationSent = confirmationSent;
     res.json(req.results.toJSON(req.user));

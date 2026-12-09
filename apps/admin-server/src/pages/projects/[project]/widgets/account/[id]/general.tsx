@@ -27,6 +27,9 @@ const formSchema = z.object({
   loginRequiredText: z.string().optional(),
   showLogoutButton: z.boolean().optional(),
   showEmailConsentField: z.boolean().optional(),
+  allowAvatar: z.boolean().optional(),
+  showNotificationSettings: z.boolean().optional(),
+  showFollows: z.boolean().optional(),
 });
 type Formdata = z.infer<typeof formSchema>;
 
@@ -52,6 +55,9 @@ export default function AccountDisplay(
           ? 'Je moet ingelogd zijn om verder te gaan.'
           : props.loginRequiredText,
       showEmailConsentField: props.showEmailConsentField || false,
+      allowAvatar: props.allowAvatar || false,
+      showNotificationSettings: props.showNotificationSettings || false,
+      showFollows: props.showFollows || false,
     },
   });
 
@@ -105,6 +111,56 @@ export default function AccountDisplay(
                 wanneer iemand reageert op zijn of haar inzending of reactie.
                 Dit werkt alleen als e-mailnotificaties ook zijn ingeschakeld in
                 de instellingen van de inzending- en reactie-widgets.
+              </FormDescription>
+              {YesNoSelect(field, props)}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="allowAvatar"
+          render={({ field }) => (
+            <FormItem className="col-span-1">
+              <FormLabel>Profielfoto toestaan</FormLabel>
+              <FormDescription>
+                Deelnemers kunnen een foto uploaden. Die wordt getoond bij hun
+                naam in reacties en inzendingen.
+              </FormDescription>
+              {YesNoSelect(field, props)}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showNotificationSettings"
+          render={({ field }) => (
+            <FormItem className="col-span-1">
+              <FormLabel>Toon meldingen-instellingen</FormLabel>
+              <FormDescription>
+                Deelnemers kiezen per groep (mijn bijdragen, wat ik volg) en per
+                onderwerp welke e-mails ze willen ontvangen. Vervangt het veld
+                voor e-mail toestemming hierboven.
+              </FormDescription>
+              {YesNoSelect(field, props)}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="showFollows"
+          render={({ field }) => (
+            <FormItem className="col-span-1">
+              <FormLabel>Toon &quot;Wat ik volg&quot;</FormLabel>
+              <FormDescription>
+                Een lijst van gevolgde projecten, thema&apos;s en inzendingen,
+                met een knop om te stoppen met volgen. Volgen gaat met de
+                Volgen-widget.
               </FormDescription>
               {YesNoSelect(field, props)}
               <FormMessage />

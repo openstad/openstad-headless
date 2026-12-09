@@ -130,6 +130,12 @@ export const CoreWidgetDefinitions: Record<string, WidgetDefinitionEntry> = {
       'Bekijk en bewerk jouw accountgegevens of uitloggen bij je account.',
     image: '/widget_preview/account_preview.png',
   },
+  follow: {
+    name: 'Volgen',
+    description:
+      'Laat deelnemers een inzending of thema volgen en e-mails ontvangen bij nieuws.',
+    image: '/widget_preview/account_preview.png',
+  },
   activity: {
     name: 'Gebruikersactiviteit',
     description: 'Bekijk jouw overzicht van activiteiten in projecten.',

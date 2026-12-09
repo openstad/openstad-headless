@@ -250,3 +250,91 @@ describe.each([
     expect(template.body).not.toContain('support@website.nl');
   });
 });
+
+describe('default templates: followed - …', () => {
+  const base = {
+    project: { name: 'Wijkbudget' },
+    user: { name: 'Sam' },
+    resource: { title: 'Een bankje bij de speeltuin' },
+    redirectUrl: 'https://wijk.example/plan?openstadResourceId=10',
+    unsubscribeUrl: 'https://api.example/unsubscribe',
+  };
+  const cases = [
+    ['followed - new resource', { followTargetType: 'tag' }, 'in een thema'],
+    [
+      'followed - new comment',
+      { comment: { description: 'Mooi idee', userName: 'Kim' } },
+      'Mooi idee',
+    ],
+    [
+      'followed - status change',
+      { statuses: 'Uitgevoerd', previousStatuses: 'Open' },
+      'Uitgevoerd',
+    ],
+  ];
+
+  it.each(cases)(
+    '%s renders through nunjucks and mjml',
+    async (type, extra, expected) => {
+      const template = extractTemplate(type);
+      const env = new nunjucks.Environment(null, { autoescape: true });
+      const data = { ...base, ...extra };
+      const subject = env.renderString(template.subject, data);
+      const result = await mjml2html(env.renderString(template.body, data));
+      expect(result.errors).toEqual([]);
+      expect(subject).toContain('bankje');
+      expect(result.html).toContain(expected);
+      expect(result.html).toContain('Sam');
+      expect(result.html).toContain(base.redirectUrl);
+      expect(result.html).toContain(base.unsubscribeUrl);
+    }
+  );
+});
+
+describe('default template: followed - digest', () => {
+  it('lists each idea once with its news', async () => {
+    const template = extractTemplate('followed - digest');
+    const env = new nunjucks.Environment(null, { autoescape: true });
+    const data = {
+      project: { name: 'Wijkbudget' },
+      user: { name: 'Sam' },
+      count: 4,
+      unsubscribeUrl: 'https://api.example/unsubscribe',
+      items: [
+        {
+          resource: { id: 1, title: 'Bankjes in het park' },
+          redirectUrl: 'https://wijk.example/plan/1',
+          isNew: false,
+          comments: [
+            { userName: 'Kim', description: 'Mooi' },
+            { userName: '', description: 'Eens' },
+          ],
+          status: { previous: 'Open', current: 'Uitgevoerd' },
+        },
+        {
+          resource: { id: 2, title: 'Moestuin' },
+          redirectUrl: '',
+          isNew: true,
+          comments: [],
+          status: null,
+        },
+      ],
+    };
+    const subject = env.renderString(template.subject, data);
+    const result = await mjml2html(env.renderString(template.body, data));
+    expect(result.errors).toEqual([]);
+    expect(subject).toBe('4 berichten over wat je volgt op Wijkbudget');
+    for (const text of [
+      'Bankjes in het park',
+      '2 nieuwe reacties',
+      'Kim: Mooi',
+      'Iemand: Eens',
+      'Uitgevoerd',
+      'Moestuin',
+      'Nieuwe inzending in een thema',
+      'https://wijk.example/plan/1',
+    ]) {
+      expect(result.html).toContain(text);
+    }
+  });
+});

@@ -21,7 +21,7 @@ export type Comment = {
 
   replies: Array<Comment>;
 
-  user?: { displayName: string; role?: string };
+  user?: { displayName: string; role?: string; avatar?: string | null };
 
   tags?: Array<{
     id: string;

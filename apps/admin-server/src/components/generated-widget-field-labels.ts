@@ -1,5 +1,6 @@
 export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
   account: {
+    allowAvatar: 'Profielfoto toestaan',
     allowNickname: 'Gebruikersnaam toestaan',
     allowUserEdit: 'Bewerken toestaan',
     info_description: 'Persoonlijke gegevens beschrijving',
@@ -9,7 +10,9 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     overview_description: 'Overzicht beschrijving',
     overview_title: 'Overzicht titel',
     showEmailConsentField: 'Toon veld voor e-mail toestemming',
+    showFollows: 'Toon "Wat ik volg"',
     showLogoutButton: 'Toon uitlogknop',
+    showNotificationSettings: 'Toon meldingen-instellingen',
     user_description: 'Gebruikersnaam beschrijving',
     user_title: 'Gebruikersnaam titel',
   },
@@ -424,6 +427,11 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
     videoLoop: 'Automatisch opnieuw afspelen',
     videoSubtitle: 'Ondertiteling',
     videoUrl: 'Video url',
+  },
+  follow: {
+    resourceId: 'Koppel aan een specifieke inzending',
+    tagId: 'Thema',
+    targetType: 'Wat volgt de deelnemer?',
   },
   likes: {
     displayDislike: 'Wil je de dislike button tonen?',

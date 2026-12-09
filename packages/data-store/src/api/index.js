@@ -8,8 +8,10 @@ import commentsByProject from './commentsByProject';
 import datalayer from './datalayer';
 import enqueteResultCount from './enqueteResultCount';
 import fetchx, { fetchWithStatus } from './fetch';
+import follows from './follows';
 import links from './links';
 import markers from './markers';
+import notificationPreferences from './notification-preferences';
 import projectVotedUsersCount from './projectVotedUsersCount';
 import resource from './resource';
 import resourceMarkers from './resource-markers';
@@ -182,6 +184,16 @@ function API(props = {}) {
 
   self.userActivity = {
     fetch: userActivity.fetch.bind(self),
+  };
+
+  self.follows = {
+    fetch: follows.fetch.bind(self),
+    create: follows.create.bind(self),
+    delete: follows.delete.bind(self),
+  };
+
+  self.notificationPreferences = {
+    fetch: notificationPreferences.fetch.bind(self),
   };
 
   if (props.logMethods) {

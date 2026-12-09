@@ -1,0 +1,34 @@
+.osc-follow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--osc-follow-gap, 0.5rem);
+}
+
+.osc-follow__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.osc-follow__icon {
+  font-weight: 700;
+}
+
+.osc-follow p {
+  margin: 0;
+}
+
+.osc-follow__consent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid var(--osc-primary, #1a1a1a);
+  background-color: var(--osc-muted, #f3f3f3);
+}
+
+.osc-follow__status--error p {
+  color: var(--utrecht-feedback-danger-color, #b00020);
+}

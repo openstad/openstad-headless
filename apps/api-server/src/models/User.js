@@ -11,9 +11,28 @@ const defaultCan = require('../lib/sequelize-authorization/mixins/can');
 const getExtraDataConfig = require('../lib/sequelize-authorization/lib/getExtraDataConfig');
 const roles = require('../lib/sequelize-authorization/lib/roles');
 const userRoles = require('../services/userRoles');
+const {
+  normalizeNotificationSettings,
+} = require('../services/notification-preferences');
 
 // For detecting throwaway accounts in the email address validation.
 var emailBlackList = require('../../config/mail_blacklist');
+
+function isImageServerUrl(value) {
+  let imageServer = process.env.IMAGE_APP_URL;
+  if (!imageServer) return false;
+  if (!/^https?:\/\//i.test(imageServer))
+    imageServer = 'https://' + imageServer;
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      url.hostname === new URL(imageServer).hostname
+    );
+  } catch (err) {
+    return false;
+  }
+}
 
 module.exports = function (db, sequelize, DataTypes) {
   var User = sequelize.define(
@@ -183,6 +202,31 @@ module.exports = function (db, sequelize, DataTypes) {
         },
         set: function (value) {
           this.setDataValue('projectDisplayName', sanitize.noTags(value));
+        },
+      },
+
+      // Profile photo. Public like displayName, so it can be shown next to
+      // comments and resources. Only URLs on the image server are accepted.
+      avatar: {
+        type: DataTypes.STRING(2048),
+        allowNull: true,
+        defaultValue: null,
+        auth: {
+          listableBy: 'all',
+          viewableBy: 'all',
+          createableBy: ['moderator', 'owner'],
+          updateableBy: ['moderator', 'owner'],
+        },
+        set: function (value) {
+          const url = typeof value === 'string' ? value.trim() : '';
+          this.setDataValue('avatar', url || null);
+        },
+        validate: {
+          isImageServerUrl(value) {
+            if (value && !isImageServerUrl(value)) {
+              throw new Error('Ongeldige profielfoto');
+            }
+          },
         },
       },
 
@@ -391,6 +435,27 @@ module.exports = function (db, sequelize, DataTypes) {
         },
         allowNull: true,
         defaultValue: null,
+      },
+
+      // Per-user choices for the notification groups and items defined in
+      // services/notification-preferences.js. emailNotificationConsent stays
+      // the master switch; missing keys mean 'on'.
+      notificationSettings: {
+        type: DataTypes.JSON,
+        auth: {
+          listableBy: ['moderator', 'owner'],
+          viewableBy: ['moderator', 'owner'],
+          createableBy: ['moderator', 'owner'],
+          updateableBy: ['moderator', 'owner'],
+        },
+        allowNull: true,
+        defaultValue: null,
+        set: function (value) {
+          this.setDataValue(
+            'notificationSettings',
+            value == null ? null : normalizeNotificationSettings(value)
+          );
+        },
       },
 
       privacyConsentAt: {
@@ -655,6 +720,8 @@ module.exports = function (db, sequelize, DataTypes) {
         email: null,
         nickName: null,
         projectDisplayName: null,
+        avatar: null,
+        notificationSettings: null,
         name: anonymizedName,
         firstname: null,
         lastname: null,

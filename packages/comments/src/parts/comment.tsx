@@ -1,5 +1,5 @@
 import DataStore from '@openstad-headless/data-store/src';
-import { Spacer } from '@openstad-headless/ui/src';
+import { Avatar, Spacer } from '@openstad-headless/ui/src';
 import '@utrecht/component-library-css';
 import {
   Button,
@@ -186,6 +186,11 @@ function Comment({
           level={4}
           appearance="utrecht-heading-6"
           className={`reaction-name`}>
+          <Avatar
+            src={args.comment.user?.avatar}
+            size={32}
+            className="osc-avatar--inline"
+          />
           {args.comment.user && args.comment.user.displayName}{' '}
           <AuthorBadge
             staffRole={args.comment.authorStaffRole}

@@ -38,6 +38,8 @@ const filterBody = (req, res, next) => {
     'firstname',
     'lastname',
     'emailNotificationConsent',
+    'notificationSettings',
+    'avatar',
   ];
 
   keys.forEach((key) => {
@@ -59,6 +61,10 @@ const filterBody = (req, res, next) => {
 };
 
 const IDENTITY_FIELDS = ['email', 'password', 'name', 'phoneNumber'];
+
+// Kept on the API user of one project only: never sent to the auth server and
+// never copied to the same person's users on other projects.
+const PROJECT_ONLY_FIELDS = ['avatar', 'notificationSettings'];
 
 function isSameIdentity(a, b) {
   return !!(
@@ -926,6 +932,7 @@ async function updateUser(req, res, next) {
             identityData[field] = authorizedData[field];
           delete authorizedData[field];
         }
+        for (const field of PROJECT_ONLY_FIELDS) delete authorizedData[field];
         if (Object.keys(identityData).length > 1) {
           await req.adapter.service.updateUser({
             authConfig: await getIdentityAuthConfig(req, user),
@@ -950,6 +957,7 @@ async function updateUser(req, res, next) {
         'detailsViewableByRole',
         'lastLogin',
         'isNotifiedAboutAnonymization',
+        ...PROJECT_ONLY_FIELDS,
       ]; // todo: dit moet natuurlijk niet hier, maar dat is nu minder relevant
       for (let userProjectSpecificField of userProjectSpecificFields) {
         delete synchronizedUpdatedUserData[userProjectSpecificField];
@@ -977,6 +985,7 @@ async function updateUser(req, res, next) {
       );
 
       const syncErrors = [];
+      let currentProjectError = null;
       await Promise.all(
         apiUsers.map(async (apiUser) => {
           if (!existingProjectIds.has(apiUser.projectId)) {
@@ -1004,6 +1013,7 @@ async function updateUser(req, res, next) {
             await apiUser.authorizeData(data, 'update', req.user).update(data);
           } catch (err) {
             syncErrors.push(err);
+            if (isCurrentProject) currentProjectError = err;
           }
         })
       );
@@ -1014,6 +1024,8 @@ async function updateUser(req, res, next) {
           syncErrors.map((e) => e.message)
         );
       }
+      // the record the caller asked to change was not saved: say so
+      if (currentProjectError) throw currentProjectError;
     } else {
       let apiUser = await db.User.scope(['includeProject']).findOne({
         where: {
@@ -1029,6 +1041,13 @@ async function updateUser(req, res, next) {
     return next();
   } catch (err) {
     console.log(err);
+    if (err.name === 'SequelizeValidationError')
+      return next(
+        createError(
+          400,
+          (err.errors || []).map((e) => e.message).join(', ') || err.message
+        )
+      );
     if (err.status === 403)
       return next(
         createError(

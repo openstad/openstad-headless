@@ -38,6 +38,8 @@ db.Resource.scope = () => ({
 db.Resource.findByPk = async () => ({ id: 5, userId: 3 });
 db.User.findByPk = async () => ({ id: 3, email: 'owner@example.com' });
 db.Project.unscoped = () => ({ findByPk: async () => null });
+// no followers to mail in these tests
+db.Resource.unscoped = () => ({ findOne: async () => null });
 db.Widget.findOne = async ({ where }) =>
   widgets.find((w) => w.id == where.id && w.projectId == where.projectId) ||
   null;
@@ -121,5 +123,45 @@ describe('POST comment confirmation recipient', () => {
     await post({ widgetId: 8 });
 
     expect(receivers()).not.toContain('c@example.nl');
+  });
+});
+
+describe('POST comment mail to the resource owner', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    widgets = [];
+  });
+
+  it('mails an owner who consented', async () => {
+    db.User.findByPk = async () => ({
+      id: 3,
+      email: 'owner@example.com',
+      emailNotificationConsent: true,
+    });
+    await post({});
+    await vi.waitFor(() => expect(receivers()).toEqual(['owner@example.com']));
+  });
+
+  it('respects an owner who switched off comments on their resource', async () => {
+    db.User.findByPk = async () => ({
+      id: 3,
+      email: 'owner@example.com',
+      emailNotificationConsent: true,
+      notificationSettings: { items: { commentOnMyResource: false } },
+    });
+    const res = await post({});
+    expect(res.body.confirmationSent).toBe(false);
+    expect(notificationCreate).not.toHaveBeenCalled();
+  });
+
+  it('respects an owner who switched off the whole group', async () => {
+    db.User.findByPk = async () => ({
+      id: 3,
+      email: 'owner@example.com',
+      emailNotificationConsent: true,
+      notificationSettings: { groups: { myContributions: false } },
+    });
+    await post({});
+    expect(notificationCreate).not.toHaveBeenCalled();
   });
 });
