@@ -11,6 +11,7 @@ const pagination = require('../../middleware/pagination');
 const searchInResults = require('../../middleware/search-in-results');
 const removeProtocolFromUrl = require('../../middleware/remove-protocol-from-url');
 const dataScopeAdminGate = require('../../middleware/data-scope-admin-gate');
+const requireAdmin = require('../../middleware/require-admin');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const ctrl = require('../../controllers/projectController');
 
@@ -59,6 +60,7 @@ router
   .route('/issues')
   // -------------------------------
   .get(auth.can('Project', 'list'))
+  .get(requireAdmin)
   .get(pagination.init)
   .get(ctrl.initIssuesResults)
   .get(ctrl.addShouldHaveEndedIssues)
@@ -106,6 +108,7 @@ router
 router
   .route('/:projectId(\\d+)/export')
   .all(auth.can('Project', 'update'))
+  .all(requireAdmin)
   .all(ctrl.loadProjectForExport)
   .get(auth.can('Project', 'update'))
   .get(auth.useReqUser)

@@ -13,7 +13,7 @@
         topMenuButton.href if (topMenuButton.href and
         topMenuButton.href.startsWith('/')) else topMenuButton.href %}
         <div class="topmenu-buttons">
-          <a href="{{buttonHref}}">{{topMenuButton.label}}</a>
+          <a href="{{buttonHref | safeRelativeUrl}}">{{topMenuButton.label}}</a>
         </div>
         {% endfor %} {% endif %}
       </div>
@@ -28,7 +28,7 @@
         {% endif %} {% endif %} {% if data.global.showAccountButton and
         data.loggedIn %}
         <div class="account-button">
-          <a href="{{data.global.accountButtonHref}}"
+          <a href="{{data.global.accountButtonHref | safeRelativeUrl}}"
             >{{ data.global.accountButtonLabel | replace('[[name]]',
             data.openstadUser.displayName) | replace('[[displayName]]',
             data.openstadUser.displayName) }}</a
@@ -65,7 +65,7 @@
         </span>
         {% else %}
         <a
-          href="{{logoHref}}"
+          href="{{logoHref | safeRelativeUrl}}"
           class="logo-container"
           title="{{ data.global.logoLinkTitle or 'Terug naar homepage' }}">
           <img
@@ -86,7 +86,7 @@
         </span>
         {% else %}
         <a
-          href="{{logoHref}}"
+          href="{{logoHref | safeRelativeUrl}}"
           class="logo-uploaded logo-main-container"
           title="{{ data.global.logoLinkTitle or 'Terug naar homepage' }}">
           <img
@@ -108,7 +108,7 @@
         </span>
         {% else %}
         <a
-          href="{{logoHref}}"
+          href="{{logoHref | safeRelativeUrl}}"
           class="logo-default logo-main-container"
           title="{{ data.global.logoLinkTitle or 'Terug naar homepage' }}">
           <img
@@ -225,7 +225,7 @@
             data.prefix + ctaButton.href if (ctaButton.href and
             ctaButton.href.startsWith('/')) else ctaButton.href %}
             <a
-              href="{{buttonHref}}"
+              href="{{buttonHref | safeRelativeUrl}}"
               class="utrecht-button-link utrecht-button-link--html-a utrecht-button-link--{{ctaButton.appearance}}"
               >{{ctaButton.label}}</a
             >

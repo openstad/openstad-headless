@@ -13,3 +13,12 @@ export function sanitizeUrl(url: string | undefined | null): string {
 
   return trimmed;
 }
+
+/**
+ * Navigate to a config-supplied URL, but only when it passes sanitizeUrl
+ * (no javascript:/data: schemes). Unsafe or empty URLs are ignored.
+ */
+export function redirectTo(url: string | undefined | null): void {
+  const safe = sanitizeUrl(url);
+  if (safe) document.location.href = safe;
+}

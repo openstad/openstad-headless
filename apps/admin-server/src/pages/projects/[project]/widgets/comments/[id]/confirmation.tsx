@@ -39,7 +39,7 @@ export default function ArgumentsConfirmation(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       confirmation: props?.confirmation || false,
       overwriteEmailAddress: props?.overwriteEmailAddress || '',

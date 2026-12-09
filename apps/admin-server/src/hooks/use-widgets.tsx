@@ -16,6 +16,9 @@ export function useWidgetsHook(projectId?: string) {
       },
       body: JSON.stringify({ type: typeId, description }),
     });
+    if (!res.ok) {
+      throw new Error('Could not create the widget');
+    }
     const data = await res.json();
     widgetsSwr.mutate([...widgetsSwr.data, data]);
     return data;

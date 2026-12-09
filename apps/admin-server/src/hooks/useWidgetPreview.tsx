@@ -23,6 +23,12 @@ export function subscribeWidgetPreviewReset(
   };
 }
 
+// Only plain alphanumeric ids are forwarded; the raw URL segment is attacker-influenced.
+export function toSafePreviewWidgetId(value: unknown): string | undefined {
+  const id = Array.isArray(value) ? value[0] : value;
+  return typeof id === 'string' && /^[a-zA-Z0-9]+$/.test(id) ? id : undefined;
+}
+
 export function useWidgetPreview<T extends { [key: string]: any }>(
   widgetSettings: Partial<{
     [key in keyof T]: T[key];
@@ -51,7 +57,7 @@ export function useWidgetPreview<T extends { [key: string]: any }>(
       ...cloneDeep(config),
       showAdminHiddenPolygonStyling: true,
       ...widgetSettings,
-      widgetId,
+      widgetId: toSafePreviewWidgetId(widgetId),
     });
   }, [widget?.config, widgetId, previewConfig, widgetSettings]);
 

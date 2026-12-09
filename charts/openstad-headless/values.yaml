@@ -83,6 +83,38 @@ multiProjectLogin: false
 # proxies in front of the app. "1" fits a single ingress controller; add one for every extra
 # proxy, such as a CDN. An empty value trusts every proxy, which lets clients spoof their IP.
 trustProxy: ""
+# Content Security Policy header on the admin, cms and per-project (createdIngresses) ingresses.
+# reportOnly: true sends Content-Security-Policy-Report-Only, so violations show in the browser
+# console without blocking anything. Tune the policy, then set reportOnly: false to enforce it.
+# Set enabled: false to leave the header out.
+# The policy follows the example on the admin's project settings page ("Beveiligingsheaders") and
+# is rendered with tpl, so it can use the chart's urls. Add a project's custom CSS host to
+# style-src, and map tile servers other than PDOK (OpenStreetMap, CARTO, data.amsterdam.nl) to img-src.
+# adminPolicy is used on the admin-server instead. It allows inline styles (React and Radix set
+# style attributes), blob: scripts for the widget preview and every map tile server the admin offers.
+contentSecurityPolicy:
+  enabled: true
+  reportOnly: true
+  policy: >-
+    default-src 'self';
+    script-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    style-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    style-src-elem 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    img-src 'self' https://{{ include "openstad.image.url" . }} https://service.pdok.nl data:;
+    form-action 'self' https://{{ include "openstad.api.url" . }};
+    font-src https://openstad-cdn.nl 'self' data:;
+    connect-src https://{{ include "openstad.api.url" . }} 'self';
+  adminPolicy: >-
+    default-src 'self';
+    script-src 'self' blob: https://{{ include "openstad.api.url" . }};
+    style-src 'self' 'unsafe-inline' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    img-src 'self' https://{{ include "openstad.image.url" . }} https://service.pdok.nl https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.data.amsterdam.nl data: blob:;
+    font-src 'self' https://openstad-cdn.nl data:;
+    connect-src 'self' https://{{ include "openstad.api.url" . }};
+    form-action 'self';
+    frame-ancestors 'self';
+    object-src 'none';
+    base-uri 'self';
 # Settings
 
 ##
@@ -165,7 +197,7 @@ admin:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
     # Restrict access to the admin ingress to a list of IP addresses / CIDR ranges.
@@ -209,6 +241,9 @@ admin:
       initialDelaySeconds: 30
       periodSeconds: 60
 auth:
+  # Enables the OAuth implicit grant (response_type=token) on the auth-server (AUTH_ALLOW_IMPLICIT_GRANT).
+  # Off by default: it puts a 24h bearer token in the redirect URL and no platform component uses it.
+  allowImplicitGrant: false
   label: openstad-auth-service
   name: auth
   # Subdomain for the service:
@@ -230,7 +265,7 @@ auth:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
     extraLabels: {}
@@ -291,7 +326,7 @@ api:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
         more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
@@ -314,7 +349,7 @@ api:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
     # Is the TLS for this ingress managed by Openstad?
@@ -402,7 +437,7 @@ image:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "X-Robots-Tag: noindex, nofollow";
     extraLabels: {}
@@ -474,7 +509,7 @@ cms:
       nginx.ingress.kubernetes.io/configuration-snippet: |
         more_set_headers "X-Content-Type-Options: nosniff";
         more_set_headers "X-Frame-Options: SAMEORIGIN";
-        more_set_headers "X-Xss-Protection: 1";
+        more_set_headers "X-Xss-Protection: 0";
         more_set_headers "Referrer-Policy: same-origin";
         more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
     extraLabels: {}

@@ -45,7 +45,7 @@ export default function WidgetResourceOverviewGeneral(
   const { onFieldChange } = useFieldDebounce(props.onFieldChanged);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       resourceType: props?.resourceType || 'resource',
       displayType: props?.displayType || 'cardrow',

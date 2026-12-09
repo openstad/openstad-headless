@@ -1,6 +1,6 @@
 {% if data.widget.uploadedImageLink %}
 <a
-  href="{{ data.widget.uploadedImageLink }}"
+  href="{{ data.widget.uploadedImageLink | safeRelativeUrl }}"
   class="osc-image-link"
   {%
   if

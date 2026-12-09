@@ -19,6 +19,14 @@ describe('canSendJwtTo', () => {
     ).toBe(true);
   });
 
+  it('never sends a jwt to non-web schemes, also outside production', () => {
+    const dev = { NODE_ENV: 'development', FORCE_HTTP: 'true' };
+    expect(canSendJwtTo('javascript://site.example.com/%0aalert(1)', dev)).toBe(
+      false
+    );
+    expect(canSendJwtTo('data://site.example.com/x', dev)).toBe(false);
+  });
+
   it('refuses urls it cannot parse', () => {
     expect(canSendJwtTo('/relative', env())).toBe(false);
   });

@@ -5,7 +5,6 @@ import '@utrecht/component-library-css';
 import { Heading, Paragraph } from '@utrecht/component-library-react';
 import '@utrecht/design-tokens/dist/root.css';
 import React from 'react';
-import { useState } from 'react';
 
 import './activity.css';
 
@@ -49,8 +48,6 @@ function Activity({
   noActivityTextOther,
   ...props
 }: ActivityProps) {
-  const [activityData, setActivityData] = useState<ActivityDataStructure>();
-
   const datastore: any = new DataStore({
     projectId: props.projectId,
     api: props.api,
@@ -72,8 +69,8 @@ function Activity({
     userId: userId,
   });
 
-  const getActivityData = () => {
-    if (activityDataLoading === false && activityData === undefined) {
+  const getActivityData = (): ActivityDataStructure | undefined => {
+    if (activityDataLoading === false) {
       // Get all activities, and sort them by project id (other than this project id and current project id), data.activitiy is the array
       const others = userActivityData?.activity?.filter(
         (data: any) => data?.resource?.projectId != props.projectId
@@ -82,41 +79,23 @@ function Activity({
         (data: any) => data?.resource?.projectId == props.projectId
       );
 
-      let formattedCurrent: ActivityData[] = [];
-      let formattedOthers: ActivityData[] = [];
-
-      // format each activity like the activityData type
-      current?.forEach((activity: any) => {
-        formattedCurrent.push({
-          date: activity?.createdAt ?? '',
-          description: activity?.description ?? '-',
-          title: activity?.title ?? '-',
-          label: activity?.label ?? '-',
-          site: activity?.project?.url ?? '',
-        });
+      const toActivityData = (activity: any): ActivityData => ({
+        date: activity?.createdAt ?? '',
+        description: activity?.description ?? '-',
+        title: activity?.resource?.title ?? '-',
+        label: activity?.type?.label ?? '-',
+        site: activity?.project?.url ?? '',
       });
 
-      others?.forEach((activity: any) => {
-        formattedOthers.push({
-          date: activity?.createdAt ?? '',
-          description: activity?.description ?? '-',
-          title: activity?.type?.label ?? '-',
-          label: activity?.type?.label ?? '-',
-          site: activity?.project?.url ?? '',
-        });
-      });
-
-      setActivityData({
-        currentSite: formattedCurrent,
-        otherSites: formattedOthers,
-      });
+      return {
+        currentSite: current?.map(toActivityData) ?? [],
+        otherSites: others?.map(toActivityData) ?? [],
+      };
     }
+    return undefined;
   };
 
-  // Init
-  React.useEffect(() => {
-    getActivityData();
-  }, [activityDataLoading]);
+  const activityData = getActivityData();
 
   const listItem = (data: ActivityData, key: number) => {
     const options: Intl.DateTimeFormatOptions = {

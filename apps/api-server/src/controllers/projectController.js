@@ -33,6 +33,7 @@ const dup = require('../services/projectDuplication');
 const authClientSync = require('../services/authClientSync');
 const projectCertificates = require('../services/projectCertificates');
 const { INFRA_CONFIG_KEYS } = require('../services/checkHostStatusHelpers');
+const { isValidProjectUrl } = require('../lib/project-url');
 
 const widgetDefinitions = getWidgetSettings();
 
@@ -52,6 +53,12 @@ const duplicateRollbackSessionStore = createDuplicateRollbackSessionStore({
 // normalized uniqueness (e.g. www.example.com/ == example.com).
 function checkUniqueUrl(req, res, next) {
   if (!req.body.url) return next();
+
+  if (!isValidProjectUrl(req.body.url)) {
+    return next(
+      createError(400, 'Project url must be a host with an optional path.')
+    );
+  }
 
   let normalizedUrl = req.body.url
     .trim()

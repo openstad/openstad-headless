@@ -40,7 +40,7 @@ const storedRow = (overrides = {}) => {
     expireOnClose: false,
     expiresAt: new Date(Date.now() + 60 * 1000),
     consumedAt: null,
-    createdAt: new Date('2026-11-30T09:00:00.000Z'),
+    createdAt: new Date(Date.now() - 60 * 1000),
     ...overrides,
   };
   row.update = vi.fn(async (values) => Object.assign(row, values));
@@ -222,7 +222,8 @@ describe('consumeLoginCode', () => {
   });
 
   it('signs through mintJwt', async () => {
-    vi.spyOn(db.LoginCode, 'findOne').mockResolvedValue(storedRow());
+    const row = storedRow();
+    vi.spyOn(db.LoginCode, 'findOne').mockResolvedValue(row);
     const inlineLogin = require('../adapter/openstad/inline-login');
     const mint = vi.spyOn(inlineLogin, 'mintJwt');
 
@@ -233,9 +234,7 @@ describe('consumeLoginCode', () => {
       userId: 42,
       projectId: 2,
       expiresIn: 7 * 24 * 60 * 60,
-      issuedAt: Math.floor(
-        new Date('2026-11-30T09:00:00.000Z').getTime() / 1000
-      ),
+      issuedAt: Math.floor(row.createdAt.getTime() / 1000),
     });
   });
 

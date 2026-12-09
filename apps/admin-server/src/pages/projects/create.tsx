@@ -52,12 +52,12 @@ export default function CreateProject() {
   const [file, setFile] = React.useState('');
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {},
   });
 
   const importForm = useForm<z.infer<typeof importFormSchema>>({
-    resolver: zodResolver<any>(importFormSchema),
+    resolver: zodResolver<any, any, any>(importFormSchema),
     defaultValues: {},
   });
 

@@ -36,6 +36,7 @@ import {
   applySelectedMatrixEdit,
   applySelectedOptionEdit,
   fieldKeyError,
+  keepPendingMatrixEntries,
   mergeSelectedItem,
 } from '@/lib/open-item-merge';
 import { generateId, withId } from '@/lib/widget-item-helpers';
@@ -52,7 +53,7 @@ import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, X } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Path, useFieldArray, useForm } from 'react-hook-form';
 import toast from 'react-hot-toast';
 import * as z from 'zod';
@@ -493,7 +494,7 @@ export default function WidgetEnqueteItems(
     values: FormData,
     updatedMatrixOption: 'rows' | 'columns'
   ) {
-    if (matrixOption) {
+    if (matrixOption?.type === updatedMatrixOption) {
       setMatrixOptions((currentMatrix) =>
         applySelectedMatrixEdit(
           currentMatrix,
@@ -529,16 +530,23 @@ export default function WidgetEnqueteItems(
         text: newText,
       };
 
-      setMatrixOptions((currentMatrix) => ({
-        rows:
-          updatedMatrixOption === 'rows'
-            ? [...currentMatrix.rows, newMatrixOption]
-            : currentMatrix.rows,
-        columns:
-          updatedMatrixOption === 'columns'
-            ? [...currentMatrix.columns, newMatrixOption]
-            : currentMatrix.columns,
-      }));
+      setMatrixOptions((currentMatrix) => {
+        const editedMatrix = applySelectedMatrixEdit(
+          currentMatrix,
+          matrixOption,
+          values.matrix
+        );
+        return {
+          rows:
+            updatedMatrixOption === 'rows'
+              ? [...editedMatrix.rows, newMatrixOption]
+              : editedMatrix.rows,
+          columns:
+            updatedMatrixOption === 'columns'
+              ? [...editedMatrix.columns, newMatrixOption]
+              : editedMatrix.columns,
+        };
+      });
     }
   }
 
@@ -617,7 +625,7 @@ export default function WidgetEnqueteItems(
   });
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
@@ -750,7 +758,11 @@ export default function WidgetEnqueteItems(
   useEffect(() => {
     form.reset({
       ...form.getValues(),
-      matrix: matrixOptions,
+      matrix: keepPendingMatrixEntries(
+        matrixOptions,
+        form.getValues('matrix'),
+        matrixOption?.type
+      ),
     });
   }, [matrixOption, form, matrixOptions]);
 
@@ -816,7 +828,14 @@ export default function WidgetEnqueteItems(
       };
       setMatrixOptions(newMatrixOptions);
 
-      form.setValue('matrix', newMatrixOptions);
+      form.setValue(
+        'matrix',
+        keepPendingMatrixEntries(
+          newMatrixOptions,
+          form.getValues('matrix'),
+          matrixOption?.type
+        )
+      );
     } else {
       setOptions((currentLinks) => {
         return handleMovementOrDeletion(
@@ -903,6 +922,14 @@ export default function WidgetEnqueteItems(
     setMatrixOptions(matrixDefault);
     setSelectedItemId(null);
     setSettingScaleSteps(false);
+  }
+
+  function startNewItem() {
+    if (!releaseOpenItem()) return;
+    resetForm();
+    setSettingOptions(false);
+    setOption(null);
+    setMatrixOption(null);
   }
 
   function selectOption(option: Option) {
@@ -1109,6 +1136,14 @@ export default function WidgetEnqueteItems(
                         ))
                     : 'Geen items'}
                 </div>
+                {selectedItem && (
+                  <Button
+                    className="w-full mt-4"
+                    type="button"
+                    onClick={startNewItem}>
+                    Nieuw item
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1343,6 +1378,7 @@ export default function WidgetEnqueteItems(
 
                             return (
                               <FormField
+                                key={activeOption}
                                 control={form.control}
                                 name={`matrix.${matrixItem.type}.${activeOption}.text`}
                                 render={({ field }) => (
@@ -1401,7 +1437,7 @@ export default function WidgetEnqueteItems(
                           return form.watch('questionType') !== 'images' &&
                             form.watch('questionType') !== 'swipe' &&
                             form.watch('questionType') !== 'dilemma' ? (
-                            <>
+                            <Fragment key={activeOption}>
                               <FormField
                                 control={form.control}
                                 name={`options.${activeOption}.titles.0.key`}
@@ -1533,9 +1569,9 @@ export default function WidgetEnqueteItems(
                                     )}
                                   />
                                 )}
-                            </>
+                            </Fragment>
                           ) : (
-                            <>
+                            <Fragment key={activeOption}>
                               {form.watch('questionType') === 'dilemma' && (
                                 <b>Dilemma A</b>
                               )}
@@ -1825,7 +1861,7 @@ export default function WidgetEnqueteItems(
                                   )}
                                 />
                               )}
-                            </>
+                            </Fragment>
                           );
                         })()}
                       <Button
@@ -3696,25 +3732,14 @@ export default function WidgetEnqueteItems(
                 <div>
                   <div className="flex gap-2">
                     {selectedItem && (
-                      <>
-                        <Button
-                          className="w-fit mt-4 bg-secondary text-black hover:text-white"
-                          type="button"
-                          onClick={() => {
-                            resetForm();
-                          }}>
-                          Annuleer
-                        </Button>
-                        <Button
-                          className="w-fit mt-4"
-                          type="button"
-                          onClick={() => {
-                            if (!releaseOpenItem()) return;
-                            resetForm();
-                          }}>
-                          Nieuw item
-                        </Button>
-                      </>
+                      <Button
+                        className="w-fit mt-4 bg-secondary text-black hover:text-white"
+                        type="button"
+                        onClick={() => {
+                          resetForm();
+                        }}>
+                        Annuleer
+                      </Button>
                     )}
 
                     {!selectedItem && (

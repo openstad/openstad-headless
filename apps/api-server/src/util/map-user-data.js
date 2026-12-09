@@ -25,7 +25,7 @@ module.exports = function mapUserData({ map = {}, user = {} }) {
   };
 
   // role only if mapped
-  if (map.role) {
+  if (hasOwn(map, 'role') && map.role) {
     result.role = mapKey('role');
   }
 
@@ -50,9 +50,10 @@ module.exports = function mapUserData({ map = {}, user = {} }) {
   return result;
 
   function mapKey(key) {
-    let propMap = map[key];
+    // only own keys: inherited keys (Object.prototype) must never reach eval
+    let propMap = hasOwn(map, key) ? map[key] : undefined;
 
-    if (!propMap) return user[key];
+    if (!propMap) return hasOwn(user, key) ? user[key] : undefined;
 
     if (typeof propMap == 'string') {
       try {
@@ -65,6 +66,12 @@ module.exports = function mapUserData({ map = {}, user = {} }) {
       return propMap(user, key);
     }
 
-    return user[propMap];
+    return typeof propMap == 'string' && hasOwn(user, propMap)
+      ? user[propMap]
+      : undefined;
   }
 };
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}

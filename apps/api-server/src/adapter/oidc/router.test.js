@@ -14,7 +14,7 @@ process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 const require = createRequire(import.meta.url);
 const oidcRouter = require('./router');
 
-function createApp(router, projectConfig = {}) {
+function createApp(router, projectConfig = {}, authOverrides = {}) {
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
@@ -27,6 +27,7 @@ function createApp(router, projectConfig = {}) {
       serverUrlInternal: 'https://idp.example',
       serverExchangeCodePath: '/token',
       serverUserInfoPath: '/userinfo',
+      ...authOverrides,
     };
     next();
   });
@@ -94,7 +95,13 @@ describe('connect-user', () => {
   const db = require('../../db');
   let upsert;
 
-  const connect = (users) => {
+  const tokenFor = (claims) =>
+    `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
+
+  const connect = (
+    users,
+    { token = tokenFor({ azp: 'client' }), auth } = {}
+  ) => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.stubGlobal(
       'fetch',
@@ -103,9 +110,9 @@ describe('connect-user', () => {
     db.User.findOne = vi.fn(async () => null);
     upsert = db.User.upsert = vi.fn(async () => ({ id: 5, role: 'member' }));
 
-    return request(createApp(oidcRouter, { users }))
+    return request(createApp(oidcRouter, { users }, auth))
       .post('/auth/project/1/connect-user')
-      .send({ iss: 'https://idp.example', access_token: 't' });
+      .send({ iss: 'https://idp.example', access_token: token });
   };
 
   afterEach(() => {
@@ -125,5 +132,41 @@ describe('connect-user', () => {
 
     expect(res.status).toBe(200);
     expect(upsert).toHaveBeenCalled();
+  });
+
+  it('refuses a token issued to another client without calling the IdP', async () => {
+    const res = await connect(
+      { canCreateNewUsers: true },
+      { token: tokenFor({ azp: 'other-client' }) }
+    );
+
+    expect(res.status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('refuses an opaque token by default', async () => {
+    const res = await connect({ canCreateNewUsers: true }, { token: 'opaque' });
+
+    expect(res.status).toBe(403);
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it('accepts an opaque token when the provider opts in', async () => {
+    const res = await connect(
+      { canCreateNewUsers: true },
+      { token: 'opaque', auth: { allowUnboundAccessTokens: true } }
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it('accepts a token whose aud lists this client', async () => {
+    const res = await connect(
+      { canCreateNewUsers: true },
+      { token: tokenFor({ aud: ['api', 'client'] }) }
+    );
+
+    expect(res.status).toBe(200);
   });
 });

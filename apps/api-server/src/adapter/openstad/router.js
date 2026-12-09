@@ -4,6 +4,7 @@ const createError = require('http-errors');
 const jwt = require('jsonwebtoken');
 const Sequelize = require('sequelize');
 const db = require('../../db');
+const { revoke } = require('../../util/login-revocation');
 const service = require('./service');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
 const isRedirectAllowed = require('../../services/isRedirectAllowed');
@@ -23,6 +24,9 @@ const { popupLoginPage } = require('./popup-login-page');
 const isPopupLogin = (req) =>
   process.env.MULTI_PROJECT_LOGIN === 'true' && req.query.popup === '1';
 const popupParam = (req) => (isPopupLogin(req) ? '&popup=1' : '');
+// Callback the auth server sends the code to; login and token exchange must agree on it
+const digestLoginUrl = (projectId) =>
+  `${config.url}/auth/project/${projectId}/digest-login`;
 
 let router = express.Router({ mergeParams: true });
 
@@ -134,7 +138,7 @@ if (process.env.MULTI_PROJECT_LOGIN === 'true') {
 
 router
   .route('(/project/:projectId)?/login')
-  .get(async function (req, res, next) {
+  .get(rateLimiter(), async function (req, res, next) {
     // logout first?
     const forceNewLogin = await shouldForceNewLogin({
       query: req.query,
@@ -185,10 +189,8 @@ router
       (await isRedirectAllowed(projectId, req.query.redirectUri))
     ) {
       let redirectUri = encodeURIComponent(
-        config.url +
-          '/auth/project/' +
-          req.project.id +
-          '/digest-login?useAuth=' +
+        digestLoginUrl(req.project.id) +
+          '?useAuth=' +
           req.authConfig.provider +
           popupParam(req) +
           '&returnTo=' +
@@ -210,7 +212,7 @@ router
 
 router
   .route('(/project/:projectId)?/digest-login')
-  .get(async function (req, res, next) {
+  .get(rateLimiter(), async function (req, res, next) {
     // check redirect first
     let returnTo = req.query.returnTo;
     try {
@@ -299,6 +301,8 @@ router
       client_secret: req.authConfig.clientSecret,
       code: code,
       grant_type: 'authorization_code',
+      // the auth server binds the code to the redirect_uri it was issued to
+      redirect_uri: digestLoginUrl(req.project?.id),
     };
 
     try {
@@ -454,6 +458,17 @@ router
       await req.user.update({
         idpUser,
       });
+      // invalidate the session jwts of this login; admin project logins are exempt like in logout-everywhere
+      if (
+        idpUser.identifier &&
+        String(req.user.projectId) !== String(config.admin.projectId)
+      ) {
+        await revoke({
+          db,
+          provider: idpUser.provider,
+          identifier: idpUser.identifier,
+        });
+      }
     }
     return next();
   })

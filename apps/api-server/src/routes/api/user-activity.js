@@ -90,13 +90,15 @@ router
   // this user on other projects
   .get(function (req, res, next) {
     req.userIds = [parseInt(req.params.userId)];
-    if (!req.includeOtherProjects) return next();
+    req.users = [];
     return db.User.findOne({
       where: {
         id: req.params.userId,
         projectId: req.params.projectId,
       },
     }).then(function (user) {
+      if (user) req.users = [user];
+      if (!req.includeOtherProjects) return next();
       if (!user || !user.idpUser || !user.idpUser.identifier) return next();
 
       return db.User.scope(['includeProject'])

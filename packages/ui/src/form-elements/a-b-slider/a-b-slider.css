@@ -153,6 +153,7 @@ input[type='range'][disabled].a-to-b-range
   margin-top: 0;
   margin-right: 9px;
   margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 .a-b-slider-container

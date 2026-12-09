@@ -5,6 +5,7 @@ import type { FormValue } from '@openstad-headless/form/src/form';
 import Form from '@openstad-headless/form/src/form';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
 import { sanitizeHtml } from '@openstad-headless/lib/sanitize';
+import { redirectTo } from '@openstad-headless/lib/sanitize-url';
 import type { BaseProps, ProjectSettingProps } from '@openstad-headless/types';
 import { Banner, Button, Spacer } from '@openstad-headless/ui/src';
 import {
@@ -73,7 +74,7 @@ function DistributionModule(props: DistributionModuleProps) {
 
     if (result) {
       if (props.afterSubmitUrl) {
-        location.href = props.afterSubmitUrl.replace('[id]', result.id);
+        redirectTo(props.afterSubmitUrl.replace('[id]', result.id));
       } else {
         notifyCreate();
       }

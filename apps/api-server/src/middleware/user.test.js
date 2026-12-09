@@ -11,6 +11,10 @@ const config = require('config');
 const auditLogService = require('../services/audit-log');
 const getUserMiddleware = require('./user.js');
 
+// The default config ships a placeholder secret, which the middleware refuses
+vi.hoisted(() => {
+  process.env.AUTH_JWTSECRET = 'user-middleware-test-secret';
+});
 const JWT_SECRET = config.auth.jwtSecret;
 
 // Store originals for clean restoration
@@ -139,6 +143,27 @@ describe('user middleware', () => {
 
       expect(req.user).toBe(fakeUser);
       expect(next).toHaveBeenCalledWith();
+    });
+
+    it('gives an unknown user own role and id, immune to prototype pollution', async () => {
+      const token = jwt.sign(
+        { userId: 10, authProvider: 'openstad' },
+        JWT_SECRET
+      );
+      mockAuthConfig();
+      db.User.findOne = vi.fn().mockResolvedValue(null);
+      Object.prototype.role = 'superuser';
+      try {
+        const req = createMockReq({
+          headers: { authorization: `Bearer ${token}` },
+        });
+        await getUserMiddleware(req, createMockRes(), vi.fn());
+
+        expect(Object.hasOwn(req.user, 'role')).toBe(true);
+        expect(req.user.role).toBe('anonymous');
+      } finally {
+        delete Object.prototype.role;
+      }
     });
 
     it('sets anonymous when JWT has no userId field', async () => {
@@ -489,17 +514,41 @@ describe('user middleware', () => {
       expect(req.user).toBe(fallbackUser);
     });
 
-    it('does not look up revocations without multi-project login', async () => {
+    it('also honours revocations without multi-project login', async () => {
       delete process.env.MULTI_PROJECT_LOGIN;
-      const user = projectUser();
-      db.User.findOne = vi.fn().mockResolvedValue(user);
+      db.User.findOne = vi.fn().mockResolvedValue(projectUser());
       revokedAt(NOW);
 
       const req = tokenReq();
       await run(req);
 
-      expect(db.LoginRevocation.findOne).not.toHaveBeenCalled();
-      expect(req.user).toBe(user);
+      expect(db.LoginRevocation.findOne).toHaveBeenCalled();
+      expect(req.user).toEqual({ role: 'anonymous', id: null });
+    });
+
+    it('continues anonymous when the auth server rejects the stored access token', async () => {
+      const user = projectUser({
+        idpUser: { ...IDP_USER, accesstoken: 'stale' },
+        update: vi.fn().mockResolvedValue(undefined),
+      });
+      db.User.findOne = vi.fn().mockResolvedValue(user);
+      db.LoginRevocation.findOne = vi.fn().mockResolvedValue(null);
+      authSettings.config = vi.fn().mockResolvedValue({
+        provider: {},
+        adapter: 'openstad',
+        default: 'openstad',
+        modulePath: './src/adapter/openstad',
+      });
+      vi.spyOn(
+        require('../adapter/openstad/service'),
+        'fetchUserData'
+      ).mockRejectedValue(new Error('Auth server rejected access token'));
+
+      const req = tokenReq();
+      await run(req);
+
+      expect(user.update).toHaveBeenCalled();
+      expect(req.user).toEqual({ role: 'anonymous', id: null });
     });
   });
 

@@ -7,7 +7,11 @@ module.exports = function hasRole(user, minRoles, ownerId) {
   let userRole = user && user.role;
 
   let valid = minRoles.find((minRole) => {
-    return roles[userRole] && roles[userRole].indexOf(minRole) != -1;
+    return (
+      Object.hasOwn(roles, userRole) &&
+      roles[userRole] &&
+      roles[userRole].indexOf(minRole) != -1
+    );
   });
 
   if (minRoles.includes('owner') && ownerId) {

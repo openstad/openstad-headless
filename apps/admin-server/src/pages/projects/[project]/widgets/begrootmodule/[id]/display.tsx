@@ -45,7 +45,7 @@ const formSchema = z.object({
   originalResourceUrl: z.string().optional(),
   originalResourceText: z.string().optional(),
   resourceListColumns: z.coerce.number({
-    invalid_type_error: 'Alleen volledige nummers kunnen worden ingevoerd',
+    error: 'Alleen volledige nummers kunnen worden ingevoerd',
   }),
   showInfoMenu: z.boolean(),
   hideTagsForResources: z.boolean(),
@@ -76,7 +76,7 @@ export default function BegrootmoduleDisplay(
   }
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displayRanking: props.displayRanking || false,
       displayPriceLabel: props.displayPriceLabel || false,

@@ -32,6 +32,7 @@ import { useForm } from 'react-hook-form';
 import useSWR from 'swr';
 import * as z from 'zod';
 
+import { EmailPreviewFrame } from './email-preview-frame';
 import {
   Select,
   SelectContent,
@@ -624,7 +625,7 @@ export function NotificationForm({
   );
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
@@ -787,11 +788,7 @@ export function NotificationForm({
             </form>
 
             <div className="p-4">
-              <iframe
-                className="email-iframe"
-                srcDoc={mjmlHtml}
-                height={500}
-                width={500}></iframe>
+              <EmailPreviewFrame html={mjmlHtml} />
             </div>
           </div>
         </Form>

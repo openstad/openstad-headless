@@ -29,11 +29,20 @@ export const EMPTY_MODBREAK_MESSAGE =
 
 const INVISIBLE_CHARACTERS = /[\u200B-\u200D\uFEFF]/g;
 
+function stripTags(html: string): string {
+  let text = html;
+  let previous;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text;
+}
+
 export function hasModBreakContent(description?: string | null): boolean {
   if (!description) return false;
   return (
-    description
-      .replace(/<[^>]*>/g, '')
+    stripTags(description)
       .replace(/&nbsp;|&#160;|&#xa0;/gi, ' ')
       .replace(INVISIBLE_CHARACTERS, '')
       .trim().length > 0

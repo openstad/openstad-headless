@@ -28,6 +28,8 @@ import toast from 'react-hot-toast';
 
 export const getServerSideProps = withApiUrl;
 
+const maxNameLength = 255;
+
 export default function CreateWidget({}: WithApiUrlProps) {
   const router = useRouter();
   const id = router.query.id;
@@ -37,6 +39,7 @@ export default function CreateWidget({}: WithApiUrlProps) {
   const { createWidget } = useWidgetsHook(projectId);
 
   const [name, setName] = useState<string>('');
+  const [nameError, setNameError] = useState<string>('');
   const [filterSearchType, setFilterSearchType] = useState<string>('');
 
   const filteredWidgets = widgetTypes.filter(
@@ -45,8 +48,20 @@ export default function CreateWidget({}: WithApiUrlProps) {
       widget[1].name.toLowerCase().includes(filterSearchType.toLowerCase())
   );
 
+  function nameErrorFor(description: string) {
+    if (!description.trim()) return 'Vul een naam in voor de widget.';
+    if (description.length > maxNameLength)
+      return `De naam mag maximaal ${maxNameLength} tekens lang zijn.`;
+    return '';
+  }
+
   async function submit(type: any, description: any) {
     if (!projectId) return;
+    const error = nameErrorFor(description);
+    if (error) {
+      setNameError(error);
+      return;
+    }
     try {
       const widget = await createWidget(type, description);
       if (widget) {
@@ -107,7 +122,13 @@ export default function CreateWidget({}: WithApiUrlProps) {
                   <CardDescription>{type[1].description}</CardDescription>
                 </CardHeader>
                 <CardFooter>
-                  <Dialog>
+                  <Dialog
+                    onOpenChange={(open) => {
+                      if (open) {
+                        setName('');
+                        setNameError('');
+                      }
+                    }}>
                     <DialogTrigger className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 gap-3 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">
                       Widget kiezen
                     </DialogTrigger>
@@ -134,8 +155,23 @@ export default function CreateWidget({}: WithApiUrlProps) {
                               type="text"
                               id="name"
                               placeholder={type[1].name}
-                              onChange={(e) => setName(e.target.value)}
+                              value={name}
+                              aria-invalid={nameError ? true : undefined}
+                              aria-describedby={
+                                nameError ? 'widget-name-error' : undefined
+                              }
+                              onChange={(e) => {
+                                setName(e.target.value);
+                                setNameError('');
+                              }}
                             />
+                            {nameError ? (
+                              <p
+                                id="widget-name-error"
+                                className="text-sm font-medium text-destructive">
+                                {nameError}
+                              </p>
+                            ) : null}
 
                             <div className="flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 mt-4">
                               <DialogTrigger>Annuleren</DialogTrigger>

@@ -757,7 +757,7 @@ function SwipeField({
       const combinedAnswers: valueObject = swipeCards
         .map((card) => ({
           cardId: card.id,
-          answer: swipeAnswers[card.id],
+          answer: swipeAnswers[card.id] ?? previousAnswers[card.id],
           title: card.title || '',
           explanation: explanations[card.id] || '',
         }))
@@ -777,7 +777,7 @@ function SwipeField({
       });
     }
     didInitRef.current = true;
-  }, [swipeAnswers, explanations]);
+  }, [swipeAnswers, explanations, previousAnswers]);
 
   const unansweredCards = getUnansweredCards();
 

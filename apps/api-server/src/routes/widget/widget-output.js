@@ -172,7 +172,11 @@ function getWidgetJavascriptOutput(
         const renderedWidgets = {};
 
         const currentScript = document.currentScript;
-          currentScript.insertAdjacentHTML('afterend', \`<div class="openstad" id="\${randomComponentId}"></div>\`);
+          // Build the mount node via the DOM so the id can never be parsed as markup.
+          const mountNode = document.createElement('div');
+          mountNode.className = 'openstad';
+          mountNode.id = randomComponentId;
+          currentScript.insertAdjacentElement('afterend', mountNode);
 
           ${
             allowedDomains && allowedDomains.length > 0

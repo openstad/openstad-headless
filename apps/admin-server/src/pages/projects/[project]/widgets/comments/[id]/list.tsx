@@ -42,7 +42,7 @@ export default function ArgumentsList({
   type FinalSchemaInfer = z.infer<typeof finalSchema>;
 
   const form = useForm<FinalSchemaInfer>({
-    resolver: zodResolver<any>(finalSchema),
+    resolver: zodResolver<any, any, any>(finalSchema),
     defaultValues: {
       title: props?.title || '',
       emptyListText: props?.emptyListText ?? 'Nog geen reacties geplaatst.',

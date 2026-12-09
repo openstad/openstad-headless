@@ -123,17 +123,17 @@ export default function ProjectSettingsUsers(
   );
 
   const usersForm = useForm<z.infer<typeof usersFormSchema>>({
-    resolver: zodResolver<any>(usersFormSchema),
+    resolver: zodResolver<any, any, any>(usersFormSchema),
     defaultValues: usersDefaults(),
   });
 
   const anonymizeForm = useForm<z.infer<typeof anonymizeFormSchema>>({
-    resolver: zodResolver<any>(anonymizeFormSchema),
+    resolver: zodResolver<any, any, any>(anonymizeFormSchema),
     defaultValues: anonymizeDefaults(),
   });
 
   const emailForm = useForm<z.infer<typeof emailFormSchema>>({
-    resolver: zodResolver<any>(emailFormSchema),
+    resolver: zodResolver<any, any, any>(emailFormSchema),
     defaultValues: emailDefaults(),
   });
 

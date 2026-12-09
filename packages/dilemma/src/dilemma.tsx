@@ -367,7 +367,8 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
     if (onChange) {
       const combinedAnswers: valueObject = dilemmaCards
         .map((card) => {
-          const answer = dilemmaAnswers[card.id] || '';
+          const answer =
+            dilemmaAnswers[card.id] || previousAnswers[card.id] || '';
           const title = card[answer as 'a' | 'b']?.title || '';
 
           return {
@@ -393,7 +394,7 @@ const DilemmaField: FC<DilemmaFieldProps> = ({
       });
     }
     didInitRef.current = true;
-  }, [dilemmaAnswers, explanations]);
+  }, [dilemmaAnswers, explanations, previousAnswers]);
 
   useEffect(() => {
     setCurrentDilemmaIndex(0);
