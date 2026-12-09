@@ -264,6 +264,21 @@ export default function useCurrentUser(props) {
     if (!jwt && sessionUser.jwt) {
       jwt = sessionUser.jwt;
     }
+    // A real login rendered by the cms beats a stored anonymous account (left by commenting or liking
+    // without logging in); otherwise logging in afterwards would leave the visitor anonymous.
+    if (
+      jwt &&
+      jwt === sessionUser.jwt &&
+      sessionUser.role === 'anonymous' &&
+      initialUser.jwt &&
+      initialUser.jwt !== jwt
+    ) {
+      console.log(
+        '[osc-auth] login from the cms replaces the anonymous account'
+      );
+      jwt = initialUser.jwt;
+      storage.set('openStadUser', { jwt });
+    }
     const jwtIsStored = !!jwt && jwt === sessionUser.jwt && jwt !== jwtFromUrl;
     if (jwtIsStored) {
       markStoredLogin(projectId);

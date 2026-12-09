@@ -416,6 +416,41 @@ describe('useCurrentUser logout and cross-tab writes', () => {
     };
   }
 
+  test('a login rendered by the cms replaces a stored anonymous account', async () => {
+    setup({
+      projects: {
+        23: {
+          openStadUser: { id: 5, role: 'anonymous', jwt: 'jwt-anonymous' },
+        },
+      },
+    });
+    const api = cmsRenderedLogin(23);
+
+    await expect(
+      runGetCurrentUser(
+        { projectId: 23, api, refresh: vi.fn() },
+        { projectId: 23 }
+      )
+    ).resolves.toEqual({ id: 12, role: 'member' });
+    expect(api.currentUserJWT).toBe('jwt-cms');
+    expect(stored()[23].openStadUser.jwt).toBe('jwt-cms');
+  });
+
+  test('a stored member login is kept over the login rendered by the cms', async () => {
+    setup({
+      projects: {
+        24: { openStadUser: { id: 7, role: 'member', jwt: 'jwt-member' } },
+      },
+    });
+    const api = cmsRenderedLogin(24);
+
+    await runGetCurrentUser(
+      { projectId: 24, api, refresh: vi.fn() },
+      { projectId: 24 }
+    );
+    expect(api.currentUserJWT).toBe('jwt-member');
+  });
+
   test('uses the login rendered by the cms on the first load with multi-project login', async () => {
     setup({ projects: {} });
     const api = cmsRenderedLogin(21);
