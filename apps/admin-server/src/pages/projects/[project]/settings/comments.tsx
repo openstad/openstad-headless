@@ -19,6 +19,7 @@ import { Heading } from '@/components/ui/typography';
 import { useSyncFormDefaults } from '@/hooks/useSyncFormDefaults';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Switch from '@radix-ui/react-switch';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import React, { useState } from 'react';
 import { useCallback, useEffect } from 'react';
@@ -29,6 +30,9 @@ import { useProject } from '../../../../hooks/use-project';
 
 const formSchema = z.object({
   canComment: z.boolean().optional(),
+  commentWithoutLogin: z.boolean().optional(),
+  likeWithoutLogin: z.boolean().optional(),
+  captcha: z.boolean().optional(),
   closedText: z.string().optional(),
   canReply: z.boolean().optional(),
   canLike: z.boolean().optional(),
@@ -65,6 +69,11 @@ export default function ProjectSettingsComments() {
   const defaults = useCallback(
     () => ({
       canComment: data?.config?.comments?.canComment,
+      commentWithoutLogin:
+        data?.config?.comments?.requiredUserRole === 'anonymous',
+      likeWithoutLogin:
+        data?.config?.comments?.likeRequiredUserRole === 'anonymous',
+      captcha: data?.config?.comments?.captcha === true,
       closedText: data?.config?.comments?.closedText,
       canReply: data?.config?.comments?.canReply,
       canLike: data?.config?.comments?.canLike,
@@ -109,6 +118,9 @@ export default function ProjectSettingsComments() {
     const result = await updateProject({
       comments: {
         canComment: values.canComment,
+        requiredUserRole: values.commentWithoutLogin ? 'anonymous' : 'member',
+        likeRequiredUserRole: values.likeWithoutLogin ? 'anonymous' : 'member',
+        captcha: values.captcha,
         closedText: values.closedText,
         canReply: values.canReply,
         canLike: values.canLike,
@@ -178,6 +190,71 @@ export default function ProjectSettingsComments() {
                 <>
                   <FormField
                     control={form.control}
+                    name="commentWithoutLogin"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1">
+                        <FormLabel>Reageren zonder inloggen</FormLabel>
+                        <FormDescription>
+                          Deelnemers reageren direct in de reactiewidget en op
+                          de interactieve afbeelding, zonder eerst in te loggen.
+                          Handig bij bijvoorbeeld participatie met jongeren. Bij
+                          hun eerste reactie krijgen ze op de achtergrond een
+                          anoniem account; er wordt geen e-mailadres gevraagd.
+                          Welke gegevens anonieme deelnemers wel invullen, stelt
+                          u in bij{' '}
+                          <Link
+                            href={`/projects/${project}/authentication/requiredfields`}
+                            className="underline">
+                            Authenticatie &gt; Verplichte velden &gt; Anonieme
+                            gebruikers
+                          </Link>
+                          . Laat die lijst leeg om niets te vragen.
+                        </FormDescription>
+                        <Switch.Root
+                          className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                          onCheckedChange={(e: boolean) => {
+                            field.onChange(e);
+                          }}
+                          checked={field.value}>
+                          <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                        </Switch.Root>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="captcha"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1">
+                        <FormLabel>Spamcontrole bij reacties</FormLabel>
+                        <FormDescription>
+                          Houdt bots tegen zonder puzzels voor deelnemers: bij
+                          het plaatsen van een reactie rekent de browser van de
+                          deelnemer ongeveer een seconde aan een rekensom die de
+                          server controleert. Er is geen externe dienst, geen
+                          cookie en geen extra instelling op de server nodig.
+                          Aan te raden als u reageren zonder inloggen aanzet.
+                          Geldt voor reacties, antwoorden en likes; ingelogde
+                          deelnemers liken zonder controle. Beheerders en
+                          moderatoren slaan de controle over.
+                        </FormDescription>
+                        <Switch.Root
+                          className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                          onCheckedChange={(e: boolean) => {
+                            field.onChange(e);
+                          }}
+                          checked={field.value}>
+                          <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                        </Switch.Root>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
                     name="canReply"
                     render={({ field }) => (
                       <FormItem className="col-span-1">
@@ -228,6 +305,35 @@ export default function ProjectSettingsComments() {
                           Is het mogelijk om reacties te disliken? (negatieve
                           stemmen)
                         </FormLabel>
+                        <Switch.Root
+                          className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                          onCheckedChange={(e: boolean) => {
+                            field.onChange(e);
+                          }}
+                          checked={field.value}>
+                          <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                        </Switch.Root>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="likeWithoutLogin"
+                    render={({ field }) => (
+                      <FormItem className="col-span-1">
+                        <FormLabel>Liken zonder inloggen</FormLabel>
+                        <FormDescription>
+                          Deelnemers kunnen reacties liken (en disliken, als dat
+                          aan staat) zonder eerst in te loggen. Dit staat los
+                          van reageren zonder inloggen. Bij hun eerste like
+                          krijgen ze op de achtergrond een anoniem account, net
+                          als bij reageren zonder inloggen. Let op: wie de
+                          browsergegevens wist of een privévenster gebruikt,
+                          krijgt een nieuw anoniem account en kan opnieuw liken;
+                          zet daarom ook de spamcontrole aan.
+                        </FormDescription>
                         <Switch.Root
                           className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
                           onCheckedChange={(e: boolean) => {

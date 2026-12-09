@@ -139,6 +139,16 @@ module.exports = {
         type: 'string',
         default: 'member',
       },
+      // liking comments without logging in ('anonymous'), apart from commenting
+      likeRequiredUserRole: {
+        type: 'string',
+        default: 'member',
+      },
+      // spam check (proof of work) when posting a comment or reply
+      captcha: {
+        type: 'boolean',
+        default: false,
+      },
       closedText: {
         type: 'string',
         default:

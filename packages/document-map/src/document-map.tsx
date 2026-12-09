@@ -48,6 +48,13 @@ import {
 import NotificationProvider from '../../lib/NotificationProvider/notification-provider';
 import NotificationService from '../../lib/NotificationProvider/notification-service';
 import hasRole from '../../lib/has-role';
+import {
+  anonymousLoginUrl,
+  canCommentWithoutLogin,
+  needsAnonymousLogin,
+  savePendingComment,
+  takePendingComment,
+} from '../../lib/pending-comment';
 import './document-map.css';
 import './gesture';
 import { characterLimitError } from './lib/character-limit-error';
@@ -294,7 +301,8 @@ function DocumentMap({
     sort: sort || 'createdAt_asc',
   };
 
-  const { data: comments } = datastore.useComments(useCommentsData);
+  const { data: comments, isLoading: commentsLoading } =
+    datastore.useComments(useCommentsData);
 
   const [allComments, setAllComments] = useState<Array<Comment>>(comments);
   const [filteredComments, setFilteredComments] =
@@ -520,6 +528,60 @@ function DocumentMap({
       'error'
     );
 
+  const pendingTarget = {
+    form: 'documentmap' as const,
+    projectId: props.projectId,
+    resourceId,
+    widgetId: props.widgetId,
+  };
+
+  type NewComment = { description: string; location: any; tags: number[] };
+
+  const sendComment = async ({ description, location, tags }: NewComment) => {
+    setIsSubmittingComment(true);
+    try {
+      const newComment = await comments.create({
+        description,
+        location,
+        createdAt: new Date(),
+        sentiment: 'no sentiment',
+        tags,
+        confirmation: props.commentsWidget?.confirmation || false,
+        confirmationReplies: props.commentsWidget?.confirmationReplies || false,
+        overwriteEmailAddress:
+          props.commentsWidget?.confirmation &&
+          props.commentsWidget?.overwriteEmailAddress
+            ? props.commentsWidget.overwriteEmailAddress
+            : '',
+        // the api resolves the notification recipient from this widget's config
+        widgetId: props.widgetId,
+        embeddedUrl: window.location.href,
+      });
+
+      // after the anonymous login the list may not be filled in yet
+      const addNewCommentToComments = [...(filteredComments || []), newComment];
+      const newIndex = newComment?.id;
+
+      setFilteredComments(addNewCommentToComments);
+      setPopupPosition(null);
+      setCommentValue('');
+      setHelpText('');
+      setSelected([]);
+      setSelectedCommentIndex(newIndex);
+      setSelectedMarkerIndex(newIndex);
+
+      setRefreshComments((prev) => prev + 1);
+      scrollToComment(newIndex);
+
+      notifySuccess();
+    } catch (error) {
+      notifyFailed();
+      console.error('Error creating comment:', error);
+    } finally {
+      setIsSubmittingComment(false);
+    }
+  };
+
   const addComment = async (e: any, position: any) => {
     e.preventDefault();
     e.stopPropagation();
@@ -529,59 +591,33 @@ function DocumentMap({
       commentValue.length >= props.comments?.descriptionMinLength &&
       commentValue.length <= props.comments?.descriptionMaxLength
     ) {
-      setIsSubmittingComment(true);
-      try {
-        const defaultTagsArray = defaultTags
-          ? defaultTags
-              .split(',')
-              .map((tag) => parseInt(tag.trim(), 10))
-              .filter((tag) => !isNaN(tag))
-          : [];
+      const defaultTagsArray = defaultTags
+        ? defaultTags
+            .split(',')
+            .map((tag) => parseInt(tag.trim(), 10))
+            .filter((tag) => !isNaN(tag))
+        : [];
 
-        const allTags = Array.from(
-          new Set([...defaultTagsArray, ...selectedOptions])
-        );
+      const newComment: NewComment = {
+        description: commentValue,
+        location: position,
+        tags: Array.from(new Set([...defaultTagsArray, ...selectedOptions])),
+      };
 
-        const newComment = await comments.create({
-          description: commentValue,
-          location: position,
-          createdAt: new Date(),
-          sentiment: 'no sentiment',
-          tags: allTags,
-          confirmation: props.commentsWidget?.confirmation || false,
-          confirmationReplies:
-            props.commentsWidget?.confirmationReplies || false,
-          overwriteEmailAddress:
-            props.commentsWidget?.confirmation &&
-            props.commentsWidget?.overwriteEmailAddress
-              ? props.commentsWidget.overwriteEmailAddress
-              : '',
-          // the api resolves the notification recipient from this widget's config
-          widgetId: props.widgetId,
-          embeddedUrl: window.location.href,
-        });
-
-        const addNewCommentToComments = [...filteredComments, newComment];
-        const newIndex = newComment?.id;
-
-        setFilteredComments(addNewCommentToComments);
-        setPopupPosition(null);
-        setCommentValue('');
-        setHelpText('');
-        setSelected([]);
-        setSelectedCommentIndex(newIndex);
-        setSelectedMarkerIndex(newIndex);
-
-        setRefreshComments((prev) => prev + 1);
-        scrollToComment(newIndex);
-
-        notifySuccess();
-      } catch (error) {
-        notifyFailed();
-        console.error('Error creating comment:', error);
-      } finally {
-        setIsSubmittingComment(false);
+      // commenting without logging in: get an anonymous account first and
+      // place the comment when the visitor is back on this page
+      if (needsAnonymousLogin(currentUser, args.requiredUserRole)) {
+        const loginUrl = anonymousLoginUrl(props.login);
+        if (loginUrl && savePendingComment(pendingTarget, newComment)) {
+          setIsSubmittingComment(true);
+          document.location.href = loginUrl;
+        } else {
+          notifyFailed();
+        }
+        return;
       }
+
+      await sendComment(newComment);
     } else {
       setHelpText(
         characterLimitError({
@@ -623,6 +659,18 @@ function DocumentMap({
   const shouldShowCommentsList = !(isPopupMarkerBehavior && hideCommentsList);
 
   const { data: currentUser } = datastore.useCurrentUser({ ...args });
+
+  // back from the anonymous login: place the comment made before it, once the
+  // list has loaded (otherwise the first fetch overwrites the new comment)
+  useEffect(() => {
+    if (commentsLoading || !comments) return;
+    if (!hasRole(currentUser, args.requiredUserRole)) return;
+    const pending = takePendingComment(pendingTarget);
+    if (!pending) return;
+    // the lists were fetched moments ago, so SWR would deduplicate their
+    // refetch; force it
+    sendComment(pending as NewComment).then(() => datastore.refresh());
+  }, [comments, currentUser, commentsLoading]);
 
   const [canComment, setCanComment] = useState(args.canComment);
   const [originalID, setOriginalID] = useState(undefined);
@@ -845,6 +893,7 @@ function DocumentMap({
     canReply: false,
     placeholder: props.commentsWidget?.placeholder || 'Typ hier uw reactie',
     requiredUserRole: args.requiredUserRole,
+    likeRequiredUserRole: props.comments?.likeRequiredUserRole || 'member',
     setRefreshComments,
   };
 
@@ -1299,7 +1348,8 @@ function DocumentMap({
                 eventHandlers={{
                   popupclose: () => setPopupPosition(null),
                 }}>
-                {!hasRole(currentUser, args.requiredUserRole) ? (
+                {!hasRole(currentUser, args.requiredUserRole) &&
+                !canCommentWithoutLogin(args.requiredUserRole) ? (
                   <>
                     <Paragraph>{popupNotLoggedInText}</Paragraph>
                     <Spacer size={1} />
