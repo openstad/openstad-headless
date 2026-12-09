@@ -41,6 +41,7 @@ export type ProjectSettingProps = {
     canReply: boolean;
     closedText: string;
     requiredUserRole: string;
+    likeRequiredUserRole?: string;
     descriptionMinLength: number;
     descriptionMaxLength: number;
     adminLabel: string;

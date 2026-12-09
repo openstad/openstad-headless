@@ -6,6 +6,7 @@ const pagination = require('../../middleware/pagination');
 const searchInResults = require('../../middleware/search-in-results');
 const hasRole = require('../../lib/sequelize-authorization/lib/hasRole');
 const requireBodyUserInProject = require('../../lib/require-body-user-in-project');
+const commentRequiredRole = require('../../lib/comment-required-role');
 
 const express = require('express');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
@@ -169,6 +170,14 @@ router
 
   // create comment
   // ---------------
+  .post(function (req, res, next) {
+    // 'member' unless the project lets visitors comment without logging in
+    if (!req.user || !req.user.id)
+      return next(createError(401, 'Log in om te reageren'));
+    if (!hasRole(req.user, commentRequiredRole(req.project)))
+      return next(createError(403, 'Je mag niet reageren in dit project'));
+    return next();
+  })
   .post(auth.can('Comment', 'create'))
   .post(auth.useReqUser)
   .post(requireBodyUserInProject)

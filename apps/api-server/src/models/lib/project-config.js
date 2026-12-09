@@ -139,6 +139,11 @@ module.exports = {
         type: 'string',
         default: 'member',
       },
+      // liking comments without logging in ('anonymous'), apart from commenting
+      likeRequiredUserRole: {
+        type: 'string',
+        default: 'member',
+      },
       closedText: {
         type: 'string',
         default:
