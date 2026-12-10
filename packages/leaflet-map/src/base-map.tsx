@@ -1,5 +1,6 @@
 import DataStore from '@openstad-headless/data-store/src';
 import '@openstad-headless/document-map/src/gesture';
+import { ClickableImage } from '@openstad-headless/ui/src/clickable-image';
 import type { LeafletMouseEvent } from 'leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -25,7 +26,7 @@ import './css/base-map.css';
 import { InvalidateSizeOnResize } from './invalidate-size-on-resize';
 import { focusFirstTabbableAfter } from './lib/focus-after';
 import parseLocation from './lib/parse-location';
-import { sanitizeColor } from './lib/sanitize';
+import { isSafeUrl, sanitizeColor } from './lib/sanitize';
 import { MapAccessibleName } from './map-accessible-name';
 import { MapConsumer } from './map-consumer';
 import Marker from './marker';
@@ -947,6 +948,31 @@ const BaseMap = ({
                         }
                       }
 
+                      const safeImage =
+                        m.image && isSafeUrl(m.image) ? m.image : '';
+                      const linkElement = safeUrl ? (
+                        <a
+                          className="pop-up-link"
+                          href={safeUrl}
+                          target={target}
+                          rel={
+                            m.openInNewTab ? 'noopener noreferrer' : undefined
+                          }>
+                          {btnText}
+                        </a>
+                      ) : null;
+                      const caption =
+                        m.title || linkElement ? (
+                          <>
+                            {m.title && (
+                              <span className="osc-marker-lightbox-title">
+                                {m.title}
+                              </span>
+                            )}
+                            {linkElement}
+                          </>
+                        ) : undefined;
+
                       const isDirect = markerInteractionType === 'direct';
 
                       return (
@@ -964,27 +990,43 @@ const BaseMap = ({
                               : {}
                           }>
                           {!isDirect &&
-                            (m.title || m.description || safeUrl) && (
-                              <Popup className="leaflet-popup">
+                            (m.title ||
+                              m.description ||
+                              safeUrl ||
+                              safeImage) && (
+                              <Popup
+                                className="leaflet-popup"
+                                {...(safeImage ? { minWidth: 280 } : {})}>
+                                {safeImage && (
+                                  <ClickableImage
+                                    clickable
+                                    src={safeImage}
+                                    alt={m.imageAlt || ''}
+                                    caption={caption}
+                                    label={
+                                      m.imageAlt
+                                        ? `Vergroot afbeelding: ${m.imageAlt}`
+                                        : 'Vergroot afbeelding'
+                                    }>
+                                    <img
+                                      className="osc-marker-popup-image"
+                                      src={safeImage}
+                                      alt=""
+                                    />
+                                    <span
+                                      className="osc-marker-popup-zoom"
+                                      aria-hidden="true">
+                                      Vergroot
+                                    </span>
+                                  </ClickableImage>
+                                )}
                                 {m.title && (
                                   <h3 className="utrecht-heading-3">
                                     {m.title}
                                   </h3>
                                 )}
                                 {m.description && <p>{m.description}</p>}
-                                {safeUrl && (
-                                  <a
-                                    className="pop-up-link"
-                                    href={safeUrl}
-                                    target={target}
-                                    rel={
-                                      m.openInNewTab
-                                        ? 'noopener noreferrer'
-                                        : undefined
-                                    }>
-                                    {btnText}
-                                  </a>
-                                )}
+                                {linkElement}
                               </Popup>
                             )}
                         </LeafletMarkerComponent>

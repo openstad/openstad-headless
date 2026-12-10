@@ -41,4 +41,44 @@ describe('<ClickableImage />', () => {
     cy.get('.osc-clickable-image-zoom').click();
     cy.get('.osc-lightbox-image').should('have.attr', 'src', '/full.jpg');
   });
+
+  it('shows the caption below the enlarged image', () => {
+    cy.mount(
+      <ClickableImage
+        clickable
+        src="/full.jpg"
+        alt="Impressie"
+        caption={
+          <>
+            <span>Molenhof</span>
+            <a href="https://example.org">Lees meer</a>
+          </>
+        }>
+        {img}
+      </ClickableImage>
+    );
+    cy.get('.osc-clickable-image--wrapper[role=button]').click();
+    cy.get('[role=dialog] .osc-lightbox-image').should(
+      'have.attr',
+      'alt',
+      'Impressie'
+    );
+    cy.get('[role=dialog] figcaption').should('contain.text', 'Molenhof');
+    cy.get('[role=dialog] figcaption a').should(
+      'have.attr',
+      'href',
+      'https://example.org'
+    );
+  });
+
+  it('renders no figcaption without a caption', () => {
+    cy.mount(
+      <ClickableImage clickable src="/full.jpg">
+        {img}
+      </ClickableImage>
+    );
+    cy.get('.osc-clickable-image--wrapper[role=button]').click();
+    cy.get('[role=dialog] .osc-lightbox-image').should('exist');
+    cy.get('[role=dialog] figcaption').should('not.exist');
+  });
 });

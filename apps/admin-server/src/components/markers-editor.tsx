@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -41,9 +42,27 @@ const markerSchema = z.object({
   url: z.string().optional().default(''),
   openInNewTab: z.boolean().optional().default(false),
   buttonText: z.string().optional().default(''),
+  image: z.string().optional().default(''),
+  imageAlt: z.string().optional().default(''),
 });
 
 export type Marker = z.infer<typeof markerSchema>;
+
+const EMPTY_MARKER_FIELDS = {
+  title: '',
+  description: '',
+  color: '#555588',
+  icon: '',
+  url: '',
+  openInNewTab: false,
+  buttonText: '',
+  image: '',
+  imageAlt: '',
+};
+
+function withMarkerDefaults(markers: Marker[]): Marker[] {
+  return markers.map((marker) => ({ ...EMPTY_MARKER_FIELDS, ...marker }));
+}
 
 interface LeafletComponents {
   MapContainer: React.ComponentType<any>;
@@ -71,7 +90,9 @@ export default function MarkersEditor({
   onSave,
   useGlobalSave = false,
 }: MarkersEditorProps) {
-  const [markers, setMarkers] = useState<Marker[]>(initialMarkers);
+  const [markers, setMarkers] = useState<Marker[]>(() =>
+    withMarkerDefaults(initialMarkers)
+  );
   const [activeMarkerIndex, setActiveMarkerIndex] = useState<number | null>(
     null
   );
@@ -105,13 +126,7 @@ export default function MarkersEditor({
     defaultValues: {
       lat: 0,
       lng: 0,
-      title: '',
-      description: '',
-      color: '#555588',
-      icon: '',
-      url: '',
-      openInNewTab: false,
-      buttonText: '',
+      ...EMPTY_MARKER_FIELDS,
     },
   });
 
@@ -130,9 +145,13 @@ export default function MarkersEditor({
     if (isDirtyRef.current) return;
     lastAppliedInitialRef.current = key;
 
-    setMarkers(initialMarkers);
+    const markersWithDefaults = withMarkerDefaults(initialMarkers);
+    setMarkers(markersWithDefaults);
     nameForm.reset({ name: initialName });
-    savedStateRef.current = { name: initialName, markers: initialMarkers };
+    savedStateRef.current = {
+      name: initialName,
+      markers: markersWithDefaults,
+    };
     isDirtyRef.current = false;
     setIsDirty(false);
   }, [initialName, initialMarkers]);
@@ -270,13 +289,7 @@ export default function MarkersEditor({
     const newMarker: Marker = {
       lat: latlng.lat,
       lng: latlng.lng,
-      title: '',
-      description: '',
-      color: '#555588',
-      icon: '',
-      url: '',
-      openInNewTab: false,
-      buttonText: '',
+      ...EMPTY_MARKER_FIELDS,
     };
     const updated = [...markers, newMarker];
     setMarkers(updated);
@@ -558,6 +571,44 @@ export default function MarkersEditor({
                           </FormItem>
                         );
                       }}
+                    />
+                    <ImageUploader
+                      form={markerForm}
+                      project={project}
+                      fieldName="image"
+                      imageLabel="Afbeelding"
+                      description="Wordt bovenaan de pop-up getoond en kan door bezoekers worden vergroot."
+                      allowedTypes={['image/*']}
+                    />
+                    {markerForm.watch('image') && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => markerForm.setValue('image', '')}>
+                        <X size={16} className="mr-1" />
+                        Afbeelding verwijderen
+                      </Button>
+                    )}
+                    <FormField
+                      control={markerForm.control}
+                      name="imageAlt"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Alt-tekst afbeelding</FormLabel>
+                          <FormDescription>
+                            Beschrijf kort wat er op de afbeelding te zien is.
+                            Niet verplicht, maar wel wenselijk voor de
+                            toegankelijkheid van de website.
+                          </FormDescription>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              placeholder="Bijvoorbeeld: impressie van het nieuwe plein met bomen en een waterspeelplek"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
                     />
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <FormField

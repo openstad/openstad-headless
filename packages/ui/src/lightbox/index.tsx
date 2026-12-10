@@ -8,6 +8,7 @@ type LightboxProps = {
   alt?: string;
   onClose: () => void;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  caption?: React.ReactNode;
 };
 
 export const Lightbox = ({
@@ -15,6 +16,7 @@ export const Lightbox = ({
   alt = '',
   onClose,
   returnFocusRef,
+  caption,
 }: LightboxProps) => {
   return (
     <RadixDialog.Root
@@ -44,7 +46,16 @@ export const Lightbox = ({
                 ✕
               </button>
             </RadixDialog.Close>
-            <img className="osc-lightbox-image" src={src} alt={alt} />
+            {caption ? (
+              <figure className="osc-lightbox-figure">
+                <img className="osc-lightbox-image" src={src} alt={alt} />
+                <figcaption className="osc-lightbox-caption">
+                  {caption}
+                </figcaption>
+              </figure>
+            ) : (
+              <img className="osc-lightbox-image" src={src} alt={alt} />
+            )}
           </RadixDialog.Content>
         </div>
       </RadixDialog.Portal>

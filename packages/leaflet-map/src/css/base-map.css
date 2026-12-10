@@ -297,6 +297,35 @@
   gap: 0.5rem;
 }
 
+.leaflet-popup .osc-clickable-image--wrapper {
+  position: relative;
+  display: block;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.leaflet-popup .osc-marker-popup-image {
+  display: block;
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+}
+
+.leaflet-popup .osc-marker-popup-zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 12px;
+}
+
+.osc-lightbox-caption .osc-marker-lightbox-title {
+  font-weight: 700;
+}
+
 .skip-link {
   clip: rect(1px, 1px, 1px, 1px);
   -webkit-clip-path: inset(50%);

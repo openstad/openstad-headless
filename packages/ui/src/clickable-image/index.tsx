@@ -23,6 +23,7 @@ type ClickableImageProps = {
   label?: string;
   /** The rendered image element to wrap. Not used by the `trigger` variant. */
   children?: ReactNode;
+  caption?: ReactNode;
 };
 
 const ZoomIcon = () => (
@@ -51,6 +52,7 @@ export const ClickableImage = ({
   variant = 'wrapper',
   label = 'Afbeelding uitvergroot bekijken',
   children,
+  caption,
 }: ClickableImageProps) => {
   const [open, setOpen] = useState(false);
   const zoomButtonRef = useRef<HTMLButtonElement>(null);
@@ -67,6 +69,7 @@ export const ClickableImage = ({
         alt={alt}
         onClose={() => setOpen(false)}
         returnFocusRef={returnFocusRef}
+        caption={caption}
       />
     ) : null;
 
