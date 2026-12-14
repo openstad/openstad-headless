@@ -16,15 +16,6 @@
   flex: 1 1 20rem;
 }
 
-.osc-contact-block-status {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-.osc-contact-block-status:empty {
-  display: none;
-}
-
 .osc-DialogContent > .osc-contact-block-dialog-body {
   display: flex;
   flex-direction: column;

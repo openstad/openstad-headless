@@ -19,7 +19,7 @@ import {
   Paragraph,
   Textarea,
 } from '@utrecht/component-library-react';
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 
 import './contact-block.css';
 import {
@@ -164,6 +164,7 @@ export function ContactBlock({
     });
 
   const fieldId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -251,6 +252,11 @@ export function ContactBlock({
     setFormOpen(true);
   };
 
+  const closeStatus = () => {
+    setStatus('');
+    setTimeout(() => triggerRef.current?.focus(), 0);
+  };
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const validationError = validateContact({
@@ -324,12 +330,27 @@ export function ContactBlock({
           <RteContent content={descriptionText} unwrapSingleRootDiv={true} />
         ) : null}
       </div>
-      <Button type="button" onClick={openForm}>
+      <Button type="button" onClick={openForm} ref={triggerRef}>
         {buttonText}
       </Button>
-      <p className="osc-contact-block-status" role="status">
-        {status ? <RteContent content={status} forceInline={true} /> : null}
-      </p>
+
+      <Dialog
+        open={!!status}
+        onOpenChange={(open) => {
+          if (!open) closeStatus();
+        }}
+        className="osc-contact-block-dialog">
+        <div className="osc-contact-block-dialog-body">
+          <DialogTitle>
+            <RteContent content={status} forceInline={true} />
+          </DialogTitle>
+          <div className="osc-contact-block-actions">
+            <Button type="button" onClick={closeStatus}>
+              Sluiten
+            </Button>
+          </div>
+        </div>
+      </Dialog>
 
       <Dialog
         open={loginOpen}

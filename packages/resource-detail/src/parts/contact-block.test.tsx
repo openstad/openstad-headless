@@ -15,6 +15,7 @@ const store = vi.hoisted(() => ({
   currentUser: undefined as { id: number } | undefined,
   fetchContactStatus: null as unknown as ReturnType<typeof vi.fn>,
   fetchOptions: null as unknown as ReturnType<typeof vi.fn>,
+  sendContact: null as unknown as ReturnType<typeof vi.fn>,
 }));
 
 vi.mock('@openstad-headless/data-store/src', () => ({
@@ -25,7 +26,7 @@ vi.mock('@openstad-headless/data-store/src', () => ({
       links: {
         fetchContactStatus: store.fetchContactStatus,
         fetchOptions: store.fetchOptions,
-        sendContact: async () => ({}),
+        sendContact: store.sendContact,
       },
     };
   },
@@ -66,6 +67,7 @@ beforeEach(() => {
   store.currentUser = undefined;
   store.fetchContactStatus = vi.fn(async () => ({ contactable: true }));
   store.fetchOptions = vi.fn(async () => []);
+  store.sendContact = vi.fn(async () => ({ result: { requested: [1] } }));
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -102,9 +104,9 @@ async function render(props: Record<string, unknown> = {}) {
   await settle();
 }
 
-async function clickButton(text: string) {
-  const button = Array.from(container.querySelectorAll('button')).find(
-    (element) => element.textContent?.includes(text)
+async function clickButton(text: string, scope: ParentNode = container) {
+  const button = Array.from(scope.querySelectorAll('button')).find((element) =>
+    element.textContent?.includes(text)
   );
   if (!button) throw new Error(`No button "${text}"`);
   await React.act(async () => {
@@ -112,6 +114,62 @@ async function clickButton(text: string) {
   });
   await settle();
 }
+
+async function sendInvitation(props: Record<string, unknown> = {}) {
+  store.currentUser = { id: 9 };
+  store.fetchOptions = vi.fn(async () => [
+    { id: '8', label: 'Mijn inzending' },
+  ]);
+  await render({
+    handler: 'link-request',
+    availableHandlers: ['link-request'],
+    successMessage: 'De uitnodiging is verstuurd.',
+    ...props,
+  });
+  await clickButton('Stuur een bericht');
+  const consent = document.querySelector<HTMLInputElement>(
+    '.osc-contact-block-dialog input[id$="-consent"]'
+  );
+  if (!consent) throw new Error('No consent checkbox');
+  await React.act(async () => {
+    consent.click();
+  });
+  await clickButton('Versturen', document.body);
+}
+
+describe('ContactBlock confirmation after sending', () => {
+  test('shows a pop-up with the message and keeps the button', async () => {
+    await sendInvitation();
+
+    expect(store.sendContact).toHaveBeenCalledTimes(1);
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('De uitnodiging is verstuurd.');
+    expect(container.textContent).toContain('Stuur een bericht');
+    expect(container.querySelector('.osc-contact-block-status')).toBeNull();
+  });
+
+  test('closes the pop-up with Sluiten and moves focus back to the button', async () => {
+    await sendInvitation();
+    const dialog = document.querySelector('[role="dialog"]');
+    if (!dialog) throw new Error('No dialog');
+
+    await clickButton('Sluiten', dialog);
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement?.textContent).toContain('Stuur een bericht');
+    expect(container.contains(document.activeElement)).toBe(true);
+  });
+
+  test('shows the not-sent message when nothing was sent', async () => {
+    store.sendContact = vi.fn(async () => ({ result: { skipped: [1] } }));
+    await sendInvitation({
+      notSentMessage: 'Er staat al een uitnodiging open.',
+    });
+
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('Er staat al een uitnodiging open.');
+  });
+});
 
 describe('ContactBlock contact status', () => {
   test('fetches the contact status again after login', async () => {
