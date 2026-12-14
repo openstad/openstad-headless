@@ -15,6 +15,7 @@ import {
   canManageModBreaks as computeCanManageModBreaks,
   isRestrictedToModBreaks,
 } from './parts/can-manage-modbreaks.js';
+import { getExistingValue } from './parts/existing-value';
 import { InitializeFormFields } from './parts/init-fields.js';
 import { LinkConfirmDialog } from './parts/link-confirm-dialog';
 import {
@@ -32,40 +33,6 @@ import {
 } from './parts/link-selection';
 import { moveFieldToColumn } from './parts/move-field-to-column.js';
 import type { ResourceFormWidgetProps } from './props.js';
-
-const getExistingValue = (fieldKey, resource, multiple) => {
-  if (!!resource) {
-    const field = resource[fieldKey] || null;
-    const returnField =
-      !field && resource.extraData
-        ? resource.extraData[fieldKey] || null
-        : field;
-
-    if (!!returnField) {
-      return returnField;
-    }
-
-    if (fieldKey.startsWith('tags[') && resource.tags) {
-      const tagType = fieldKey.substring(5, fieldKey.length - 1);
-
-      const filteredTags = resource.tags
-        ?.filter((tag) => tag.type === tagType)
-        .map((tag) => String(tag.id));
-
-      return multiple
-        ? filteredTags
-        : filteredTags.length > 0
-          ? filteredTags[0]
-          : undefined;
-    }
-
-    if (fieldKey === 'status' && resource.statuses) {
-      const firstStatus = resource.statuses[0];
-      return firstStatus ? String(firstStatus.id) : undefined;
-    }
-  }
-  return undefined;
-};
 
 function ResourceFormWidget(props: ResourceFormWidgetProps) {
   const { submitButton, saveButton, defaultAddedTags } = props.submit || {};
@@ -229,11 +196,7 @@ function ResourceFormWidget(props: ResourceFormWidgetProps) {
             ? existingResource?.timeline
             : field.type === 'modbreak'
               ? existingResource?.modBreaks
-              : getExistingValue(
-                  field.fieldKey,
-                  existingResource,
-                  fieldWithMultiple?.multiple
-                );
+              : getExistingValue(fieldWithMultiple, existingResource);
 
         if (field.type === 'resourceLink') {
           return withLinkContext(field);
