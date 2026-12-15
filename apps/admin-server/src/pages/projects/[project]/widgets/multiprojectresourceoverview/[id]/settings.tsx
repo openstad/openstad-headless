@@ -182,9 +182,11 @@ export default function WidgetMultiProjectSettings(
                             ...field,
                             value: isChecked,
                             onChange: (checked: boolean) => {
+                              const currentProjects =
+                                form.getValues('selectedProjects') || [];
                               const updatedProjects = checked
                                 ? [
-                                    ...(field.value || []),
+                                    ...currentProjects,
                                     {
                                       id: project.id,
                                       name: project.name,
@@ -192,9 +194,9 @@ export default function WidgetMultiProjectSettings(
                                       label: '',
                                     },
                                   ]
-                                : field.value?.filter(
+                                : currentProjects.filter(
                                     (p) => p.id !== project.id
-                                  ) || [];
+                                  );
                               field.onChange(updatedProjects);
                             },
                           },
