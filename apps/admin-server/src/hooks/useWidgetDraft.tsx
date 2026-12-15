@@ -9,6 +9,7 @@ import debounce from 'lodash/debounce';
 import get from 'lodash/get';
 import isEqual from 'lodash/isEqual';
 import set from 'lodash/set';
+import toPath from 'lodash/toPath';
 import unset from 'lodash/unset';
 import { useRouter } from 'next/router';
 import {
@@ -104,6 +105,19 @@ export function useOpenItemEditDirty() {
   );
 }
 
+/** Reads a config value by its path, never by a stored key that is named like the path. */
+function getAt(object: any, path: string): any {
+  return get(object, toPath(path));
+}
+
+function setAt(object: any, path: string, value: unknown): void {
+  set(object, toPath(path), value);
+}
+
+function unsetAt(object: any, path: string): void {
+  unset(object, toPath(path));
+}
+
 export type ShownDefault = {
   shown: unknown;
   stored: unknown;
@@ -130,9 +144,9 @@ export function collectRepair(
   draft: any,
   saved: any
 ): FieldRepair | undefined {
-  const stored = get(saved, path);
+  const stored = getAt(saved, path);
   if (stored === undefined || stored === null) return undefined;
-  if (!looseEqual(get(draft, path), stored)) return undefined;
+  if (!looseEqual(getAt(draft, path), stored)) return undefined;
   if (looseEqual(value, stored)) return undefined;
   return { from: cloneDeep(stored), to: cloneDeep(value) };
 }
@@ -151,7 +165,7 @@ export function withRepairs(
   if (!repairs.size) return draft;
   const out = cloneDeep(draft ?? {});
   repairs.forEach(({ from, to }, path) => {
-    if (looseEqual(get(out, path), from)) set(out, path, cloneDeep(to));
+    if (looseEqual(getAt(out, path), from)) setAt(out, path, cloneDeep(to));
   });
   return out;
 }
@@ -166,11 +180,11 @@ export function collectShownDefaults(
 ): Array<[string, ShownDefault]> {
   const found: Array<[string, ShownDefault]> = [];
   const visit = (path: string, shown: unknown) => {
-    const stored = get(saved, path);
+    const stored = getAt(saved, path);
     if (
       !known.has(path) &&
       (stored === undefined || stored === null) &&
-      looseEqual(get(draft, path), stored)
+      looseEqual(getAt(draft, path), stored)
     ) {
       found.push([path, { shown: cloneDeep(shown), stored }]);
     }
@@ -443,7 +457,7 @@ export function withShownDefaults(
   const out = cloneDeep(config ?? {});
   shownByKey.forEach(({ shown, stored }, path) => {
     if (typeof shown === 'boolean' && changedByUser.has(path)) return;
-    const value = get(out, path);
+    const value = getAt(out, path);
     const unchanged = value === stored || (value == null && stored == null);
     const emptiedAgain =
       shown == null &&
@@ -451,13 +465,13 @@ export function withShownDefaults(
         value === false ||
         (Array.isArray(value) && value.length === 0));
     if (!unchanged && !emptiedAgain) return;
-    set(out, path, cloneDeep(shown));
+    setAt(out, path, cloneDeep(shown));
     changedByUser.forEach((changed) => {
       if (
         changed.startsWith(`${path}.`) &&
         typeof shownByKey.get(changed)?.shown === 'boolean'
       ) {
-        unset(out, changed);
+        unsetAt(out, changed);
       }
     });
   });
@@ -639,12 +653,12 @@ export function useWidgetDraft<T extends { [key: string]: any }>(
         if (!prev) return prev as any;
         const value = draftFieldValue(
           raw,
-          get(prev, key),
-          get(savedConfigRef.current, key)
+          getAt(prev, key),
+          getAt(savedConfigRef.current, key)
         );
         if (typeof key === 'string' && key.includes('.')) {
           const next = cloneDeep(prev) as T;
-          set(next as any, key, value);
+          setAt(next, key, value);
           return next;
         }
         return { ...prev, [key]: value } as T;
