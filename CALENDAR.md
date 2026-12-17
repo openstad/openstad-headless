@@ -41,7 +41,7 @@ Deze kalender omvat evenementen die georganiseerd worden door het OpenStad Kernt
 ### Juli
 
 - Donderdag 8-7-2027 15:00-16:00 Bijdragersbijeenkomst
-- Donderdag 8-7-2027 15:00-16:00 Overleg kernteam en beheerders
+- Donderdag 15-7-2027 15:00-16:00 Overleg kernteam en beheerders
 
 ### Augustus
 
