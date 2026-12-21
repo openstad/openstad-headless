@@ -53,6 +53,7 @@ import hasRole from '../../lib/has-role';
 import './document-map.css';
 import './gesture';
 import { characterLimitError } from './lib/character-limit-error';
+import { KeepClicksInPopup, saveCommentEdit } from './lib/comment-popup';
 
 export type DocumentMapProps = BaseProps &
   ProjectSettingProps & {
@@ -466,6 +467,7 @@ function DocumentMap({
   const MapEvents = () => {
     const map = useMapEvents({
       click: (e) => {
+        if (hasOpenPopup) return;
         if (onlyAllowClickOnImage) {
           const imageBounds = bounds;
           const clickedLatLng = e.latlng;
@@ -1457,24 +1459,40 @@ function DocumentMap({
                       setSelectedCommentIndex(-1);
                     },
                   }}>
-                  <CommentWidgetContext.Provider
-                    value={popupCommentWidgetContextValue}>
-                    <CommentComponent
-                      comment={popupComment}
-                      disableReplyFeatures
-                      disableLocationLink
-                      keepMenuIconStatic
-                      adminLabel={props.comments?.adminLabel || 'admin'}
-                      editorLabel={props.comments?.editorLabel}
-                      setRefreshComments={() =>
-                        setRefreshComments((prev) => prev + 1)
-                      }
-                      submitComment={() =>
-                        setRefreshComments((prev) => prev + 1)
-                      }
-                      variant={props.commentsWidget?.variant || 'medium'}
-                    />
-                  </CommentWidgetContext.Provider>
+                  <KeepClicksInPopup>
+                    <CommentWidgetContext.Provider
+                      value={popupCommentWidgetContextValue}>
+                      <CommentComponent
+                        comment={popupComment}
+                        disableReplyFeatures
+                        disableLocationLink
+                        keepMenuIconStatic
+                        adminLabel={props.comments?.adminLabel || 'admin'}
+                        editorLabel={props.comments?.editorLabel}
+                        setRefreshComments={() =>
+                          setRefreshComments((prev) => prev + 1)
+                        }
+                        submitComment={async (values) => {
+                          const saved = await saveCommentEdit(
+                            popupComment,
+                            values,
+                            {
+                              widgetId: props.widgetId,
+                              embeddedUrl: window.location.href,
+                            }
+                          );
+                          if (!saved) {
+                            notifyFailed();
+                            return false;
+                          }
+                          notifySuccess();
+                          setRefreshComments((prev) => prev + 1);
+                          return true;
+                        }}
+                        variant={props.commentsWidget?.variant || 'medium'}
+                      />
+                    </CommentWidgetContext.Provider>
+                  </KeepClicksInPopup>
                 </Popup>
               )}
           </MapContainer>
