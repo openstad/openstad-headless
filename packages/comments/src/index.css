@@ -157,3 +157,20 @@ article.comment-item.selected {
   max-width: none;
   margin-top: 1rem;
 }
+
+.comment-images {
+  margin-top: 0.5rem;
+}
+
+.comment-images .osc-clickable-image--wrapper {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.comment-images .comment-image {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  height: auto;
+  border-radius: 4px;
+}

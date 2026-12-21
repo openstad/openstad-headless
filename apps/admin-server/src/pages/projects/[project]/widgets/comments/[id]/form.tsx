@@ -1,6 +1,7 @@
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -12,6 +13,7 @@ import { useFieldDebounce } from '@/hooks/useFieldDebounce';
 import { useSyncDraftForm } from '@/hooks/useWidgetDraft';
 import { EditFieldProps } from '@/lib/form-widget-helpers/EditFieldProps';
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as Switch from '@radix-ui/react-switch';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -21,6 +23,7 @@ const formSchema = z.object({
   formIntro: z.string(),
   placeholder: z.string(),
   loginText: z.string().optional(),
+  allowCommentImages: z.boolean().optional(),
 });
 
 export default function ArgumentsForm(
@@ -32,6 +35,7 @@ export default function ArgumentsForm(
       formIntro: props.formIntro ?? '',
       loginText: props.loginText ?? '',
       placeholder: props?.placeholder ?? '',
+      allowCommentImages: props.allowCommentImages || false,
     },
   });
 
@@ -104,6 +108,32 @@ export default function ArgumentsForm(
                       field.onChange(e);
                     }}
                   />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="allowCommentImages"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  Afbeelding toevoegen bij een reactie toestaan
+                </FormLabel>
+                <FormDescription>
+                  Bezoekers kunnen bij hun reactie of antwoord één afbeelding
+                  uploaden (JPG, PNG of WebP, maximaal 10 MB).
+                </FormDescription>
+                <FormControl>
+                  <Switch.Root
+                    className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                    onCheckedChange={(e: boolean) => {
+                      props.onFieldChanged(field.name, e);
+                      field.onChange(e);
+                    }}
+                    checked={field.value}>
+                    <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                  </Switch.Root>
                 </FormControl>
               </FormItem>
             )}

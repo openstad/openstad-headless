@@ -83,6 +83,8 @@ export type CommentsWidgetProps = BaseProps &
     autoApply?: boolean;
     displayCollapsibleFilter?: boolean;
     variant?: 'micro-score' | 'medium';
+    allowCommentImages?: boolean;
+    imageUrl?: string;
   } & Partial<Pick<CommentFormProps, 'formIntro' | 'placeholder'>>;
 
 export const CommentWidgetContext = createContext<

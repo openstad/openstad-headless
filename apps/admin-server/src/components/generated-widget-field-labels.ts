@@ -194,6 +194,7 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
       'Moeten de afbeeldingen uitvergroot worden als erop geklikt wordt?',
   },
   comments: {
+    allowCommentImages: 'Afbeelding toevoegen bij een reactie toestaan',
     autoApply:
       'Automatisch toepassen van de filters wanneer een filter wijzigt',
     closedText:
@@ -277,6 +278,7 @@ export const WIDGET_FIELD_LABELS: Record<string, Record<string, string>> = {
       'Als de gebruiker een reactie kan toevoegen, wat is de tekst die boven het veld staat?',
     addMarkerText:
       'Wat is de tekst in de knop voor het insturen van een reactie?',
+    allowCommentImages: 'Afbeelding toevoegen bij een reactie toestaan',
     backUrlContent: 'Terug naar definitieve versie, begeleidende tekst',
     backUrlText: 'Terug naar definitieve versie, link tekst',
     closedText:

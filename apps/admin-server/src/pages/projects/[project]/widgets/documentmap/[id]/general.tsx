@@ -43,6 +43,7 @@ const formSchema = z.object({
   displayPagination: z.boolean().optional(),
   displaySearchBar: z.boolean().optional(),
   onlyAllowClickOnImage: z.boolean().optional(),
+  allowCommentImages: z.boolean().optional(),
   hideCommentsList: z.boolean().optional(),
   hideFilters: z.boolean().optional(),
   hideToggleMarkers: z.boolean().optional(),
@@ -119,6 +120,7 @@ export default function DocumentGeneral(
       itemsPerPage: props?.itemsPerPage || 9999,
       displayPagination: props?.displayPagination || false,
       onlyAllowClickOnImage: props?.onlyAllowClickOnImage || false,
+      allowCommentImages: props?.allowCommentImages || false,
       displaySearchBar: props?.displaySearchBar || false,
       hideCommentsList: props?.hideCommentsList || false,
       hideFilters: props?.hideFilters || false,
@@ -421,6 +423,34 @@ export default function DocumentGeneral(
               <FormDescription>
                 Als dit aan staat kunnen gebruikers alleen op de afbeelding
                 klikken en niet op de ruimte er omheen.
+              </FormDescription>
+              <FormControl>
+                <Switch.Root
+                  className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default"
+                  onCheckedChange={(e: boolean) => {
+                    props.onFieldChanged(field.name, e);
+                    field.onChange(e);
+                  }}
+                  checked={field.value}>
+                  <Switch.Thumb className="block w-[21px] h-[21px] bg-white rounded-full transition-transform duration-100 translate-x-0.5 will-change-transform data-[state=checked]:translate-x-[27px]" />
+                </Switch.Root>
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="allowCommentImages"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>
+                Afbeelding toevoegen bij een reactie toestaan
+              </FormLabel>
+              <FormDescription>
+                Bezoekers kunnen bij hun reactie of antwoord één afbeelding
+                uploaden (JPG, PNG of WebP, maximaal 10 MB).
               </FormDescription>
               <FormControl>
                 <Switch.Root

@@ -6,6 +6,7 @@ import '@utrecht/component-library-css';
 import '@utrecht/design-tokens/dist/root.css';
 import React, { useContext } from 'react';
 
+import { commentImageUploadField } from '../comment-image-upload';
 import { CommentWidgetContext } from '../comments';
 import type { CommentFormProps } from '../types/comment-form-props';
 
@@ -111,6 +112,10 @@ function CommentForm({
         defaultValue: defaultValue.length ? defaultValue : [],
       });
     });
+  }
+
+  if (commentsContext?.allowCommentImages && activeMode !== 'edit') {
+    formFields.push(commentImageUploadField(commentsContext));
   }
 
   formFields.push({

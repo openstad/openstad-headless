@@ -11,6 +11,7 @@ export type Comment = {
   sentiment: string;
   description: string;
   label: string;
+  images: Array<{ url: string; name?: string }> | null;
   yes: number;
   no: number;
   netVotes: number;

@@ -17,6 +17,7 @@ import '../index.css';
 import type { CommentProps } from '../types/comment-props';
 import { AuthorBadge } from './author-badge';
 import CommentForm from './comment-form.js';
+import { CommentImages } from './comment-images';
 
 function Comment({
   comment = {
@@ -257,6 +258,7 @@ function Comment({
           <Paragraph className="comment-reaction-text">
             {args.comment.description}
           </Paragraph>
+          <CommentImages images={args.comment.images} />
           <Spacer size={0.25} />
           {showDateSeperately && (
             <Paragraph className="comment-reaction-strong-text">

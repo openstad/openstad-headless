@@ -9,6 +9,7 @@ var emailBlackList = require('../../config/mail_blacklist'),
   emailDomain = /^.+@(.+)$/;
 
 const userHasRole = require('../lib/sequelize-authorization/lib/hasRole');
+const { normalizeImages } = require('../lib/resource-media-fields');
 
 module.exports = function (db, sequelize, DataTypes) {
   var Comment = sequelize.define(
@@ -84,6 +85,26 @@ module.exports = function (db, sequelize, DataTypes) {
       location: {
         type: DataTypes.JSON,
         allowNull: true,
+      },
+
+      images: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        auth: {
+          updateableBy: 'editor',
+        },
+        set(value) {
+          this.setDataValue('images', normalizeImages(value));
+        },
+        validate: {
+          atMostOneImage(value) {
+            if (Array.isArray(value) && value.length > 1) {
+              throw new Error(
+                'Je kunt maximaal één afbeelding bij een reactie plaatsen'
+              );
+            }
+          },
+        },
       },
 
       yes: {
@@ -298,6 +319,7 @@ module.exports = function (db, sequelize, DataTypes) {
                 'sentiment',
                 'description',
                 'label',
+                'images',
                 'createdAt',
                 'updatedAt',
                 'createDateHumanized',

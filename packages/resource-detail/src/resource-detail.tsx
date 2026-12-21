@@ -1020,6 +1020,7 @@ function ResourceDetail({
             extraReplyButton={props.commentsWidget?.extraReplyButton}
             defaultSorting={props.commentsWidget?.defaultSorting}
             sorting={props.commentsWidget?.sorting}
+            allowCommentImages={props.commentsWidget?.allowCommentImages}
             sentiment={useSentiments[0]}
           />
           {useSentiments?.length > 1 && (
@@ -1051,6 +1052,9 @@ function ResourceDetail({
               variant={props.commentsWidget?.variant}
               extraReplyButton={props.commentsWidget?.extraReplyButton}
               sorting={props.commentsWidget?.sorting}
+              allowCommentImages={
+                props.commentsWidget_multiple?.allowCommentImages
+              }
               sentiment={useSentiments[1]}
             />
           )}

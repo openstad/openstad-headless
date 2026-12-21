@@ -1,3 +1,4 @@
+import { commentImageUploadField } from '@openstad-headless/comments/src/comment-image-upload';
 import {
   CommentWidgetContext,
   Comments,
@@ -17,6 +18,7 @@ import { LikeWidgetProps, Likes } from '@openstad-headless/likes/src/likes';
 import type { BaseProps, ProjectSettingProps } from '@openstad-headless/types';
 import { MultiSelect, headingLevels } from '@openstad-headless/ui/src';
 import { Spacer } from '@openstad-headless/ui/src';
+import ImageUploadField from '@openstad-headless/ui/src/form-elements/image-upload';
 import SelectField from '@openstad-headless/ui/src/form-elements/select';
 import { Filters } from '@openstad-headless/ui/src/stem-begroot-and-resource-overview/filter';
 import '@utrecht/component-library-css';
@@ -117,6 +119,8 @@ export type DocumentMapProps = BaseProps &
     itemsPerPage?: number;
     displayPagination?: boolean;
     onlyAllowClickOnImage?: boolean;
+    allowCommentImages?: boolean;
+    imageUrl?: string;
     popupNotLoggedInText?: string;
     popupNotLoggedInButton?: string;
     minCharactersWarning?: string;
@@ -300,6 +304,10 @@ function DocumentMap({
   const [filteredComments, setFilteredComments] =
     useState<Array<Comment>>(comments);
   const [commentValue, setCommentValue] = useState<string>('');
+  const [commentImages, setCommentImages] = useState<
+    Array<{ name: string; url: string }>
+  >([]);
+  const commentImageId = `${instanceId}-comment-image`;
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
 
   const handleCommentChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
@@ -559,6 +567,7 @@ function DocumentMap({
           // the api resolves the notification recipient from this widget's config
           widgetId: props.widgetId,
           embeddedUrl: window.location.href,
+          ...(props.allowCommentImages ? { images: commentImages } : {}),
         });
 
         const addNewCommentToComments = [...filteredComments, newComment];
@@ -567,6 +576,7 @@ function DocumentMap({
         setFilteredComments(addNewCommentToComments);
         setPopupPosition(null);
         setCommentValue('');
+        setCommentImages([]);
         setHelpText('');
         setSelected([]);
         setSelectedCommentIndex(newIndex);
@@ -1297,7 +1307,10 @@ function DocumentMap({
               <Popup
                 position={popupPosition}
                 eventHandlers={{
-                  popupclose: () => setPopupPosition(null),
+                  popupclose: () => {
+                    setPopupPosition(null);
+                    setCommentImages([]);
+                  },
                 }}>
                 {!hasRole(currentUser, args.requiredUserRole) ? (
                   <>
@@ -1335,6 +1348,14 @@ function DocumentMap({
                         value={commentValue}
                       />
                     </div>
+
+                    {props.allowCommentImages && (
+                      <ImageUploadField
+                        {...commentImageUploadField(props)}
+                        randomId={commentImageId}
+                        onChange={(e) => setCommentImages(e.value)}
+                      />
+                    )}
 
                     {extraFieldsTagGroups &&
                       Array.isArray(extraFieldsTagGroups) &&

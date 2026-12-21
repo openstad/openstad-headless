@@ -13,6 +13,10 @@ const { computeUnsubscribeHash } = require('../../services/userUnsubscribe');
 const {
   stripServerManagedFields,
 } = require('../../lib/strip-server-managed-fields');
+const {
+  hasCommentImages,
+  widgetAllowsCommentImages,
+} = require('../../lib/comment-images');
 const router = express.Router({ mergeParams: true });
 
 // scopes: for all get requests
@@ -199,6 +203,24 @@ router
         return next();
       })
       .catch(next);
+  })
+  .post(async function (req, res, next) {
+    if (!hasCommentImages(req.body.images)) return next();
+    try {
+      const widgetId = parseInt(req.body.widgetId) || null;
+      const widget = widgetId
+        ? await db.Widget.findOne({
+            where: { id: widgetId, projectId: req.project.id },
+          })
+        : null;
+      if (!widgetAllowsCommentImages(widget?.config))
+        return next(
+          createError(400, 'Afbeeldingen zijn niet toegestaan bij deze reactie')
+        );
+      return next();
+    } catch (err) {
+      return next(err);
+    }
   })
   .post(rateLimiter(), function (req, res, next) {
     let userId = req.user.id;
