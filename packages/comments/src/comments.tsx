@@ -395,12 +395,14 @@ function CommentsInner({
       }
 
       refreshComments();
+      return true;
     } catch (err: any) {
       console.error(
         `[comments] submit failed: resourceId=${resourceId} error=${err?.message}`
       );
       notifyFailed();
       setDisableSubmit(false);
+      return false;
     }
   }
 

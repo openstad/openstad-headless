@@ -245,10 +245,11 @@ function Comment({
           comment={args.comment}
           disableSubmit={disableSubmit}
           placeholder={widgetContext.placeholder}
-          submitComment={(e) => {
-            if (props.submitComment) {
-              props.submitComment(e);
-            }
+          submitComment={async (e) => {
+            const submitted = props.submitComment
+              ? await props.submitComment(e)
+              : undefined;
+            if (submitted === false) return;
             toggleEditForm();
           }}
         />
@@ -487,10 +488,11 @@ function Comment({
               parentId={args.comment.id}
               placeholder={widgetContext.placeholder}
               // hideReplyAsAdmin={true}
-              submitComment={(e) => {
-                if (props.submitComment) {
-                  props.submitComment(e);
-                }
+              submitComment={async (e) => {
+                const submitted = props.submitComment
+                  ? await props.submitComment(e)
+                  : undefined;
+                if (submitted === false) return;
                 toggleReplyForm();
               }}
             />

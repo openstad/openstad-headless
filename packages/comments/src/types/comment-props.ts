@@ -10,7 +10,7 @@ export type CommentProps = {
   type?: string;
   index?: number;
   showDateSeperately?: boolean;
-  submitComment?: (e: any) => void;
+  submitComment?: (e: any) => void | boolean | Promise<void | boolean>;
   setRefreshComments: () => void;
   adminLabel?: string;
   editorLabel?: string;
