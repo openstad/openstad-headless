@@ -174,6 +174,7 @@ function CommentForm({
         fields={formFields}
         submitDisabled={disableSubmit}
         submitHandler={props.submitComment}
+        allowResetAfterSubmit={false}
         submitText="Versturen"
         title=""
       />
