@@ -17,6 +17,7 @@ exports.formatResetLink = (client, user, redirectUrl) => {
     db.PasswordResetToken.create({
       userId: user.id,
       token: token,
+      valid: true,
     })
       .then((resetToken) => {
         const url = getUrl(user, client, resetToken.token, redirectUrl);
@@ -33,8 +34,10 @@ exports.invalidateTokensForUser = (userId) => {
     if (!userId) {
       resolve();
     } else {
-      db.PasswordResetToken.findOne({ where: { userId: userId } })
-        .update({ valid: false })
+      db.PasswordResetToken.update(
+        { valid: false },
+        { where: { userId: userId } }
+      )
         .then(() => {
           resolve();
         })
