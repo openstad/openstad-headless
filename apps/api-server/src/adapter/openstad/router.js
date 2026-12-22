@@ -11,7 +11,11 @@ const isRedirectAllowed = require('../../services/isRedirectAllowed');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const prefillAllowedDomains = require('../../services/prefillAllowedDomains');
 const sessionDuration = require('../../util/session-duration');
-const { canSendJwtTo, setQueryParam } = require('./return-to');
+const {
+  buildLoginRedirectUrl,
+  canSendJwtTo,
+  setQueryParam,
+} = require('./return-to');
 const loginCodeService = require('../../services/login-code');
 const {
   applyClientConsents,
@@ -419,11 +423,10 @@ router
       return next(err);
     }
     req.loginCode = code;
-    req.redirectUrl = req.redirectUrl.split('[[jwt]]').join(code);
-    if (expireOnClose) {
-      req.redirectUrl +=
-        (req.redirectUrl.includes('?') ? '&' : '?') + 'expireOnClose=1';
-    }
+    req.redirectUrl = buildLoginRedirectUrl(req.redirectUrl, {
+      code,
+      expireOnClose,
+    });
     console.log(
       `[${new Date().toISOString()}][digest-login] complete: userId=${req.userData?.id} projectId=${req.project?.id} role=${req.userData?.role} redirectHost=${new URL(req.redirectUrl).host}`
     );

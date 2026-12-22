@@ -488,6 +488,8 @@ module.exports = function (db, sequelize, DataTypes) {
       },
     },
     {
+      whereMergeStrategy: 'and',
+
       hooks: {
         // onderstaand is een workaround: bij een delete wordt wel de validatehook aangeroepen, maar niet de beforeValidate hook. Dat lijkt een bug.
         beforeValidate: beforeValidateHook,

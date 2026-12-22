@@ -107,10 +107,16 @@ Both policies are rendered with `tpl`, so they can use the chart's urls, such as
 
 ### Sites (`policy`)
 
-Follows the example on the admin's project settings page ("Beveiligingsheaders"): scripts and styles from the site itself, the API and `openstad-cdn.nl`; images from the image server and PDOK; requests and forms to the API. Per installation, add:
+Scripts and styles from the site itself, the API and `openstad-cdn.nl`; images from the image server; requests and forms to the API. On top of that, what the widget pages need when the policy is enforced:
 
-- a project's custom CSS host to `style-src` and `style-src-elem`;
-- map tile servers other than PDOK (OpenStreetMap, CARTO, data.amsterdam.nl) to `img-src`.
+- `style-src` and `style-src-elem` allow `'unsafe-inline'`, because the Apostrophe layout widget and the Trix editor add `<style>` elements. Scripts do not get `'unsafe-inline'`.
+- `img-src` allows every map tile server the map widgets offer: PDOK, OpenStreetMap, CARTO and data.amsterdam.nl.
+- `script-src` allows `https://www.youtube.com` and `frame-src` allows YouTube and Vimeo, for the enquete video question (YouTube iframe API) and video embeds.
+- `frame-ancestors 'self'`, `object-src 'none'` and `base-uri 'self'`, as in the admin policy.
+
+Per installation, add a project's custom CSS host to `style-src` and `style-src-elem`, and the hosts of analytics a project loads, such as `www.googletagmanager.com`.
+
+The example on the admin's project settings page ("Beveiligingsheaders") is for external sites that embed widgets and is not kept in step with this policy.
 
 ### Admin (`adminPolicy`)
 
