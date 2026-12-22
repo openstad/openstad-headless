@@ -176,4 +176,23 @@ module.exports = {
   rawInput: function (text) {
     return sanitizeIfNotNull(text, rawInputTags);
   },
+  // Sanitise rawInput at the root and under config.general (hoisted to the root when a widget is served).
+  widgetConfigRawInput: function (config) {
+    if (!config || typeof config !== 'object') return config;
+    const result = { ...config };
+    if (typeof result.rawInput === 'string') {
+      result.rawInput = module.exports.rawInput(result.rawInput);
+    }
+    if (
+      result.general &&
+      typeof result.general === 'object' &&
+      typeof result.general.rawInput === 'string'
+    ) {
+      result.general = {
+        ...result.general,
+        rawInput: module.exports.rawInput(result.general.rawInput),
+      };
+    }
+    return result;
+  },
 };

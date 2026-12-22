@@ -64,7 +64,7 @@ describe('Project.config auth write protection', () => {
   it('editor can only write the auth settings exposed in the admin UI', () => {
     const cfg = authorize('editor');
     const openstad = cfg.auth.provider.openstad;
-    expect(cfg.project).toEqual({ projectHasEnded: true });
+    expect(cfg.project).toEqual({});
     expect(cfg.auth.jwtSecret).toBeUndefined();
     expect(cfg.auth.adapter).toBeUndefined();
     expect(openstad.clientSecret).toBeUndefined();
@@ -105,7 +105,7 @@ describe('Project.config infrastructure keys', () => {
         uniqueId: 'openstad-api',
         tlsSecretName: 'other-secret',
         tlsExtraDomains: ['evil.example'],
-        project: { projectHasEnded: true },
+        project: { tags: [1] },
       },
     };
     buildProject({ role, id: 1 }).authorizeData(body, 'update', {
@@ -121,7 +121,7 @@ describe('Project.config infrastructure keys', () => {
       expect(cfg.uniqueId).toBeUndefined();
       expect(cfg.tlsSecretName).toBeUndefined();
       expect(cfg.tlsExtraDomains).toBeUndefined();
-      expect(cfg.project).toEqual({ projectHasEnded: true });
+      expect(cfg.project).toEqual({ tags: [1] });
     }
   });
 
@@ -190,5 +190,79 @@ describe('Project login redirect allowlist write protection', () => {
     const body = write('admin');
     expect(body.url).toBe('https://evil.example');
     expect(body.config.allowedDomains).toEqual(['evil.example']);
+  });
+});
+
+describe('Project admin-only settings write protection', () => {
+  const write = (role) => {
+    const body = {
+      name: 'Renamed',
+      emailConfig: { notifications: { fromAddress: 'evil@example.com' } },
+      config: {
+        project: {
+          endDate: '2030-01-01',
+          projectToggle: true,
+          lastUrl: 'x',
+          projectHasEnded: true,
+          cssUrl: ['https://evil.example/a.css'],
+          cssCustom: 'body{}',
+          tags: [1],
+        },
+        basicAuth: { active: true, password: 'x' },
+        users: { canCreateNewUsers: false },
+        anonymize: { anonymizeUsersXDaysAfterEndDate: 1 },
+        dataScope: { users: { enabled: true } },
+        votes: { isActive: true },
+        auth: {
+          provider: {
+            openstad: {
+              config: {
+                fromEmail: 'a@b.nl',
+                twoFactor: { title: 'x' },
+                configureTwoFactor: { title: 'y' },
+              },
+            },
+          },
+        },
+      },
+    };
+    buildProject({ role, id: 1 }).authorizeData(body, 'update', {
+      role,
+      id: 1,
+    });
+    return body;
+  };
+
+  it('editors keep the settings the admin panel shows them', () => {
+    const body = write('editor');
+    expect(body.config.project).toEqual({ tags: [1] });
+    expect(body.config.votes).toEqual({ isActive: true });
+    expect(body.config.auth.provider.openstad.config).toEqual({
+      fromEmail: 'a@b.nl',
+    });
+  });
+
+  it('editors cannot change admin-only settings', () => {
+    const body = write('editor');
+    expect(body.name).toBeUndefined();
+    expect(body.emailConfig).toBeUndefined();
+    expect(body.config.basicAuth).toBeUndefined();
+    expect(body.config.users).toBeUndefined();
+    expect(body.config.anonymize).toBeUndefined();
+    expect(body.config.dataScope).toBeUndefined();
+  });
+
+  it('project admins can', () => {
+    const body = write('admin');
+    expect(body.name).toBe('Renamed');
+    expect(body.emailConfig.notifications.fromAddress).toBe('evil@example.com');
+    expect(body.config.project.projectHasEnded).toBe(true);
+    expect(body.config.project.cssCustom).toBe('body{}');
+    expect(body.config.basicAuth).toEqual({ active: true, password: 'x' });
+    expect(body.config.users).toEqual({ canCreateNewUsers: false });
+    expect(body.config.dataScope).toEqual({ users: { enabled: true } });
+    expect(body.config.auth.provider.openstad.config.twoFactor).toEqual({
+      title: 'x',
+    });
   });
 });

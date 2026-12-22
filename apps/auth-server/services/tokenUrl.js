@@ -1,7 +1,7 @@
 const Promise = require('bluebird');
 const db = require('../db');
 const appUrl = process.env.APP_URL;
-const hat = require('hat');
+const randomToken = require('../utils/randomToken');
 
 /**
  *
@@ -18,7 +18,7 @@ const getAdminUrl = (user, client, token, redirectUrl) => {
 
 exports.format = (client, user, redirectUrl, admin) => {
   return new Promise((resolve, reject) => {
-    const token = hat();
+    const token = randomToken();
 
     db.LoginToken.create({
       userId: user.id,

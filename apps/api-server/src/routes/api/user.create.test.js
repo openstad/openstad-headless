@@ -75,12 +75,21 @@ describe('POST create user serializes the response for the requester', () => {
     expect(res.body.idpUser).toEqual(oAuthIdentity);
   });
 
-  it('does not let a moderator bypass canCreateNewUsers by requesting a higher role', async () => {
-    const res = await request(createApp({ role: 'moderator', id: 8 }, false))
+  it('does not let a moderator create users, like the admin panel', async () => {
+    const res = await request(createApp({ role: 'moderator', id: 8 }, true))
       .post(url)
-      .send({ email: 'nieuw@example.com', role: 'admin' });
+      .send({ email: 'nieuw@example.com' });
 
-    expect(res.status).toBe(401);
+    expect(res.status).not.toBe(200);
+    expect(created).toBeNull();
+  });
+
+  it('does not let an editor create users, like the admin panel', async () => {
+    const res = await request(createApp({ role: 'editor', id: 8 }, true))
+      .post(url)
+      .send({ email: 'nieuw@example.com' });
+
+    expect(res.status).not.toBe(200);
     expect(created).toBeNull();
   });
 

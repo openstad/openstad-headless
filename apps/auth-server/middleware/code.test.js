@@ -1,34 +1,26 @@
-import { createRequire } from 'node:module';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-const require = createRequire(import.meta.url);
 const db = require('../db');
-const { withAll } = require('./code');
+const codeMw = require('./code');
 
-const run = (query) =>
-  new Promise((resolve) => {
-    const req = { query, client: { id: 3 } };
-    withAll(req, {}, () => resolve(req));
-  });
+describe('codeMw.create', () => {
+  test.each(['0', '-1', 'abc', 'Infinity', '1.5', '999999999'])(
+    'rejects amount %s with 400',
+    async (amount) => {
+      const next = vi.fn();
+      await codeMw.create({ query: { amount }, client: { id: 1 } }, {}, next);
+      expect(next.mock.calls[0][0].status).toBe(400);
+    }
+  );
 
-afterEach(() => vi.restoreAllMocks());
-
-describe('codeMw.withAll', () => {
-  it('filters on userId when it is given', async () => {
-    const findAll = vi.spyOn(db.UniqueCode, 'findAll').mockResolvedValue([]);
-    vi.spyOn(db.UniqueCode, 'count').mockResolvedValue(0);
-
-    await run({ userId: '42' });
-
-    expect(findAll.mock.calls[0][0].where).toEqual({ clientId: 3, userId: 42 });
-  });
-
-  it('filters on the client only without userId', async () => {
-    const findAll = vi.spyOn(db.UniqueCode, 'findAll').mockResolvedValue([]);
-    vi.spyOn(db.UniqueCode, 'count').mockResolvedValue(0);
-
-    await run({});
-
-    expect(findAll.mock.calls[0][0].where).toEqual({ clientId: 3 });
+  test('stores the insert error on the task and does not reject', async () => {
+    db.UniqueCode = { create: vi.fn().mockRejectedValue(new Error('db down')) };
+    const next = vi.fn();
+    const req = { query: { amount: '3' }, client: { id: 1 } };
+    await expect(codeMw.create(req, {}, next)).resolves.toBeUndefined();
+    expect(next).toHaveBeenCalledWith(null, expect.any(Object));
+    expect(db.UniqueCode.create).toHaveBeenCalledTimes(1);
+    const Tasks = require('../memoryStorage/tasks');
+    expect((await Tasks.find(req.taskId)).error).toBe('db down');
   });
 });

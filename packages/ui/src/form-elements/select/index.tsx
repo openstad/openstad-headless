@@ -30,6 +30,7 @@ const shuffleArray = <T,>(array: T[]): T[] => {
 
 export type SelectFieldProps = {
   overrideDefaultValue?: FormValue;
+  overrideOtherOptionValues?: Record<string, string>;
   title?: string;
   description?: string;
   choices?:
@@ -94,6 +95,7 @@ const SelectField: FC<SelectFieldProps> = ({
   multiple = false,
   defaultValue = [],
   overrideDefaultValue,
+  overrideOtherOptionValues,
   images = [],
   createImageSlider = false,
   imageClickable = false,
@@ -335,6 +337,13 @@ const SelectField: FC<SelectFieldProps> = ({
                 selectedChoice.trigger || selectedChoiceIndex
               }_other`}
               title={selectedChoice.label || 'Anders, namelijk'}
+              overrideDefaultValue={
+                overrideOtherOptionValues?.[
+                  `${fieldKey}_${
+                    selectedChoice.trigger || selectedChoiceIndex
+                  }_other`
+                ]
+              }
               placeholder="Vul hier uw antwoord in"
               fieldInvalid={false}
               randomId={`${idKey}_${

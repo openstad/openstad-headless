@@ -120,8 +120,6 @@ export default function ProjectSettings() {
   const [showUrl, setShowUrl] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [projectHasEnded, setProjectHasEnded] = useState(false);
-  const [basicAuthActive, setBasicAuthActive] = useState(false);
-  const [basicAuthInitial, setBasicAuthInitial] = useState(true);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('general');
@@ -148,6 +146,8 @@ export default function ProjectSettings() {
 
   useSyncFormDefaults(form, defaults, data);
 
+  const basicAuthActive = form.watch('basicAuthActive');
+
   useEffect(() => {
     if (!data) return;
 
@@ -157,12 +157,7 @@ export default function ProjectSettings() {
       setCheckboxInitial(false);
       setProjectHasEnded(!!data?.config?.project?.projectHasEnded);
     }
-
-    if (basicAuthInitial) {
-      setBasicAuthActive(data?.config?.basicAuth?.active);
-      setBasicAuthInitial(false);
-    }
-  }, [data, checkboxInitial, basicAuthInitial, form]);
+  }, [data, checkboxInitial, form]);
 
   const formDirty = useLooseFormDirty(form);
   const savedProjectHasEnded = !!data?.config?.project?.projectHasEnded;
@@ -421,7 +416,6 @@ export default function ProjectSettings() {
                         control={form.control}
                         name="basicAuthActive"
                         render={function ({ field }) {
-                          setBasicAuthActive(field.value ?? false);
                           return (
                             <FormItem className="col-span-full md:col-span-1 flex flex-col">
                               <FormLabel>
@@ -434,7 +428,6 @@ export default function ProjectSettings() {
                               <Switch.Root
                                 className="block w-[50px] h-[25px] bg-stone-300 rounded-full relative focus:shadow-[0_0_0_2px] focus:shadow-black data-[state=checked]:bg-primary outline-none cursor-default mt-2"
                                 onCheckedChange={(e: boolean) => {
-                                  setBasicAuthActive(!basicAuthActive);
                                   field.onChange(e);
                                 }}
                                 checked={field.value}>

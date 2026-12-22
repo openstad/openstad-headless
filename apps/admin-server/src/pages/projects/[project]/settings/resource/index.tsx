@@ -115,7 +115,7 @@ export default function ProjectSettingsResource() {
         data?.config?.[category]?.descriptionMinLength || null,
       descriptionMaxLength:
         data?.config?.[category]?.descriptionMaxLength || null,
-      modbreakTitle: data?.config?.[category]?.modbreakTitle || null,
+      modbreakTitle: data?.config?.[category]?.modbreakTitle || '',
       tagGroups: data?.config?.resources?.defaultTagIds || [],
       statusGroups: data?.config?.resources?.defaultStatusIds || [],
       canEditAfterFirstLikeOrComment:

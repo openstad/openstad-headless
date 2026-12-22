@@ -75,6 +75,12 @@ async function loadDefaultTemplate(type) {
 async function renderTemplate(template, templateData, instance) {
   const nunjucksEnv = await nunjucksEnvReady;
   const data = toPlainData(templateData);
+  // idpUser holds the stored IdP access token; templates are editor-written and must never see it.
+  [data.user, ...(Array.isArray(data.users) ? data.users : [])].forEach(
+    (user) => {
+      if (user && typeof user === 'object') delete user.idpUser;
+    }
+  );
   const subject = nunjucksEnv.renderString(template.subject, data);
   let body = nunjucksEnv.renderString(template.body, data);
 

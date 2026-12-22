@@ -38,7 +38,11 @@ const isRedirectAllowed = async (projectId, redirectUri) => {
     ) {
       redirectUri = decodeURIComponent(redirectUri);
     }
-    redirectHost = new URL(redirectUri).host;
+    const parsed = new URL(redirectUri);
+    // the host of a non-web scheme (javascript://host/...) must not pass the allowlist
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+      return false;
+    redirectHost = parsed.host;
   } catch (e) {
     console.log(`Error parsing redirect URI project ID: ${projectId}`);
     return false;

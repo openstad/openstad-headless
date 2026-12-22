@@ -15,6 +15,7 @@ module.exports = async function setupApi(actions) {
       user: process.env.API_DB_USERNAME,
       password: process.env.API_DB_PASSWORD,
       dialect: process.env.API_DB_DIALECT,
+      ssl: { rejectUnauthorized: false },
     });
 
     await connection.query(`USE \`${process.env.API_DB_NAME}\`;`);

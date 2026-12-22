@@ -21,6 +21,7 @@ import { getRandomizedDisplayChoices } from '../utils/randomized-choices';
 export type CheckboxFieldProps = {
   title: string;
   overrideDefaultValue?: FormValue;
+  overrideOtherOptionValues?: Record<string, string>;
   description?: string;
   choices?: {
     value: string;
@@ -89,6 +90,7 @@ const CheckboxField: FC<CheckboxFieldProps> = ({
   fieldInvalid,
   randomizeItems = false,
   overrideDefaultValue,
+  overrideOtherOptionValues,
   defaultValue,
   images = [],
   createImageSlider = false,
@@ -415,6 +417,11 @@ const CheckboxField: FC<CheckboxFieldProps> = ({
                       title=""
                       defaultValue={
                         otherOptionValues[
+                          `${fieldKey}_${choice.trigger || index}_other`
+                        ]
+                      }
+                      overrideDefaultValue={
+                        overrideOtherOptionValues?.[
                           `${fieldKey}_${choice.trigger || index}_other`
                         ]
                       }

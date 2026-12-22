@@ -142,6 +142,8 @@ Through this enpoint external users can be added to the API: a call is made to t
 
 This makes it possible for a user of your CMS to be recognized by the OpenStad API, and use all the OpenStad component functionality.
 
+The access token must have been issued to the configured `clientId`: a JWT access token whose `azp`, `client_id` or `aud` claim contains it. Opaque access tokens are refused unless the provider config sets `allowUnboundAccessTokens: true`; only do that when the IdP's userinfo endpoint itself rejects tokens issued to other clients.
+
 NOTE: hier mag nog wel een voorbeeld bij denk ik...
 
 ### Writing adapters

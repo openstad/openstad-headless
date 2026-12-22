@@ -48,8 +48,13 @@ describe('User.can("update")', () => {
     expect(!!target('admin').can('update', user('moderator', 8))).toBe(false);
   });
 
-  it('allows a moderator acting on a member', () => {
-    expect(!!target('member').can('update', user('moderator', 8))).toBe(true);
+  it('denies moderators and editors acting on a member, like the admin panel', () => {
+    expect(!!target('member').can('update', user('moderator', 8))).toBe(false);
+    expect(!!target('member').can('update', user('editor', 8))).toBe(false);
+  });
+
+  it('allows an admin acting on a member', () => {
+    expect(!!target('member').can('update', user('admin', 8))).toBe(true);
   });
 
   it('allows an admin acting on an admin', () => {
@@ -96,11 +101,9 @@ describe('User.can("update"/"delete") across projects', () => {
     expect(!!victim.can('delete', inProject(user('admin', 8), 1))).toBe(false);
   });
 
-  it('still allows a moderator acting on a member in their own project', () => {
+  it('still allows an admin acting on a member in their own project', () => {
     const member = inProject(target('member'), 1);
-    expect(!!member.can('update', inProject(user('moderator', 8), 1))).toBe(
-      true
-    );
+    expect(!!member.can('update', inProject(user('admin', 8), 1))).toBe(true);
   });
 
   it('still allows a superuser acting on another project', () => {

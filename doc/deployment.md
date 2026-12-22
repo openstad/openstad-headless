@@ -70,3 +70,22 @@ install or upgrade release.
 
 If you want to create a new environment you can copy the deployment script (`deploy-acc.sh`) and change the configuration
 in the script itself. This allows other users to also deploy to that environment by simply running the script.
+
+### Auth signing keys (pre-install job)
+
+The auth-server signs its tokens with the keys in the `openstad-auth-certificates` secret. A pre-install job
+creates this secret when it does not exist yet; an existing secret is never changed. Use `disablePreInstallHelm`
+for plain Helm installs, or set `disablePreInstallHelm: true` and `disablePreInstallArgoCd: false` for ArgoCD.
+
+The job runs `apps/auth-server/scripts/create-auth-certificates.js` in the auth-server image
+(`auth.deploymentContainer.image`). Auth images from before this change do not contain that script, so installing
+the chart with an older pinned auth image makes the job fail and blocks the install. Existing installations are not
+affected, because their secret already exists.
+
+If you need to install with an older auth image, disable the job and create the secret yourself:
+
+```sh
+$ openssl genrsa -out privatekey.pem 2048
+$ openssl rsa -in privatekey.pem -pubout -out certificate.pem
+$ kubectl -n <namespace> create secret generic openstad-auth-certificates --from-file privatekey.pem --from-file certificate.pem
+```

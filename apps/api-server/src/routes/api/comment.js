@@ -10,6 +10,9 @@ const requireBodyUserInProject = require('../../lib/require-body-user-in-project
 const express = require('express');
 const rateLimiter = require('@openstad-headless/lib/rateLimiter');
 const { computeUnsubscribeHash } = require('../../services/userUnsubscribe');
+const {
+  stripServerManagedFields,
+} = require('../../lib/strip-server-managed-fields');
 const router = express.Router({ mergeParams: true });
 
 // scopes: for all get requests
@@ -202,7 +205,7 @@ router
     if (hasRole(req.user, 'admin') && req.body.userId) userId = req.body.userId;
 
     let data = {
-      ...req.body,
+      ...stripServerManagedFields(req.body),
       resourceId: req.params.resourceId,
       userId,
     };

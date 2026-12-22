@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   resetWidgetPreview,
   subscribeWidgetPreviewReset,
+  toSafePreviewWidgetId,
 } from './useWidgetPreview';
 
 describe('subscribeWidgetPreviewReset', () => {
@@ -68,5 +69,19 @@ describe('subscribeWidgetPreviewReset', () => {
 
     expect(onReset).not.toHaveBeenCalled();
     unsubscribe();
+  });
+});
+
+describe('toSafePreviewWidgetId', () => {
+  it('keeps plain ids', () => {
+    expect(toSafePreviewWidgetId('12')).toBe('12');
+    expect(toSafePreviewWidgetId(['ab1'])).toBe('ab1');
+  });
+
+  it('drops ids containing markup or punctuation', () => {
+    expect(toSafePreviewWidgetId('12"><img src=x onerror=alert(1)>')).toBe(
+      undefined
+    );
+    expect(toSafePreviewWidgetId(undefined)).toBe(undefined);
   });
 });

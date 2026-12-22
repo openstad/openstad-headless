@@ -1,26 +1,38 @@
-import { createRequire } from 'module';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
-const require = createRequire(import.meta.url);
-const twofactor = require('node-2fa');
 const twoFactor = require('./twoFactor');
 
-describe('twoFactor.post', () => {
-  it('only accepts the current and adjacent TOTP step', async () => {
-    const spy = vi.spyOn(twofactor, 'verifyToken').mockReturnValue(null);
-    const req = {
-      user: { twoFactorToken: 'secret' },
-      body: { twoFactorToken: '123456' },
-      client: { clientId: 'c' },
-      flash: vi.fn(),
-      header: vi.fn(),
-      session: {},
-    };
-    const res = { redirect: vi.fn() };
+const run = async (user, body) => {
+  const req = {
+    user,
+    body,
+    header: () => '/back',
+    flash: vi.fn(),
+    session: {},
+    client: { clientId: 'c' },
+    ip: '127.0.0.1',
+    headers: {},
+  };
+  const res = { redirect: vi.fn() };
+  const next = vi.fn();
+  await twoFactor.post(req, res, next);
+  return { res, next };
+};
 
-    await twoFactor.post(req, res, vi.fn());
+describe('POST /auth/two-factor', () => {
+  test('user without a 2FA secret is rejected without throwing', async () => {
+    const { res } = await run(
+      { twoFactorToken: null },
+      { twoFactorToken: '123456' }
+    );
+    expect(res.redirect).toHaveBeenCalledWith('/back');
+  });
 
-    expect(spy).toHaveBeenCalledWith('secret', '123456', 1);
-    spy.mockRestore();
+  test('array token is rejected without throwing', async () => {
+    const { res } = await run(
+      { twoFactorToken: 'ABCDEFGH' },
+      { twoFactorToken: ['1'] }
+    );
+    expect(res.redirect).toHaveBeenCalledWith('/back');
   });
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { canSendJwtTo, setQueryParam } from './return-to.js';
+import {
+  buildLoginRedirectUrl,
+  canSendJwtTo,
+  setQueryParam,
+} from './return-to.js';
 
 describe('canSendJwtTo', () => {
   const env = (vars) => ({ NODE_ENV: 'production', ...vars });
@@ -17,6 +21,14 @@ describe('canSendJwtTo', () => {
     expect(
       canSendJwtTo('http://site.example.com/', env({ FORCE_HTTP: 'yes' }))
     ).toBe(true);
+  });
+
+  it('never sends a jwt to non-web schemes, also outside production', () => {
+    const dev = { NODE_ENV: 'development', FORCE_HTTP: 'true' };
+    expect(canSendJwtTo('javascript://site.example.com/%0aalert(1)', dev)).toBe(
+      false
+    );
+    expect(canSendJwtTo('data://site.example.com/x', dev)).toBe(false);
   });
 
   it('refuses urls it cannot parse', () => {
@@ -97,5 +109,83 @@ describe('setQueryParam', () => {
     expect(
       setQueryParam('/?openstadlogintoken=[[jwt]]', 'openstadprojectid', 3)
     ).toBe('/?openstadlogintoken=[[jwt]]&openstadprojectid=3');
+  });
+});
+
+describe('buildLoginRedirectUrl', () => {
+  const code = `olc1_4_${'C'.repeat(43)}`;
+  const countCode = (url) => url.split(code).length - 1;
+
+  it('drops the params of an open redirect so the code cannot be forwarded', () => {
+    const url = buildLoginRedirectUrl(
+      'https://www.site.example.com/nl/?login=pwdgrntfrm&app_name=site&location=https://evil.example/hook?token=[[jwt]]',
+      { code }
+    );
+
+    expect(url).toBe(
+      `https://www.site.example.com/nl/?openstadlogintoken=${code}`
+    );
+  });
+
+  it('only puts the code in openstadlogintoken, not in the path or another param', () => {
+    const url = buildLoginRedirectUrl(
+      'https://site.example.com/[[jwt]]/page?utm_source=[[jwt]]&openstadlogintoken=[[jwt]]',
+      { code }
+    );
+
+    expect(url).toBe(
+      `https://site.example.com/[[jwt]]/page?utm_source=[[jwt]]&openstadlogintoken=${code}`
+    );
+    expect(countCode(url)).toBe(1);
+  });
+
+  it('keeps allowed params unchanged and in order', () => {
+    const url = buildLoginRedirectUrl(
+      'https://site.example.com/page?tags%5BSoort%20spelregel%5D=12&openstadlogintoken=[[jwt]]&utm_source=nieuwsbrief&pendingBudgetVote=abc&openstadprojectid=4',
+      { code }
+    );
+
+    expect(url).toBe(
+      `https://site.example.com/page?tags%5BSoort%20spelregel%5D=12&openstadlogintoken=${code}&utm_source=nieuwsbrief&pendingBudgetVote=abc&openstadprojectid=4`
+    );
+  });
+
+  it('matches param names case-sensitively and by prefix', () => {
+    const url = buildLoginRedirectUrl(
+      'https://site.example.com/?OpenstadResourceId=1&utm_custom=a&mtm_kwd=b&pk_campaign=c&tags[Spelregel]=d&tagsx=e',
+      { code }
+    );
+
+    expect(url).toBe(
+      `https://site.example.com/?utm_custom=a&mtm_kwd=b&pk_campaign=c&tags[Spelregel]=d&openstadlogintoken=${code}`
+    );
+  });
+
+  it('keeps only one openstadlogintoken and sets expireOnClose itself', () => {
+    const url = buildLoginRedirectUrl(
+      'https://site.example.com/?openstadlogintoken=[[jwt]]&expireOnClose=1&openstadlogintoken=stale',
+      { code }
+    );
+
+    expect(url).toBe(`https://site.example.com/?openstadlogintoken=${code}`);
+    expect(
+      buildLoginRedirectUrl('https://site.example.com/', {
+        code,
+        expireOnClose: true,
+      })
+    ).toBe(
+      `https://site.example.com/?openstadlogintoken=${code}&expireOnClose=1`
+    );
+  });
+
+  it('drops params whose name cannot be decoded, empty pairs and the hash', () => {
+    const url = buildLoginRedirectUrl(
+      'https://site.example.com/page?%E0%A4%A=1&&utm_source=a&#section',
+      { code }
+    );
+
+    expect(url).toBe(
+      `https://site.example.com/page?utm_source=a&openstadlogintoken=${code}`
+    );
   });
 });

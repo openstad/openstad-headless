@@ -20,7 +20,7 @@ module.exports = async function seed(db) {
     allowedDomains.push(apiDomainWithoutPortnumber);
 
   process.env.AUTH_FIRST_LOGIN_CODE =
-    process.env.AUTH_FIRST_LOGIN_CODE || rack();
+    process.env.AUTH_FIRST_LOGIN_CODE || randomCode();
   let uniqueCode = process.env.AUTH_FIRST_LOGIN_CODE;
 
   const anonymousSecret =

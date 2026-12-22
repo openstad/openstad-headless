@@ -14,19 +14,17 @@ type Props = {
 export default function WidgetPreview({ type, config, projectId }: Props) {
   const sessionData = useContext(SessionContext);
 
+  // Widgets read the logged in user from this global. Set it directly instead of
+  // through an inline script, which a Content Security Policy would block.
   useEffect(() => {
-    let userAsString = JSON.stringify({
+    if (!sessionData.id) return;
+    (window as any).globalOpenStadUser = {
       id: sessionData.id,
       role: sessionData.role,
       jwt: sessionData.jwt,
-    });
-    const script = document.createElement('script');
-    if (sessionData.id) {
-      script.innerHTML = `var globalOpenStadUser = ${userAsString || ''};`;
-    }
-    document.body.appendChild(script);
+    };
     return () => {
-      document.body.removeChild(script);
+      delete (window as any).globalOpenStadUser;
     };
   }, [sessionData]);
 
@@ -59,10 +57,15 @@ export default function WidgetPreview({ type, config, projectId }: Props) {
               }
 
               if (React) {
+                // Load the widget code from a blob url instead of an inline script, so
+                // the admin's Content Security Policy does not need 'unsafe-inline'.
                 const sc = document.createElement('script');
-                sc.setAttribute('type', 'text/javascript');
+                const src = URL.createObjectURL(
+                  new Blob([script], { type: 'text/javascript' })
+                );
                 sc.setAttribute('id', `openstad-widget-script-${randomId}`);
-                sc.text = script;
+                sc.src = src;
+                sc.onload = sc.onerror = () => URL.revokeObjectURL(src);
 
                 previewContainer?.appendChild(sc);
               }

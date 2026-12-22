@@ -33,9 +33,21 @@ module.exports = function (dataTypeJSON, projectConfigKey) {
         }
       } catch (err) {}
 
+      const UNSAFE_KEYS = ['__proto__', 'constructor', 'prototype'];
+
+      // drop own keys that could reach Object.prototype, at any depth
+      function stripUnsafeKeys(obj) {
+        if (!obj || typeof obj != 'object') return;
+        UNSAFE_KEYS.forEach((key) => {
+          if (Object.prototype.hasOwnProperty.call(obj, key)) delete obj[key];
+        });
+        Object.values(obj).forEach(stripUnsafeKeys);
+      }
+
       function fillValue(old, val) {
         old = old || {};
         Object.keys(old).forEach((key) => {
+          if (UNSAFE_KEYS.includes(key)) return;
           if (val[key] && typeof val[key] == 'object') {
             return fillValue(old[key], val[key]);
           }
@@ -43,14 +55,6 @@ module.exports = function (dataTypeJSON, projectConfigKey) {
             // send null to delete fields
             delete val[key];
           } else if (typeof val[key] == 'undefined') {
-            // Prevent prototype pollution
-            if (
-              key === '__proto__' ||
-              key === 'constructor' ||
-              key === 'prototype'
-            )
-              return;
-
             // not defined in put data; use old val
             val[key] = old[key];
           }
@@ -61,6 +65,7 @@ module.exports = function (dataTypeJSON, projectConfigKey) {
         });
       }
 
+      stripUnsafeKeys(value);
       fillValue(oldValue, value);
 
       // ensure images is always an array

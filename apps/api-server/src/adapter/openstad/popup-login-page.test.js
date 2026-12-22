@@ -48,4 +48,15 @@ describe('popupLoginPage', () => {
     expect(scriptBody(html)).not.toContain('</script');
     expect(scriptBody(html)).toContain('\\u003c/script>');
   });
+
+  it('does not navigate to a non-web fallback url', () => {
+    const html = page({
+      fallbackUrl: 'javascript://site.example.com/%0aalert(1)',
+    });
+
+    expect(html).not.toContain('javascript:');
+    expect(html).toContain(
+      'window.location.replace("https://site.example.com")'
+    );
+  });
 });

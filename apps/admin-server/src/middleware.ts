@@ -15,6 +15,8 @@ const restrictedPaths = [
   '/settings/notifications',
   '/settings/alloweddomains',
   '/settings/design',
+  '/settings/data-scope',
+  '/settings/api-tokens',
   '/authentication/2fa',
   '/export',
 ];

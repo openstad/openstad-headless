@@ -56,11 +56,17 @@ exports.index = (req, res, next) => {
  * @param next
  */
 exports.post = async (req, res, next) => {
-  const verified = twofactor.verifyToken(
-    req.user.twoFactorToken,
-    req.body.twoFactorToken,
-    1
-  );
+  // verifyToken throws on a missing secret or a non-string token (e.g. an array)
+  const secret = req.user.twoFactorToken;
+  const token = req.body.twoFactorToken;
+  let verified = null;
+  if (typeof secret === 'string' && secret && typeof token === 'string') {
+    try {
+      verified = twofactor.verifyToken(secret, token, 1);
+    } catch (e) {
+      verified = null;
+    }
+  }
 
   if (verified) {
     // A correct code clears the failure budget of this user

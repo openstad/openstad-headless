@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 const db = require('../../db');
 const service = require('./service');
+const loginCodeService = require('../../services/login-code');
 const router = require('./router');
 
 function createApp() {
@@ -50,6 +51,9 @@ describe('GET oidc digest-login', () => {
     vi.spyOn(db.User, 'findAll').mockResolvedValue([
       { id: 9, update: vi.fn().mockResolvedValue(undefined) },
     ]);
+    vi.spyOn(loginCodeService, 'createLoginCode').mockResolvedValue(
+      'olc1_5_code'
+    );
   });
 
   afterEach(() => {
@@ -65,5 +69,49 @@ describe('GET oidc digest-login', () => {
     expect(res.status).toBe(302);
     expect(res.headers.location).toMatch(/^https:\/\/site\.example\.com\/page/);
     expect(res.headers.location).not.toMatch(/eyJ/);
+  });
+
+  it('hands over a one-time login code for the user and project', async () => {
+    const res = await request(createApp())
+      .get('/project/5/digest-login')
+      .query({ code: 'oidc-code', returnTo: 'https://site.example.com/page' })
+      .redirects(0);
+
+    expect(res.headers.location).toBe(
+      'https://site.example.com/page?openstadlogintoken=olc1_5_code'
+    );
+    expect(loginCodeService.createLoginCode).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: 5, userId: 9, authProvider: 'oidc' })
+    );
+  });
+
+  it('does not hand the login code to the redirect param of an open redirect', async () => {
+    const res = await request(createApp())
+      .get('/project/5/digest-login')
+      .query({
+        code: 'oidc-code',
+        returnTo:
+          'https://site.example.com/nl/?login=pwdgrntfrm&app_name=site&location=https://evil.example/hook?token=[[jwt]]',
+      })
+      .redirects(0);
+
+    expect(res.headers.location).toBe(
+      'https://site.example.com/nl/?openstadlogintoken=olc1_5_code'
+    );
+  });
+
+  it('keeps the params a widget or campaign needs after login', async () => {
+    const res = await request(createApp())
+      .get('/project/5/digest-login')
+      .query({
+        code: 'oidc-code',
+        returnTo:
+          'https://site.example.com/begroten?pendingBudgetVote=abc&utm_source=nieuwsbrief',
+      })
+      .redirects(0);
+
+    expect(res.headers.location).toBe(
+      'https://site.example.com/begroten?pendingBudgetVote=abc&utm_source=nieuwsbrief&openstadlogintoken=olc1_5_code'
+    );
   });
 });

@@ -289,7 +289,7 @@ spec:
             value: "{{ .Values.api.createdIngresses.className | default (include "openstad.ingress.type" .) }}"
 
           - name: KUBERNETES_INGRESS_DEFAULT_ANNOTATIONS
-            value: '{{ include "openstad.createdIngresses.annotations" . }}'
+            value: {{ include "openstad.createdIngresses.annotations" . | quote }}
 
           - name: KUBERNETES_INGRESS_TLS_MANAGED_BY_OPENSTAD
             value: "{{ .Values.api.createdIngresses.tlsManagedByOpenstad }}"

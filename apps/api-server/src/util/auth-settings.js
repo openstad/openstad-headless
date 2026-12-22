@@ -1,6 +1,7 @@
 const path = require('node:path');
 const config = require('config');
 const merge = require('merge');
+const { isUsableJwtSecret } = require('./jwt-secret');
 
 let createProjectConfig = function ({
   project,
@@ -98,7 +99,7 @@ let getConfig = async function ({ project, useAuth = 'default' }) {
   authConfig = merge.recursive(authConfig, adapterConfig);
   authConfig = merge.recursive(authConfig, providerConfig);
 
-  if (!authConfig.jwtSecret || authConfig.jwtSecret == 'REPLACE THIS VALUE!!') {
+  if (!isUsableJwtSecret(authConfig.jwtSecret)) {
     if (!getConfig._jwtWarningShown) {
       console.warn(
         `[${new Date().toISOString()}][auth-settings] jwtSecret is not configured - this must be fixed`

@@ -22,6 +22,7 @@ import { getRandomizedDisplayChoices } from '../utils/randomized-choices';
 export type RadioboxFieldProps = {
   title: string;
   overrideDefaultValue?: FormValue;
+  overrideOtherOptionValues?: Record<string, string>;
   description?: string;
   choices?: {
     value: string;
@@ -80,6 +81,7 @@ const RadioboxField: FC<RadioboxFieldProps> = ({
   fieldInvalid = false,
   randomizeItems = false,
   overrideDefaultValue,
+  overrideOtherOptionValues,
   defaultValue,
   images = [],
   createImageSlider = false,
@@ -310,6 +312,11 @@ const RadioboxField: FC<RadioboxFieldProps> = ({
                     }
                     fieldKey={`${fieldKey}_${choice.trigger || index}_other`}
                     title=""
+                    overrideDefaultValue={
+                      overrideOtherOptionValues?.[
+                        `${fieldKey}_${choice.trigger || index}_other`
+                      ]
+                    }
                     fieldInvalid={false}
                     randomId={`${idKey}_${choice.trigger || index}_other`}
                     aria-labelledby={`${idKey}_${index}_label`}

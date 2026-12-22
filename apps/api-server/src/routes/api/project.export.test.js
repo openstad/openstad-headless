@@ -42,6 +42,16 @@ function createApp(user) {
   return app;
 }
 
+describe('GET /project/issues', () => {
+  it('refuses an editor, like the admin panel does', async () => {
+    const res = await request(createApp({ role: 'editor', id: 10 })).get(
+      '/project/issues'
+    );
+
+    expect(res.status).toBe(403);
+  });
+});
+
 describe('GET /project/:projectId/export', () => {
   it('refuses an anonymous request', async () => {
     queried = false;
@@ -61,9 +71,19 @@ describe('GET /project/:projectId/export', () => {
     expect(res.status).not.toBe(200);
   });
 
-  it('lets an editor through the guard', async () => {
+  it('refuses an editor, like the admin panel does', async () => {
     queried = false;
-    await request(createApp({ role: 'editor', id: 10 })).get(
+    const res = await request(createApp({ role: 'editor', id: 10 })).get(
+      '/project/1/export'
+    );
+
+    expect(res.status).toBe(403);
+    expect(queried).toBe(false);
+  });
+
+  it('lets an admin through the guard', async () => {
+    queried = false;
+    await request(createApp({ role: 'admin', id: 10 })).get(
       '/project/1/export'
     );
 
@@ -72,7 +92,7 @@ describe('GET /project/:projectId/export', () => {
 
   it('loads votes and each comment sentiment in separate queries', async () => {
     lastQuery = null;
-    await request(createApp({ role: 'editor', id: 10 })).get(
+    await request(createApp({ role: 'admin', id: 10 })).get(
       '/project/1/export'
     );
 

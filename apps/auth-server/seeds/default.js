@@ -1,4 +1,4 @@
-const hat = require('hat');
+const randomToken = require('../utils/randomToken');
 
 const removeProtocol = (url) => {
   return url
@@ -7,25 +7,24 @@ const removeProtocol = (url) => {
 };
 
 module.exports = async function seed(db) {
-  let rack = hat.rack();
   let clientId = process.env.AUTH_FIRST_CLIENT_ID
     ? process.env.AUTH_FIRST_CLIENT_ID
-    : rack();
+    : randomToken();
   let clientSecret = process.env.AUTH_FIRST_CLIENT_SECRET
     ? process.env.AUTH_FIRST_CLIENT_SECRET
-    : rack();
+    : randomToken();
   let adminClientId = process.env.AUTH_ADMIN_CLIENT_ID
     ? process.env.AUTH_ADMIN_CLIENT_ID
-    : rack();
+    : randomToken();
   let adminClientSecret = process.env.AUTH_ADMIN_CLIENT_SECRET
     ? process.env.AUTH_ADMIN_CLIENT_SECRET
-    : rack();
+    : randomToken();
   let headlessClientId = process.env.AUTH_HEADLESS_CLIENT_ID
     ? process.env.AUTH_HEADLESS_CLIENT_ID
-    : rack();
+    : randomToken();
   let headlessClientSecret = process.env.AUTH_HEADLESS_CLIENT_SECRET
     ? process.env.AUTH_HEADLESS_CLIENT_SECRET
-    : rack();
+    : randomToken();
 
   let adminUrl = process.env.ADMIN_URL
     ? process.env.ADMIN_URL
@@ -50,7 +49,7 @@ module.exports = async function seed(db) {
     allowedDomains.push(adminDomainWithoutPortnumber);
 
   process.env.AUTH_FIRST_LOGIN_CODE =
-    process.env.AUTH_FIRST_LOGIN_CODE || rack();
+    process.env.AUTH_FIRST_LOGIN_CODE || randomToken();
   let uniqueCode = process.env.AUTH_FIRST_LOGIN_CODE;
 
   console.log('  creating initial clients');
