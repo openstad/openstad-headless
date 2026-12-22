@@ -9,10 +9,6 @@ const formatLoginUrl = (slug) => {
   return `/auth/${slug}/login`;
 };
 
-const formatRegisterUrl = (slug) => {
-  return `/auth/${slug}/register`;
-};
-
 const formatSMSCodeUrl = (slug) => {
   return `/auth/${slug}/sms-code`;
 };
@@ -40,7 +36,6 @@ const types = [
     key: 'Local',
     label: 'Inlog via Wachtwoord',
     loginUrl: formatLoginUrl('local'),
-    registerUrl: formatRegisterUrl('local'),
     title: 'Inloggen',
     emailLabel: 'E-mail:',
     passwordLabel: 'Wachtwoord:',

@@ -8,7 +8,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 const require = createRequire(import.meta.url);
 
 const passport = require('passport');
-const db = require('../../db');
 const clientAuth = require('../../utils/clientAuth');
 const auditLog = require('../../middleware/auditLog');
 const authService = require('../../services/authService');
@@ -21,10 +20,6 @@ const authSpy = vi
     (strategy, cb) => (req, res, next) =>
       cb(passportResult.err, passportResult.user, null)
   );
-
-const userCreate = vi.fn();
-const origUser = db.User;
-db.User = () => ({ create: userCreate });
 
 const initSpy = vi
   .spyOn(clientAuth, 'initializeClientAuth')
@@ -45,7 +40,6 @@ afterAll(() => {
   saveSpy.mockRestore();
   logSpy.mockRestore();
   loginLogSpy.mockRestore();
-  db.User = origUser;
 });
 
 const makeRes = () => ({ redirect: vi.fn(), render: vi.fn() });
@@ -68,7 +62,6 @@ const makeReq = (overrides = {}) => ({
 
 beforeEach(() => {
   passportResult = { err: null, user: null };
-  userCreate.mockReset();
   authSpy.mockClear();
   initSpy.mockClear();
   saveSpy.mockClear();
@@ -170,41 +163,6 @@ describe('local.postLogin - success', () => {
 
     expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
     expect(res.redirect).not.toHaveBeenCalled();
-  });
-});
-
-describe('local.postRegister', () => {
-  it('creates the user, logs the event and redirects to login', async () => {
-    userCreate.mockResolvedValue({ id: 42 });
-    const req = makeReq({
-      body: { name: 'Jane', email: 'j@x.com', password: 'secret' },
-    });
-    const res = makeRes();
-
-    local.postRegister(req, res, vi.fn());
-    await vi.waitFor(() => expect(res.redirect).toHaveBeenCalled());
-
-    expect(userCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Jane', email: 'j@x.com' })
-    );
-    // password must be hashed, not stored in clear text
-    expect(userCreate.mock.calls[0][0].password).not.toBe('secret');
-    expect(logSpy).toHaveBeenCalledWith(
-      req,
-      'register',
-      expect.objectContaining({ userId: 42 })
-    );
-    expect(res.redirect.mock.calls[0][0]).toContain('clientId=client-123');
-  });
-
-  it('forwards create errors to next()', async () => {
-    const boom = new Error('db down');
-    userCreate.mockRejectedValue(boom);
-    const next = vi.fn();
-    const req = makeReq({ body: { name: 'x', email: 'e', password: 'p' } });
-
-    local.postRegister(req, makeRes(), next);
-    await vi.waitFor(() => expect(next).toHaveBeenCalledWith(boom));
   });
 });
 
