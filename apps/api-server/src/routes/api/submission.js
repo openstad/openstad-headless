@@ -13,7 +13,7 @@ const {
   removeSpamMetaFields,
 } = require('../../services/spam-detector');
 
-const SINGLE_EMAIL = /^[^\s,;<>@]+@[^\s,;<>@]+\.[^\s,;<>@]+$/;
+const SINGLE_EMAIL = /^[^\s,;<>@]+@[^\s,;<>@.]+(?:\.[^\s,;<>@.]+)+$/;
 
 let router = express.Router({ mergeParams: true });
 

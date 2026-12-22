@@ -135,6 +135,24 @@ describe('POST submission admin confirmation recipients', () => {
 
       expect(userMails()).toHaveLength(0);
     });
+
+    it('rejects an address with an empty domain label', async () => {
+      await submitUser({ email: 'a@b..c' });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(userMails()).toHaveLength(0);
+    });
+
+    it('checks a very long crafted address quickly', async () => {
+      const crafted = '!@!.' + '!.'.repeat(40000) + ' x';
+      const started = Date.now();
+      await submitUser({ email: crafted });
+      const elapsed = Date.now() - started;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(elapsed).toBeLessThan(1000);
+      expect(userMails()).toHaveLength(0);
+    });
   });
 
   it('keeps running when the admin notification cannot be stored', async () => {

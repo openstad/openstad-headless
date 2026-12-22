@@ -2,6 +2,7 @@ import DataStore from '@openstad-headless/data-store/src';
 import Form from '@openstad-headless/form/src/form';
 import type { FormValue } from '@openstad-headless/form/src/form';
 import { loadWidget } from '@openstad-headless/lib/load-widget';
+import { redirectTo } from '@openstad-headless/lib/sanitize-url';
 import { Banner, Button, Spacer } from '@openstad-headless/ui/src';
 import {
   Heading4,
@@ -160,7 +161,7 @@ function ChoiceGuide(props: ChoiceGuideProps) {
         notifySuccess();
 
         if (afterUrl) {
-          location.href = afterUrl || '/';
+          redirectTo(afterUrl);
         }
       }
     } catch (e: any) {

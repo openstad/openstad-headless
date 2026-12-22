@@ -100,6 +100,7 @@ router
   .post(auth.can('Resource', 'create'))
   .post(ctrl.requireProject)
   .post(ctrl.requireCanAddResources)
+  .post(ctrl.requireAnonymousSubmissionsAllowed)
   .post(requireBodyUserInProject)
   .post(rateLimiter(), ctrl.createResource)
   .post(ctrl.stripStatusesIfCannotMutate)

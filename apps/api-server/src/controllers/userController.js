@@ -17,7 +17,7 @@ const authSettings = require('../util/auth-settings');
 const hasRole = require('../lib/sequelize-authorization/lib/hasRole');
 const { applyUserSearchFilter } = require('../lib/user-search-filter');
 const { dedupeUsersByIdentity } = require('../services/userDeduplication');
-const { computeUnsubscribeHash } = require('../services/userUnsubscribe');
+const { isValidUnsubscribeHash } = require('../services/userUnsubscribe');
 
 // Whitelist the writable user fields off req.body (role only if caller has it).
 const filterBody = (req, res, next) => {
@@ -109,6 +109,29 @@ async function authorizeIdentityData(req, target, userData) {
   return data;
 }
 
+// Changing your own password, phone number or second factor needs a recent login,
+// so a copied or stale session token alone cannot take over the identity.
+const FRESH_LOGIN_SECONDS = 15 * 60;
+const FRESH_LOGIN_FIELDS = ['password', 'phoneNumber'];
+
+function requiresFreshLogin(req, target) {
+  const issuedAt = req.sessionIssuedAt;
+  if (issuedAt == null) return false; // fixed server tokens carry no iat
+  return (
+    isSamePerson(req, target) &&
+    Date.now() / 1000 - issuedAt > FRESH_LOGIN_SECONDS
+  );
+}
+
+const freshLoginError = () =>
+  createError(403, 'Log in again to change your password or two-factor setup');
+
+function requireFreshLoginForTwoFactorReset(req, res, next) {
+  return requiresFreshLogin(req, req.results)
+    ? next(freshLoginError())
+    : next();
+}
+
 async function getAdminAuthConfig() {
   const adminProject = await db.Project.findByPk(config.admin.projectId);
   return authSettings.config({ project: adminProject, useAuth: 'default' });
@@ -131,6 +154,14 @@ async function guardIdentityChanges(req, res, next) {
         delete req.body[field];
     }
     if (!req.body.password) delete req.body.password;
+
+    if (
+      FRESH_LOGIN_FIELDS.some(
+        (field) => typeof req.body[field] !== 'undefined'
+      ) &&
+      requiresFreshLogin(req, target)
+    )
+      return next(freshLoginError());
 
     const changesIdentity = IDENTITY_FIELDS.some(
       (field) => typeof req.body[field] !== 'undefined'
@@ -185,12 +216,17 @@ function requireProjectOrAdminGet(req, res, next) {
 
 // auth server settings (sets req.authConfig + req.adapter)
 async function loadAuthAdapter(req, res, next) {
-  req.authConfig = await authSettings.config({
-    project: req.project,
-    useAuth: req.query.useAuth || 'default',
-  });
-  req.adapter = await authSettings.adapter({ authConfig: req.authConfig });
-  return next();
+  try {
+    req.authConfig = await authSettings.config({
+      project: req.project,
+      useAuth: req.query.useAuth || 'default',
+    });
+    req.adapter = await authSettings.adapter({ authConfig: req.authConfig });
+    return next();
+  } catch (err) {
+    // an unknown useAuth provider must not become an unhandled rejection
+    return next(createError(400, 'Unknown auth provider'));
+  }
 }
 
 // ----------------------------------------------------------------------------
@@ -212,9 +248,7 @@ async function unsubscribe(req, res, next) {
     if (!process.env.USER_ID_SALT)
       return next(new Error('Users: unsubscribe is not configured'));
 
-    const hashedUserId = computeUnsubscribeHash(userId, projectId);
-
-    if (hashedUserId !== userHash)
+    if (!isValidUnsubscribeHash(userId, projectId, userHash))
       return next(new Error('Users: invalid unsubscribe link'));
 
     user.emailNotificationConsent = false;
@@ -1097,6 +1131,7 @@ module.exports = {
   // two-factor
   withTwoFactorTarget,
   canManageTwoFactor,
+  requireFreshLoginForTwoFactorReset,
   getTwoFactorStatus,
   resetTwoFactor,
   // anonymize

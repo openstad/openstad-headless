@@ -9,49 +9,49 @@ import { z } from 'zod';
  * the map process-wide. Custom per-field messages (e.g. `z.string().min(1, '…')`)
  * still take precedence — this only replaces the untranslated defaults.
  */
-const dutchErrorMap: z.ZodErrorMap = (issue, ctx) => {
+const dutchErrorMap: z.ZodErrorMap = (issue) => {
   switch (issue.code) {
-    case z.ZodIssueCode.invalid_type:
-      if (issue.received === 'undefined' || issue.received === 'null') {
+    case 'invalid_type':
+      if (issue.input === undefined || issue.input === null) {
         return { message: 'Dit veld is verplicht.' };
       }
       return { message: 'Ongeldige waarde.' };
-    case z.ZodIssueCode.too_small:
-      if (issue.type === 'string') {
-        return issue.minimum === 1
+    case 'too_small':
+      if (issue.origin === 'string') {
+        return Number(issue.minimum) === 1
           ? { message: 'Dit veld is verplicht.' }
           : { message: `Minimaal ${issue.minimum} tekens.` };
       }
-      if (issue.type === 'array') {
+      if (issue.origin === 'array') {
         return { message: 'Je moet minimaal één item selecteren.' };
       }
-      if (issue.type === 'number') {
+      if (issue.origin === 'number') {
         return { message: `Waarde moet minimaal ${issue.minimum} zijn.` };
       }
       break;
-    case z.ZodIssueCode.too_big:
-      if (issue.type === 'string') {
+    case 'too_big':
+      if (issue.origin === 'string') {
         return { message: `Maximaal ${issue.maximum} tekens.` };
       }
-      if (issue.type === 'array') {
+      if (issue.origin === 'array') {
         return { message: `Maximaal ${issue.maximum} items.` };
       }
-      if (issue.type === 'number') {
+      if (issue.origin === 'number') {
         return { message: `Waarde mag maximaal ${issue.maximum} zijn.` };
       }
       break;
-    case z.ZodIssueCode.invalid_string:
-      if (issue.validation === 'email') {
+    case 'invalid_format':
+      if (issue.format === 'email') {
         return { message: 'Ongeldig e-mailadres.' };
       }
-      if (issue.validation === 'url') {
+      if (issue.format === 'url') {
         return { message: 'Ongeldige URL.' };
       }
       break;
-    case z.ZodIssueCode.invalid_enum_value:
+    case 'invalid_value':
       return { message: 'Ongeldige keuze.' };
   }
-  return { message: ctx.defaultError };
+  return undefined;
 };
 
-z.setErrorMap(dutchErrorMap);
+z.config({ customError: dutchErrorMap });

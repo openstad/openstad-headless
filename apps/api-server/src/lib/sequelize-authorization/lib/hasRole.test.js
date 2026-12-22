@@ -107,3 +107,10 @@ describe('hasRole — null / undefined user', () => {
     expect(hasRole({ id: 1, role: 'ghost' }, 'member')).toBeFalsy();
   });
 });
+
+describe('hasRole — inherited keys', () => {
+  it('ignores a role that only exists on the roles prototype chain', () => {
+    expect(hasRole({ id: 1, role: 'constructor' }, 'anonymous')).toBeFalsy();
+    expect(hasRole({ id: 1, role: '__proto__' }, 'anonymous')).toBeFalsy();
+  });
+});

@@ -20,13 +20,14 @@ const TARGET_USER = 9012;
 
 let userWhere = null;
 let crossProjectLookup = false;
+let targetIdpUser = null;
 
 db.User.findOne = async (query) => {
   userWhere = query.where;
   return db.User.build({
     id: TARGET_USER,
     projectId: PROJECT_ID,
-    idpUser: { identifier: 'abc', provider: 'openstad' },
+    idpUser: targetIdpUser,
   });
 };
 
@@ -68,6 +69,7 @@ describe('user activity scoping', () => {
   beforeEach(() => {
     userWhere = null;
     crossProjectLookup = false;
+    targetIdpUser = { identifier: 'abc', provider: 'openstad' };
   });
 
   it('does not let a project admin reach other projects', async () => {
@@ -86,5 +88,23 @@ describe('user activity scoping', () => {
     await request(createApp({ role: 'superuser', id: 1 })).get(url);
 
     expect(userWhere).toMatchObject({ projectId: String(PROJECT_ID) });
+  });
+
+  it('lists the activity when a user views their own activity', async () => {
+    const res = await request(
+      createApp({ role: 'member', id: TARGET_USER })
+    ).get(url);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.activity)).toBe(true);
+  });
+
+  it('lists the activity of a user without a login identity', async () => {
+    targetIdpUser = null;
+
+    const res = await request(createApp({ role: 'superuser', id: 1 })).get(url);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.activity)).toBe(true);
   });
 });

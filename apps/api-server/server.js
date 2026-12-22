@@ -12,6 +12,10 @@ setupGracefulShutdown(telemetryManager);
 
 const config = require('config');
 
+require('./src/util/jwt-secret').assertJwtSecret(
+  config.auth && config.auth.jwtSecret
+);
+
 // Env variable used by npm's `debug` package.
 process.env.DEBUG = config.logging;
 

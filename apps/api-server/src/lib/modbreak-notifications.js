@@ -1,6 +1,6 @@
-const crypto = require('crypto');
 const { Op } = require('sequelize');
 const { absoluteUrl } = require('../services/resource-detail-urls');
+const { computeUnsubscribeHash } = require('../services/userUnsubscribe');
 
 function snapshotModBreakIds(modBreaks) {
   if (!Array.isArray(modBreaks)) return new Set();
@@ -104,9 +104,7 @@ async function resolveModBreakRecipients({
 
 function buildUnsubscribeUrl({ userId, projectId }) {
   if (!userId) return '';
-  const hash = crypto.createHash('md5');
-  hash.update(`${process.env.USER_ID_SALT}.${userId}.${projectId}`);
-  return `${process.env.URL}/api/project/${projectId}/user/unsubscribe/${userId}/${hash.digest('hex')}`;
+  return `${process.env.URL}/api/project/${projectId}/user/unsubscribe/${userId}/${computeUnsubscribeHash(userId, projectId)}`;
 }
 
 function addResourceIdParam(url, resourceId) {

@@ -89,7 +89,7 @@ export default function WidgetStemBegrootOverviewTags(
   }, [tags]);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displayTagFilters: props?.displayTagFilters || false,
       tagGroups: props.tagGroups || [],

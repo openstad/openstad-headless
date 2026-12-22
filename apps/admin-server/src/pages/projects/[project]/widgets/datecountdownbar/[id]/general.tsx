@@ -65,7 +65,7 @@ export default function CountdownBarGeneral(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       beforeText: props.beforeText || '',
       afterText: props.afterText || '',

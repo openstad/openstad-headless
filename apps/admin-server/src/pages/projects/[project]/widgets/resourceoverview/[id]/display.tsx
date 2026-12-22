@@ -97,7 +97,7 @@ export default function WidgetResourceOverviewDisplay(
   const { onFieldChange } = useFieldDebounce(props.onFieldChanged);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displayBanner: props?.displayBanner || false,
       displayMap: props?.displayMap || false,

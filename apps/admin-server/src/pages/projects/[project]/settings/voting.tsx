@@ -125,7 +125,7 @@ export default function ProjectSettingsVoting() {
   }, [data?.config]);
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
@@ -171,7 +171,7 @@ export default function ProjectSettingsVoting() {
           },
           {
             name: 'Instellingen',
-            url: '/projects/${project}/settings',
+            url: `/projects/${project}/settings`,
           },
           {
             name: 'Stemmen',

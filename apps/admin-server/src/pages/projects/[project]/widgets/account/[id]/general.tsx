@@ -38,7 +38,7 @@ export default function AccountDisplay(
   }
 
   const form = useForm<Formdata>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       allowNickname: props.allowNickname || false,
       allowUserEdit: props.allowUserEdit,

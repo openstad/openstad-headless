@@ -15,6 +15,7 @@ module.exports = async function setupAuthServer(actions) {
       user: process.env.AUTH_DB_USERNAME,
       password: process.env.AUTH_DB_PASSWORD,
       dialect: process.env.AUTH_DB_DIALECT,
+      ssl: { rejectUnauthorized: false },
     });
 
     await connection.query(`USE \`${process.env.AUTH_DB_NAME}\`;`);

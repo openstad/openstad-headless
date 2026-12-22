@@ -155,6 +155,36 @@ describe('getSchemaForField: modbreak', () => {
   });
 });
 
+describe('getSchemaForField: matrix', () => {
+  const field: any = {
+    type: 'matrix',
+    title: 'Hoe tevreden?',
+    fieldKey: 'tevreden',
+    fieldRequired: true,
+    matrix: {
+      rows: [
+        { trigger: '1', text: 'Rij een' },
+        { trigger: '10', text: 'Rij tien' },
+      ],
+      columns: [
+        { trigger: '0', text: 'Eens' },
+        { trigger: '1', text: 'Oneens' },
+      ],
+    },
+  };
+
+  test('does not count an answer in row 10 as an answer in row 1', () => {
+    const schema = getSchemaForField(field)!;
+    expect(schema.safeParse(['10_0']).success).toBe(false);
+  });
+
+  test('requires an answer in every row', () => {
+    const schema = getSchemaForField(field)!;
+    expect(schema.safeParse(['1_0']).success).toBe(false);
+    expect(schema.safeParse(['1_0', '10_1']).success).toBe(true);
+  });
+});
+
 describe('getSchemaForField: text numeric coercion', () => {
   test('accepts string min/max without throwing', () => {
     const field: any = {

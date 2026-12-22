@@ -188,7 +188,18 @@ describe('GET digest-login hands over a login code instead of the session jwt', 
     });
   });
 
-  it('replaces every placeholder in the return url', async () => {
+  it('sends its own digest-login url as redirect_uri when exchanging the code', async () => {
+    const config = require('config');
+    await login({ query: { returnTo: 'https://site.example.com/page' } });
+
+    const [url, init] = global.fetch.mock.calls[0];
+    expect(url).toBe('http://auth.local/oauth/token');
+    expect(JSON.parse(init.body).redirect_uri).toBe(
+      `${config.url}/auth/project/4/digest-login`
+    );
+  });
+
+  it('puts the login code only in openstadlogintoken', async () => {
     const res = await login({
       query: {
         returnTo:
@@ -196,8 +207,36 @@ describe('GET digest-login hands over a login code instead of the session jwt', 
       },
     });
 
-    expect(res.headers.location).not.toContain('[[jwt]]');
-    expect(res.headers.location.split(loginCode)).toHaveLength(3);
+    expect(res.headers.location).toBe(
+      `https://site.example.com/page?openstadlogintoken=${loginCode}&openstadprojectid=4`
+    );
+  });
+
+  it('does not hand the login code to the redirect param of an open redirect', async () => {
+    const res = await login({
+      query: {
+        returnTo:
+          'https://site.example.com/nl/?login=pwdgrntfrm&app_name=site&location=https://evil.example/hook?token=[[jwt]]',
+      },
+    });
+
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(
+      `https://site.example.com/nl/?openstadprojectid=4&openstadlogintoken=${loginCode}`
+    );
+  });
+
+  it('keeps the params a widget or campaign needs after login', async () => {
+    const res = await login({
+      query: {
+        returnTo:
+          'https://site.example.com/begroten?pendingBudgetVote=abc&utm_source=nieuwsbrief',
+      },
+    });
+
+    expect(res.headers.location).toBe(
+      `https://site.example.com/begroten?pendingBudgetVote=abc&utm_source=nieuwsbrief&openstadlogintoken=${loginCode}&openstadprojectid=4`
+    );
   });
 
   it('keeps expireOnClose for a member when sessions expire on close', async () => {

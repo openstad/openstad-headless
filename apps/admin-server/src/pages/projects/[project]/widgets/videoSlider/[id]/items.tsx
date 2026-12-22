@@ -40,7 +40,7 @@ import {
 } from '@openstad-headless/enquete/src/types/enquete-props';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 
@@ -294,7 +294,7 @@ export default function WidgetEnqueteItems(
   });
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
@@ -461,6 +461,13 @@ export default function WidgetEnqueteItems(
     setSelectedItemId(null);
   }
 
+  function startNewItem() {
+    if (!releaseOpenItem()) return;
+    resetForm();
+    setSettingOptions(false);
+    setOption(null);
+  }
+
   function selectOption(option: Option) {
     if (option.id === selectedOption?.id) return;
     setOptions((currentOptions) =>
@@ -557,6 +564,14 @@ export default function WidgetEnqueteItems(
                         ))
                     : 'Geen items'}
                 </div>
+                {selectedItem && (
+                  <Button
+                    className="w-full mt-4"
+                    type="button"
+                    onClick={startNewItem}>
+                    Nieuw item
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -580,7 +595,7 @@ export default function WidgetEnqueteItems(
                           currentOption !== -1 ? currentOption : options.length;
                         return form.watch('questionType') !== 'images' &&
                           form.watch('questionType') !== 'swipe' ? (
-                          <>
+                          <Fragment key={activeOption}>
                             <FormField
                               control={form.control}
                               name={`options.${activeOption}.titles.0.key`}
@@ -660,9 +675,9 @@ export default function WidgetEnqueteItems(
                                 )}
                               />
                             )}
-                          </>
+                          </Fragment>
                         ) : (
-                          <>
+                          <Fragment key={activeOption}>
                             <ImageUploader
                               form={form}
                               project={project as string}
@@ -749,7 +764,7 @@ export default function WidgetEnqueteItems(
                                 )}
                               />
                             )}
-                          </>
+                          </Fragment>
                         );
                       })()}
 
@@ -1291,25 +1306,14 @@ export default function WidgetEnqueteItems(
                 <div>
                   <div className="flex gap-2">
                     {selectedItem && (
-                      <>
-                        <Button
-                          className="w-fit mt-4 bg-secondary text-black hover:text-white"
-                          type="button"
-                          onClick={() => {
-                            resetForm();
-                          }}>
-                          Annuleer
-                        </Button>
-                        <Button
-                          className="w-fit mt-4"
-                          type="button"
-                          onClick={() => {
-                            if (!releaseOpenItem()) return;
-                            resetForm();
-                          }}>
-                          Nieuw item
-                        </Button>
-                      </>
+                      <Button
+                        className="w-fit mt-4 bg-secondary text-black hover:text-white"
+                        type="button"
+                        onClick={() => {
+                          resetForm();
+                        }}>
+                        Annuleer
+                      </Button>
                     )}
 
                     {!selectedItem && (

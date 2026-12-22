@@ -49,7 +49,7 @@ export default function ProjectAreaCreate() {
   }>;
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       hidePolygon: false,
       tagIds: [],

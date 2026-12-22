@@ -25,17 +25,7 @@ module.exports = function (db, sequelize, DataTypes) {
       hooks: {
         // Several widget types render rawInput as raw HTML, so sanitize it on every write path regardless of type.
         beforeSave: function (widget) {
-          const config = widget.config;
-          if (
-            config &&
-            typeof config === 'object' &&
-            typeof config.rawInput === 'string'
-          ) {
-            widget.config = {
-              ...config,
-              rawInput: sanitize.rawInput(config.rawInput),
-            };
-          }
+          widget.config = sanitize.widgetConfigRawInput(widget.config);
         },
       },
     }
@@ -46,7 +36,8 @@ module.exports = function (db, sequelize, DataTypes) {
     viewableBy: 'all',
     createableBy: 'editor',
     updateableBy: ['editor', 'owner'],
-    deleteableBy: ['editor', 'owner'],
+    // The admin panel shows the delete button to admins only.
+    deleteableBy: 'admin',
   };
 
   Widget.scopes = function scopes() {

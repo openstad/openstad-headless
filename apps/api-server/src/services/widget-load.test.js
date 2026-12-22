@@ -11,6 +11,9 @@ function createMockDb({ widget, existingLoad } = {}) {
     WidgetLoad: {
       findOne: vi.fn().mockResolvedValue(existingLoad ?? null),
       create: vi.fn().mockResolvedValue({}),
+      count: vi.fn().mockResolvedValue(0),
+      findAll: vi.fn().mockResolvedValue([]),
+      destroy: vi.fn().mockResolvedValue(0),
     },
   };
 }

@@ -4,10 +4,13 @@ const createError = require('http-errors');
 const jwt = require('jsonwebtoken');
 const Sequelize = require('sequelize');
 const db = require('../../db');
+const { revoke } = require('../../util/login-revocation');
 const service = require('./service');
 const isRedirectAllowed = require('../../services/isRedirectAllowed');
 const prefillAllowedDomains = require('../../services/prefillAllowedDomains');
 const sessionDuration = require('../../util/session-duration');
+const loginCodeService = require('../../services/login-code');
+const { buildLoginRedirectUrl } = require('../openstad/return-to');
 
 let router = express.Router({ mergeParams: true });
 
@@ -24,6 +27,13 @@ router
       if (iss !== req.authConfig.serverUrl) throw Error('Unknown auth server');
 
       let accessToken = req.body.access_token;
+      if (
+        !service.isTokenBoundToClient({
+          authConfig: req.authConfig,
+          accessToken,
+        })
+      )
+        throw createError(403, 'Access token was not issued to this client');
       let mappedUserData = await service.fetchUserData({
         authConfig: req.authConfig,
         accessToken: accessToken,
@@ -284,7 +294,7 @@ router
       })
       .catch(next);
   })
-  .get(function (req, res, next) {
+  .get(async function (req, res, next) {
     const isSafeRedirectUrl = (url, allowedDomains) => {
       allowedDomains = prefillAllowedDomains(
         allowedDomains || [],
@@ -314,38 +324,33 @@ router
       returnTo = String(req.query.returnTo);
     }
 
-    let redirectUrl =
-      returnTo + (returnTo.includes('?') ? '&' : '?') + 'jwt=[[jwt]]';
-    redirectUrl = redirectUrl || '/';
+    let redirectUrl = returnTo.includes('[[jwt]]')
+      ? returnTo
+      : returnTo +
+        (returnTo.includes('?') ? '&' : '?') +
+        'openstadlogintoken=[[jwt]]';
 
     if (!isSafeRedirectUrl(redirectUrl, allowedDomains)) {
       return res.status(500).json({ status: 'Redirect domain not allowed' });
     }
 
-    //check if redirect domain is allowed
-    if (redirectUrl.match('[[jwt]]')) {
-      jwt.sign(
-        { userId: req.userData.id, authProvider: req.authConfig.provider },
-        req.authConfig.jwtSecret,
-        {
-          expiresIn: sessionDuration.getJwtExpiresInForRole(req.userData.role),
-        },
-        (err, token) => {
-          if (err) return next(err);
-          redirectUrl = redirectUrl.replace('[[jwt]]', token);
-          if (sessionDuration.shouldExpireOnClose(req.userData.role)) {
-            redirectUrl +=
-              (redirectUrl.includes('?') ? '&' : '?') + 'expireOnClose=1';
-          }
-          // Revalidate redirectUrl after adding the token
-          if (!isSafeRedirectUrl(redirectUrl, allowedDomains)) {
-            return res
-              .status(500)
-              .json({ status: 'Redirect domain not allowed' });
-          }
-        }
-      );
+    // Hand over a one-time login code instead of the session jwt, as the openstad adapter does.
+    const expireOnClose = sessionDuration.shouldExpireOnClose(
+      req.userData.role
+    );
+    let code;
+    try {
+      code = await loginCodeService.createLoginCode({
+        projectId: req.project.id,
+        userId: req.userData.id,
+        authProvider: req.authConfig.provider,
+        jwtExpiresIn: sessionDuration.getJwtExpiresInForRole(req.userData.role),
+        expireOnClose,
+      });
+    } catch (err) {
+      return next(err);
     }
+    redirectUrl = buildLoginRedirectUrl(redirectUrl, { code, expireOnClose });
 
     // Revalidate redirectUrl after modification
     if (isSafeRedirectUrl(redirectUrl, allowedDomains)) {
@@ -371,6 +376,17 @@ router
       await req.user.update({
         idpUser,
       });
+      // invalidate the session jwts of this login; admin project logins are exempt like in logout-everywhere
+      if (
+        idpUser.identifier &&
+        String(req.user.projectId) !== String(config.admin.projectId)
+      ) {
+        await revoke({
+          db,
+          provider: idpUser.provider,
+          identifier: idpUser.identifier,
+        });
+      }
     }
     return next();
   })

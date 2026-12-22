@@ -134,4 +134,26 @@ describe('POST logout everywhere', () => {
     expect(res.body).toEqual({ logout: 'success' });
     expect(upsert).not.toHaveBeenCalled();
   });
+
+  it('revokes earlier session jwts on a GET logout with a token', async () => {
+    const router = loadRouter({ multiProjectLogin: false });
+    const user = {
+      id: 5,
+      projectId: PROJECT_ID,
+      idpUser: { ...IDP_USER, accesstoken: 't' },
+      update: vi.fn().mockResolvedValue(undefined),
+    };
+
+    await request(createApp({ router, user }))
+      .get(`/project/${PROJECT_ID}/logout`)
+      .query({ ipdlogout: '1' })
+      .timeout(2000);
+
+    expect(user.update).toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledWith({
+      provider: 'openstad',
+      identifier: '42',
+      revokedAt: expect.any(Date),
+    });
+  });
 });

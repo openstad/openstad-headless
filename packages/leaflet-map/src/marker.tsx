@@ -1,3 +1,4 @@
+import { redirectTo } from '@openstad-headless/lib/sanitize-url';
 import type { Marker as LeafletMarkerType, LeafletMouseEvent } from 'leaflet';
 import React, { useEffect, useRef } from 'react';
 import { Marker as LeafletMarker } from 'react-leaflet';
@@ -67,7 +68,7 @@ export default function Marker({
 
     if (EventName === 'onClick' && href) {
       onEvent.push(() => {
-        document.location.href = href;
+        redirectTo(href);
       });
     }
 

@@ -76,7 +76,7 @@ export default function ArgumentsSorting(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       defaultSorting: props?.defaultSorting || 'createdAt_asc',
       sorting: props?.sorting || [],

@@ -30,7 +30,7 @@ export default function WidgetResourceFormConfirmation(
   const confirmation = (props as any)[category] || {};
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       confirmationUser:
         confirmation.confirmationUser === null

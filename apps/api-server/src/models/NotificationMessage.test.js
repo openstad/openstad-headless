@@ -44,6 +44,23 @@ describe('renderTemplate', () => {
     expect(rendered.body).toContain('Beste Test Gebruiker');
   });
 
+  it('does not expose the stored idpUser to the template', async () => {
+    const rendered = await renderTemplate(
+      {
+        subject:
+          'Token {{user.idpUser.accesstoken}} {{users[0].idpUser.accesstoken}}',
+        body: validTemplate.body,
+      },
+      {
+        user: { name: 'A', idpUser: { accesstoken: 'SECRET' } },
+        users: [{ name: 'B', idpUser: { accesstoken: 'SECRET' } }],
+      },
+      { engine: 'email', type: 'test', projectId: 1 }
+    );
+
+    expect(rendered.subject).not.toContain('SECRET');
+  });
+
   it('throws for the email engine when the body is not valid mjml', async () => {
     const brokenTemplate = {
       subject: 'Hallo',

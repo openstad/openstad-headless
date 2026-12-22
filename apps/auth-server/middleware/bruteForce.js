@@ -81,5 +81,6 @@ exports.userByEmail = [...exports.user, byIdentifier(50, 'email')];
 
 // Routes that send e-mail/SMS or take one-time tokens: strict ip|client limit
 // with an own instance per route group, never shared with exports.user.
-exports.urlLoginByEmail = [...byClient(5), byIdentifier(5, 'email')];
+exports.urlLoginByEmail = [...byClient(50), byIdentifier(5, 'email')];
+exports.urlAuthenticate = byClient(50);
 exports.phoneByNumber = [...byClient(5), byIdentifier(5, 'phoneNumber')];

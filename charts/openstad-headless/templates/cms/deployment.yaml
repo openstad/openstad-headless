@@ -155,6 +155,12 @@ spec:
               secretKeyRef:
                 key: cmsSecret
                 name: {{ template "openstad.s3.secret.fullname" . }}
+{{- /* Attachments are served through the image server, which reads the same bucket. */}}
+{{- if eq .Values.image.useS3 "true" }}
+
+          - name: APOS_S3_CDN_URL
+            value: https://{{ template "openstad.image.url" . }}
+{{- end }}
 {{- end }}
           - name: OTEL_SERVICE_NAME
             value: {{ .Values.cms.otelServiceName | quote }}

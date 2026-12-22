@@ -25,7 +25,7 @@ import * as z from 'zod';
 
 const formSchema = z.object({
   numberOfCodes: z.coerce
-    .number({ invalid_type_error: 'Vul een getal in' })
+    .number({ error: 'Vul een getal in' })
     .int('Vul een heel getal in')
     .positive('Vul een positief getal in')
     .min(1, 'Vul minimaal 1 in'),
@@ -37,7 +37,7 @@ export default function ProjectCodeCreate() {
   const { createUniqueCodes } = useUniqueCodes(project as string);
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {},
   });
 

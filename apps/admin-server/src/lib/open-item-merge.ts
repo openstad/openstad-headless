@@ -115,6 +115,25 @@ export function applySelectedMatrixEdit<M extends EditableMatrix>(
   };
 }
 
+export function keepPendingMatrixEntries<M extends EditableMatrix>(
+  matrix: M,
+  formMatrix: Partial<EditableMatrix> | undefined,
+  selectedType: 'rows' | 'columns' | undefined
+): M {
+  const withPending = (type: 'rows' | 'columns') => {
+    if (type === selectedType) return matrix[type];
+    const pending = (formMatrix?.[type] || [])
+      .slice(matrix[type].length)
+      .find((entry) => entry && entry.trigger === undefined);
+    return pending ? [...matrix[type], pending] : matrix[type];
+  };
+  return {
+    ...matrix,
+    rows: withPending('rows'),
+    columns: withPending('columns'),
+  };
+}
+
 export function fieldKeyError(
   items: Array<{ id?: string; fieldKey?: string }>,
   selectedId: string,

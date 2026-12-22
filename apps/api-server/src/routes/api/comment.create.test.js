@@ -77,6 +77,21 @@ describe('POST create comment serializes the response for the requester', () => 
     expect(res.body.can.edit).toBe(true);
   });
 
+  it('ignores a client-chosen id and timestamps', async () => {
+    await request(createApp(owner)).post(url).send({
+      description: 'Mijn nieuwe reactie',
+      sentiment: 'no sentiment',
+      id: 4294967295,
+      createdAt: '2001-01-01',
+      deletedAt: '2001-01-01',
+    });
+
+    expect(created).not.toBeNull();
+    expect(created.id).toBeUndefined();
+    expect(created.createdAt).toBeUndefined();
+    expect(created.deletedAt).toBeUndefined();
+  });
+
   it('omits the can flags for an unprivileged viewer (hardening intact)', () => {
     const json = createdComment().toJSON({ role: 'all' });
     expect(json.can.edit).toBeUndefined();

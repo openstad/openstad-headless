@@ -64,6 +64,7 @@ router
   .all(ctrl.withTwoFactorTarget)
   .all(auth.useReqUser)
   .all(ctrl.canManageTwoFactor)
+  .put(ctrl.requireFreshLoginForTwoFactorReset)
   .put(ctrl.resetTwoFactor);
 
 // anonymize user

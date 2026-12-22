@@ -74,7 +74,7 @@ export default function WidgetResourcesMapMap(
   const { onFieldChange } = useFieldDebounce(props.onFieldChanged);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       markerHref: props?.markerHref || '',
       mapCenterMode: props?.mapCenterMode || '',

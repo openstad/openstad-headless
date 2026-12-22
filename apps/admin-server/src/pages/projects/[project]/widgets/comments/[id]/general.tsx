@@ -74,7 +74,7 @@ export default function ArgumentsGeneral({
   };
 
   const form = useForm<finalSchemaInfer>({
-    resolver: zodResolver<any>(finalSchema),
+    resolver: zodResolver<any, any, any>(finalSchema),
     defaultValues: {
       resourceId: props?.resourceId || undefined,
       resourceIdRelativePath: props?.resourceId

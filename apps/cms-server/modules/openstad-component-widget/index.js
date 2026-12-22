@@ -1,3 +1,5 @@
+const { extractComponentUrl, isAllowedComponentUrl } = require('./lib');
+
 // const styleSchema = require('../../../config/styleSchema.js').default;
 
 module.exports = {
@@ -25,25 +27,39 @@ module.exports = {
       },
     },
   },
-  methods(self) {
+  extendMethods(self) {
     return {
-      // Extract the URL from the script tag in the sanitization process
-      // This allows a user to paste the entire script tag into the input field
-      // but also allows just the URL to be pasted.
-      sanitize(req, input, options) {
-        if (!input.componentUrl) {
-          return input;
+      // Accepts a bare url or a pasted script tag and only stores urls on
+      // the API origin (see lib.js).
+      async sanitize(_super, req, input, options, extra) {
+        const output = await _super(
+          req,
+          {
+            ...input,
+            componentUrl: extractComponentUrl(input && input.componentUrl),
+          },
+          options,
+          extra
+        );
+        if (
+          output.componentUrl &&
+          !isAllowedComponentUrl(output.componentUrl, process.env.API_URL)
+        ) {
+          throw self.apos.error('invalid', 'componentUrl');
         }
+        return output;
+      },
 
-        // Extract the URL from the script tag
-        const regex = /<script[^>]*\s+src=(["'])(.*?)\1[^>]*><\/script>/i;
-        const match = input.componentUrl.match(regex);
-
-        if (match) {
-          input.componentUrl = match[1];
+      // Also guard widgets stored before this check existed.
+      async load(_super, req, widgets) {
+        await _super(req, widgets);
+        for (const widget of widgets) {
+          if (
+            !isAllowedComponentUrl(widget.componentUrl, process.env.API_URL)
+          ) {
+            widget.componentUrl = '';
+          }
         }
-
-        return input;
       },
     };
   },

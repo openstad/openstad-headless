@@ -1,5 +1,5 @@
 const db = require('../../../db');
-const hat = require('hat');
+const randomToken = require('../../../utils/randomToken');
 const getClientIdFromRequest = require('../../../utils/getClientIdFromRequest');
 const stripUserSecrets = require('../../../utils/stripUserSecrets');
 
@@ -50,8 +50,7 @@ exports.delete = [
 
 exports.csrfSessionToken = [
   (req, res, next) => {
-    const rack = hat.rack();
-    const token = rack();
+    const token = randomToken();
 
     db.ExternalCsrfToken.create({
       token: token,

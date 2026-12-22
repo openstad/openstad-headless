@@ -74,7 +74,7 @@ module.exports = function (req, res, next) {
       'max-age=31536000 ; includeSubDomains'
     );
     res.header('X-Frame-Options', 'sameorigin');
-    res.header('X-XSS-Protection', '1');
+    res.header('X-XSS-Protection', '0');
     res.header('X-Content-Type-Options', 'nosniff');
     res.header('Referrer-Policy', 'origin');
     res.header('Expect-CT', 'max-age=86400, enforce');

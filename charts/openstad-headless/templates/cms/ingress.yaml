@@ -16,8 +16,8 @@ metadata:
     {{- if eq (include "openstad.ingress.type" .) "traefik" }}
     traefik.ingress.kubernetes.io/router.middlewares: {{ include "openstad.traefik.middlewares.cms" . }}
     {{- else }}
-    {{- with .Values.cms.ingress.annotations }}
-{{ toYaml . | indent 4 }}
+    {{- with include "openstad.nginx.annotationsWithCsp" (dict "root" . "annotations" .Values.cms.ingress.annotations) }}
+{{ . | indent 4 }}
     {{- end }}
     {{- end }}
 

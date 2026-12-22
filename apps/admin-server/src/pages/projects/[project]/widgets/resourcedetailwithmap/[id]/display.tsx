@@ -51,7 +51,7 @@ export default function WidgetResourceDetailDisplay(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       headingLevel: props?.headingLevel || 2,
       displayImage: undefinedToTrueOrProp(props?.displayImage),

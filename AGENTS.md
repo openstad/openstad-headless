@@ -105,6 +105,9 @@ See [CONVENTIONS.md](.ai/context/CONVENTIONS.md). Highlights:
   so always import from `@openstad-headless/data-store/src`.
 - **Widget preview**: the admin preview serves the package's `dist/` build — run `npm run build`
   in the package (or rely on the nodemon watcher) or the preview shows stale code.
+- **Admin save bar**: admin settings and widget pages save through one global save bar; never
+  save a setting directly on change. See
+  [ADMIN_SERVER_CONTEXT.md](.ai/context/ADMIN_SERVER_CONTEXT.md#saving-settings).
 - **Legacy code**: parts of the codebase were migrated from a non-React version; some code is
   verbose. Match local style, don't refactor unrelated code.
 - **docker-compose.override.yml** is gitignored and developer-local; never reference it in

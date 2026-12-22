@@ -4,6 +4,7 @@ import {
   applySelectedMatrixEdit,
   applySelectedOptionEdit,
   fieldKeyError,
+  keepPendingMatrixEntries,
   mergeChoiceGuideWeights,
   mergeSelectedItem,
   openItemChanged,
@@ -212,6 +213,55 @@ describe('applySelectedMatrixEdit', () => {
 
   it('leaves the matrix alone without a selected entry', () => {
     expect(applySelectedMatrixEdit(matrix, null, {})).toBe(matrix);
+  });
+});
+
+describe('keepPendingMatrixEntries', () => {
+  const matrix = {
+    rows: [
+      { id: 'r1', trigger: '0', text: 'Rij A' },
+      { id: 'r2', trigger: '1', text: 'Rij B' },
+    ],
+    columns: [{ id: 'c1', trigger: '0', text: 'Kolom 1' }],
+  };
+
+  const withRow = {
+    ...matrix,
+    rows: [...matrix.rows, { id: 'r3', trigger: '2', text: 'Rij C' }],
+  };
+
+  it('keeps a typed column when a row is added', () => {
+    const result = keepPendingMatrixEntries(
+      withRow,
+      {
+        rows: [...matrix.rows, { text: 'Rij C' }],
+        columns: [...matrix.columns, { text: 'Kolom 2' }],
+      },
+      undefined
+    );
+
+    expect(result.rows).toBe(withRow.rows);
+    expect(result.columns).toEqual([...matrix.columns, { text: 'Kolom 2' }]);
+  });
+
+  it('drops the typed text of the list it was just added to', () => {
+    const result = keepPendingMatrixEntries(
+      withRow,
+      { rows: [...matrix.rows, { text: 'Rij C' }], columns: matrix.columns },
+      undefined
+    );
+
+    expect(result.rows).toBe(withRow.rows);
+  });
+
+  it('drops the typed text of the list with a selected entry', () => {
+    const result = keepPendingMatrixEntries(
+      matrix,
+      { rows: matrix.rows, columns: [...matrix.columns, { text: 'Kolom 2' }] },
+      'columns'
+    );
+
+    expect(result.columns).toBe(matrix.columns);
   });
 });
 

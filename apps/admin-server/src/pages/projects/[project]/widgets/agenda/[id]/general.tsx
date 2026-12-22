@@ -31,7 +31,7 @@ export default function WidgetAgendaGeneral(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       title: props?.title || '',
       useActiveDates: props?.useActiveDates || false,

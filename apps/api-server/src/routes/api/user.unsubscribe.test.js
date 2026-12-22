@@ -1,5 +1,4 @@
 import express from 'express';
-import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +14,10 @@ process.env.SUPPRESS_NO_CONFIG_WARNING = '1';
 const require = createRequire(import.meta.url);
 const db = require('../../db');
 const userRouter = require('./user');
+const {
+  computeUnsubscribeHash,
+  computeLegacyUnsubscribeHash,
+} = require('../../services/userUnsubscribe');
 
 const USER_ID = 42;
 const PROJECT_ID = 1;
@@ -30,11 +33,9 @@ db.User.findOne = async () => ({
   },
 });
 
-const hashWith = (salt) =>
-  crypto
-    .createHash('md5')
-    .update(`${salt}.${USER_ID}.${PROJECT_ID}`)
-    .digest('hex');
+const hashWith = (salt) => computeUnsubscribeHash(USER_ID, PROJECT_ID, salt);
+const legacyHashWith = (salt) =>
+  computeLegacyUnsubscribeHash(USER_ID, PROJECT_ID, salt);
 
 function createApp() {
   const app = express();
@@ -94,5 +95,26 @@ describe('unsubscribe link', () => {
     );
 
     expect(saved).toBe(true);
+  });
+
+  it('still accepts a link that was sent before', async () => {
+    process.env.USER_ID_SALT = 'echte-salt';
+
+    await request(createApp()).get(
+      `/user/unsubscribe/${USER_ID}/${legacyHashWith('echte-salt')}`
+    );
+
+    expect(saved).toBe(true);
+  });
+
+  it('refuses an old link made with another salt', async () => {
+    process.env.USER_ID_SALT = 'echte-salt';
+
+    const res = await request(createApp()).get(
+      `/user/unsubscribe/${USER_ID}/${legacyHashWith('verkeerde-salt')}`
+    );
+
+    expect(saved).toBe(false);
+    expect(res.body.error).toMatch(/invalid unsubscribe link/i);
   });
 });

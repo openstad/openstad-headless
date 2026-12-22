@@ -119,7 +119,7 @@ export default function WidgetResourceDetailLinks(
   const contact = props.contactBlock || {};
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       relatedResources: {
         display: related.display || false,

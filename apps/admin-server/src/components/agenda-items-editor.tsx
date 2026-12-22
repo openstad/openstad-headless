@@ -205,7 +205,7 @@ export function AgendaItemsEditor({
   const [settingLinks, setSettingLinks] = useState<boolean>(false);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 
@@ -381,6 +381,13 @@ export function AgendaItemsEditor({
     setSelectedItemId(null);
   }
 
+  function startNewItem() {
+    if (!releaseOpenItem()) return;
+    resetForm();
+    setSettingLinks(false);
+    setLink(null);
+  }
+
   function handleSaveLinks() {
     const editedLinks = applySelectedOptionEdit(
       links,
@@ -461,6 +468,14 @@ export function AgendaItemsEditor({
                       ))
                   : 'Geen items'}
               </div>
+              {selectedItem && (
+                <Button
+                  className="w-full mt-4"
+                  type="button"
+                  onClick={startNewItem}>
+                  Nieuw item
+                </Button>
+              )}
             </div>
           </div>
 
@@ -828,23 +843,12 @@ export function AgendaItemsEditor({
               </div>
               <div className="flex gap-2">
                 {selectedItem && (
-                  <>
-                    <Button
-                      className="w-fit mt-4 bg-secondary text-black hover:text-white"
-                      type="button"
-                      onClick={() => resetForm()}>
-                      Annuleer
-                    </Button>
-                    <Button
-                      className="w-fit mt-4"
-                      type="button"
-                      onClick={() => {
-                        if (!releaseOpenItem()) return;
-                        resetForm();
-                      }}>
-                      Nieuw item
-                    </Button>
-                  </>
+                  <Button
+                    className="w-fit mt-4 bg-secondary text-black hover:text-white"
+                    type="button"
+                    onClick={() => resetForm()}>
+                    Annuleer
+                  </Button>
                 )}
                 {!selectedItem && (
                   <Button

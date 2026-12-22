@@ -49,7 +49,7 @@ export default function WidgetResourcesMapButton(
   const { onFieldChange } = useFieldDebounce(props.onFieldChanged);
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       countButton: props?.countButton || { show: false },
       ctaButton: props?.ctaButton || { show: false },

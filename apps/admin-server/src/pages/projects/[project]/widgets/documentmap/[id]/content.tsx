@@ -73,7 +73,7 @@ export default function DocumentContent(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       headingLevel: props?.headingLevel || 2,
       addCommentText: props?.addCommentText || 'Voeg een opmerking toe',

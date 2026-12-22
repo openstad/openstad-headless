@@ -214,7 +214,7 @@ export default function ProjectSettingsDataScope() {
   );
 
   const form = useForm<FormValues>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: defaults(),
   });
 

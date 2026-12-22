@@ -41,7 +41,7 @@ export default function WidgetEnqueteDisplay(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displayTitle: props?.displayTitle || false,
       displayDescription: props?.displayDescription ?? false,

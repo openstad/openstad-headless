@@ -1,3 +1,4 @@
+import { throwApiError } from '@/lib/api-error';
 import { validateProjectNumber } from '@/lib/validateProjectNumber';
 import { useMemo } from 'react';
 import useSWR from 'swr';
@@ -115,7 +116,7 @@ export default function useResources(
       resourcesListSwr.mutate(updatedList);
       return data;
     } else {
-      throw new Error('De inzending kon niet worden opgeslagen.');
+      await throwApiError(res, 'De inzending kon niet worden opgeslagen.');
     }
   }
 

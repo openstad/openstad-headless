@@ -83,7 +83,7 @@ export default function CounterDisplay(
   }>;
 
   const form = useForm<Formdata>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       counterType: props?.counterType || 'resource',
       label: props?.label || 'Hoeveelheid',

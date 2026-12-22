@@ -23,7 +23,11 @@ metadata:
 rules:
   - apiGroups: ['']
     resources: ['secrets']
-    verbs: ["create", "update", "patch", "delete", "get", "list", "watch"]
+    resourceNames: ['openstad-auth-certificates']
+    verbs: ["get"]
+  - apiGroups: ['']
+    resources: ['secrets']
+    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -61,37 +65,24 @@ spec:
       name: "{{ .Release.Name }}-batch"
     spec:
       serviceAccountName: openstad-secrets-sa
-      volumes:
-        - name: keys-volume
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
       containers:
-        - image: bitnamilegacy/kubectl
+        - name: create-auth-certificates
+          image: {{ .Values.auth.deploymentContainer.image }}
           imagePullPolicy: IfNotPresent
-          name: kubectl-init-auth-certificates-container
+          workingDir: /opt/openstad-headless
+          command: ["node", "apps/auth-server/scripts/create-auth-certificates.js"]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
-            runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
             readOnlyRootFilesystem: true
-          volumeMounts:
-            - mountPath: /home/keys
-              name: keys-volume
-              readOnly: false
-          command: ["/bin/sh", "-c"]
-          args:
-            - echo "Generating certificates";
-              cd /home/keys;
-              openssl genrsa -out ./privatekey.pem 2048;
-              openssl req -new -key ./privatekey.pem -out ./certrequest.csr -subj "/C=NL/ST=All/L=Amsterdam/O=openstad/CN=www.{{ .Values.host.base}}";
-              openssl x509 -req -in ./certrequest.csr -signkey ./privatekey.pem -days 3650 -out ./certificate.pem;
-              ls -ltra;
-              echo "Creating keys in namespace {{ .Release.Namespace }}";
-              kubectl -n "{{ .Release.Namespace }}" delete secret openstad-auth-certificates;
-              kubectl -n "{{ .Release.Namespace }}" create secret generic openstad-auth-certificates --from-file ./privatekey.pem --from-file ./certrequest.csr --from-file ./certificate.pem;
-              echo "Secrets are stored";
       restartPolicy: Never
 {{- end }}
 # For ArgoCD we can't use helm hooks, so we must use sync-waves
@@ -114,7 +105,11 @@ metadata:
 rules:
   - apiGroups: ['']
     resources: ['secrets']
-    verbs: ["create", "update", "patch", "delete", "get", "list", "watch"]
+    resourceNames: ['openstad-auth-certificates']
+    verbs: ["get"]
+  - apiGroups: ['']
+    resources: ['secrets']
+    verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -145,39 +140,23 @@ spec:
       name: "{{ .Release.Name }}-batch"
     spec:
       serviceAccountName: openstad-secrets-sa
-      volumes:
-        - name: keys-volume
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
       containers:
-        - image: bitnamilegacy/kubectl
+        - name: create-auth-certificates
+          image: {{ .Values.auth.deploymentContainer.image }}
           imagePullPolicy: IfNotPresent
-          name: kubectl-init-auth-certificates-container
+          workingDir: /opt/openstad-headless
+          command: ["node", "apps/auth-server/scripts/create-auth-certificates.js"]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop:
                 - ALL
-            runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
-          volumeMounts:
-            - mountPath: /home/keys
-              name: keys-volume
-              readOnly: false
-          command: ["/bin/sh", "-c"]
-          args:
-            - if kubectl -n "{{ .Release.Namespace }}" get secret openstad-auth-certificates; then
-                echo "Secret already exists, skipping.";
-                exit 0;
-              fi;
-              echo "Generating certificates";
-              cd /home/keys;
-              openssl genrsa -out ./privatekey.pem 2048;
-              openssl req -new -key ./privatekey.pem -out ./certrequest.csr -subj "/C=NL/ST=All/L=Amsterdam/O=openstad/CN=www.{{ .Values.host.base}}";
-              openssl x509 -req -in ./certrequest.csr -signkey ./privatekey.pem -days 3650 -out ./certificate.pem;
-              ls -ltra;
-              echo "Creating keys in namespace {{ .Release.Namespace }}";
-              kubectl -n "{{ .Release.Namespace }}" delete secret openstad-auth-certificates;
-              kubectl -n "{{ .Release.Namespace }}" create secret generic openstad-auth-certificates --from-file ./privatekey.pem --from-file ./certrequest.csr --from-file ./certificate.pem;
-              echo "Secrets are stored";
+            readOnlyRootFilesystem: true
       restartPolicy: Never
 {{- end }}

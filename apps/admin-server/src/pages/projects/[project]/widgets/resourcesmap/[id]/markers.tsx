@@ -58,7 +58,7 @@ export default function WidgetResourcesMapMarkers(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       markerSets: props?.markerSets || [],
       markerInteractionType: props?.markerInteractionType || 'default',

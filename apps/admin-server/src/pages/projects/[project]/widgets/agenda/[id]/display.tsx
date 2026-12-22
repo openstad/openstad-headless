@@ -51,7 +51,7 @@ export default function WidgetAgendaDisplay(
   }
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       displayTitle: props?.displayTitle || false,
       displayToggle: props?.displayToggle || false,

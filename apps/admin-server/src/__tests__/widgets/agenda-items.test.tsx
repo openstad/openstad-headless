@@ -36,6 +36,19 @@ describe('WidgetAgendaItems', () => {
     });
   }
 
+  function click(element: Element | undefined | null) {
+    expect(element).toBeTruthy();
+    act(() => {
+      (element as HTMLElement).click();
+    });
+  }
+
+  function findByText(selector: string, text: string) {
+    return Array.from(container!.querySelectorAll(selector)).find(
+      (element) => element.textContent?.trim() === text
+    );
+  }
+
   const savedItem = {
     trigger: '1',
     title: 'Bijeenkomst',
@@ -65,5 +78,36 @@ describe('WidgetAgendaItems', () => {
     });
 
     expect(container!.textContent).toContain('Bijeenkomst');
+  });
+
+  it('starts a new item without the selected link', () => {
+    render({
+      items: [
+        {
+          ...savedItem,
+          links: [
+            {
+              trigger: '0',
+              title: 'Verslag',
+              url: 'https://example.com',
+              openInNewWindow: false,
+            },
+          ],
+        },
+      ],
+      onFieldChanged: vi.fn(),
+      updateConfig: vi.fn(),
+    });
+
+    click(findByText('span', 'Bijeenkomst'));
+    click(findByText('button', 'Pas website links (1) aan'));
+    click(findByText('span', 'Verslag'));
+    expect(findByText('button', 'Nieuwe link')).toBeTruthy();
+
+    click(findByText('button', 'Nieuw item'));
+    click(findByText('button', 'Pas website links (0) aan'));
+
+    expect(findByText('button', 'Voeg link toe aan lijst')).toBeTruthy();
+    expect(findByText('button', 'Nieuwe link')).toBeUndefined();
   });
 });

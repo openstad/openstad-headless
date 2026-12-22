@@ -400,7 +400,7 @@ describe('PUT /:id — update resource guards', () => {
 // ----------------------------------------------------------------------------------------------------
 
 describe('DELETE /:id — delete resource', () => {
-  it('returns 500 when resource.can("delete") returns false', async () => {
+  it('returns 403 when resource.can("delete") returns false', async () => {
     const resource = makeResource({ can: vi.fn().mockReturnValue(false) });
 
     db.Resource.can = vi.fn().mockReturnValue(true);
@@ -411,7 +411,7 @@ describe('DELETE /:id — delete resource', () => {
     const app = createApp({ project: makeProject(), user: makeUser() });
     const res = await request(app).delete('/1/42');
 
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(403);
     expect(res.body.error).toMatch(/cannot delete/i);
   });
 

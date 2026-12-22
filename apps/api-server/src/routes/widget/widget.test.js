@@ -91,9 +91,25 @@ describe('getWidgetJavascriptOutput string embedding', () => {
     const componentId = "osc-component-x'+(1+1)+'-2";
     const output = render('{}', componentId);
 
-    expect(evalLine(output, 'randomComponentId')).toMatch(
-      new RegExp(`^${componentId.replace(/[()+]/g, '\\$&')}-\\d+$`)
+    const value = evalLine(output, 'randomComponentId');
+    expect(value.startsWith(`${componentId}-`)).toBe(true);
+    expect(value.slice(componentId.length + 1)).toMatch(/^\d+$/);
+  });
+});
+
+describe('getWidgetJavascriptOutput mount node', () => {
+  it('never writes the component id into an HTML string', () => {
+    const output = getWidgetJavascriptOutput(
+      widgetSettings,
+      'plainwidget',
+      'osc-component-1"><img src=x onerror=alert(1)>-2',
+      '{}',
+      null,
+      true
     );
+
+    expect(output).not.toContain('insertAdjacentHTML');
+    expect(output).toContain('mountNode.id = randomComponentId');
   });
 });
 

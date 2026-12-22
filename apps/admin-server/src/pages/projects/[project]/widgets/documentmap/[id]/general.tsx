@@ -53,7 +53,7 @@ type FormData = z.infer<typeof formSchema>;
 
 const zoomNumber = z
   .union([z.literal(''), z.coerce.number()], {
-    errorMap: () => ({ message: 'Vul een getal in.' }),
+    error: 'Vul een getal in.',
   })
   .optional();
 const draftSchema = z

@@ -41,7 +41,7 @@ export default function WidgetEnqueteConfirmation(
   const confirmation = (props as any).confirmation || {};
 
   const form = useForm<FormData>({
-    resolver: zodResolver<any>(formSchema),
+    resolver: zodResolver<any, any, any>(formSchema),
     defaultValues: {
       confirmationUser:
         confirmation.confirmationUser === null

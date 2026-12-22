@@ -14,6 +14,13 @@ const nunjucks = require('nunjucks');
 const DENIED_KEYS = new Set(['constructor', '__proto__', 'prototype']);
 const DENIED_GLOBALS = ['range', 'cycler', 'joiner'];
 
+// Rendering is synchronous, so a template must not be able to loop for ever.
+// Every loop start spends its iterable's length from a per-render budget.
+const MAX_LOOP_ITERATIONS = 50000;
+// Longest string a filter may take as argument or return, and the longest output.
+const MAX_STRING_LENGTH = 1000000;
+let loopBudget = 0;
+
 let guardDepth = 0;
 const runtime = nunjucks.runtime;
 const original = {
@@ -56,6 +63,20 @@ runtime.contextOrFrameLookup = function guardedContextOrFrameLookup(
 runtime.fromIterator = function guardedFromIterator(arr) {
   const value = original.fromIterator(arr);
   if (guardDepth === 0) return value;
+  const size =
+    typeof value === 'string'
+      ? value.length
+      : Array.isArray(value)
+        ? value.length
+        : value && typeof value === 'object'
+          ? Object.keys(value).length
+          : 0;
+  loopBudget -= size;
+  if (loopBudget < 0) {
+    throw new Error(
+      'Template render limit exceeded (too many loop iterations)'
+    );
+  }
   if (Array.isArray(value)) return value.map(safeValue);
   if (value && typeof value === 'object') {
     const copy = {};
@@ -69,6 +90,7 @@ runtime.fromIterator = function guardedFromIterator(arr) {
 
 function guarded(fn) {
   return function () {
+    if (guardDepth === 0) loopBudget = MAX_LOOP_ITERATIONS;
     guardDepth++;
     try {
       return fn.apply(this, arguments);
@@ -87,8 +109,34 @@ function guarded(fn) {
 function createTemplateEnv({ loaders = [] } = {}) {
   const env = new nunjucks.Environment(loaders);
   for (const name of DENIED_GLOBALS) delete env.globals[name];
-  env.render = guarded(env.render);
-  env.renderString = guarded(env.renderString);
+  // Filters such as center, indent, replace and join can amplify their input
+  for (const [name, filter] of Object.entries(env.filters)) {
+    env.filters[name] = function (...args) {
+      for (const arg of args) {
+        if (
+          (typeof arg === 'number' && arg > MAX_STRING_LENGTH) ||
+          (typeof arg === 'string' && arg.length > MAX_STRING_LENGTH)
+        ) {
+          throw new Error(`Template filter '${name}' input too large`);
+        }
+      }
+      const result = filter.apply(this, args);
+      if (typeof result === 'string' && result.length > MAX_STRING_LENGTH) {
+        throw new Error(`Template filter '${name}' output too large`);
+      }
+      return result;
+    };
+  }
+  const limitOutput = (fn) =>
+    function () {
+      const out = fn.apply(this, arguments);
+      if (typeof out === 'string' && out.length > MAX_STRING_LENGTH) {
+        throw new Error('Template output too large');
+      }
+      return out;
+    };
+  env.render = guarded(limitOutput(env.render));
+  env.renderString = guarded(limitOutput(env.renderString));
   return env;
 }
 

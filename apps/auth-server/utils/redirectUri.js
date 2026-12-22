@@ -101,6 +101,11 @@ function validateRedirectUri(value, client, fieldName = 'redirect_uri') {
     throw invalid('exceeds maximum length', fieldName);
   }
 
+  // WHATWG URL treats a backslash as a slash, legacy url.parse does not; never accept it
+  if (value.includes('\\')) {
+    throw invalid('must not contain backslashes', fieldName);
+  }
+
   let url;
   try {
     url = new URL(value);
@@ -122,6 +127,10 @@ function validateRedirectUri(value, client, fieldName = 'redirect_uri') {
   }
   if (url.hash) {
     throw invalid('must not contain a fragment', fieldName);
+  }
+  // A path starting with // reads as another host when a frontend redirects to it
+  if (url.pathname.startsWith('//')) {
+    throw invalid('path must not start with //', fieldName);
   }
 
   const allowedDomains = prefillAllowedDomains(
@@ -146,7 +155,20 @@ function safeRedirectUri(value, client, fieldName = 'redirect_uri') {
   }
 }
 
+/**
+ * Percent-encode the value after the last `returnTo=` (supports returnTo URLs with
+ * `?` and `&`). Only that suffix is replaced, never an earlier occurrence.
+ */
+function encodeReturnTo(uri) {
+  const marker = uri.lastIndexOf('returnTo=');
+  if (marker === -1) return uri;
+  const start = marker + 9;
+  const returnTo = uri.slice(start);
+  return returnTo ? uri.slice(0, start) + encodeURIComponent(returnTo) : uri;
+}
+
 module.exports = {
+  encodeReturnTo,
   parseHost,
   getParentDomains,
   addWithParents,
