@@ -10,6 +10,7 @@ const isRedirectAllowed = require('../../services/isRedirectAllowed');
 const prefillAllowedDomains = require('../../services/prefillAllowedDomains');
 const sessionDuration = require('../../util/session-duration');
 const loginCodeService = require('../../services/login-code');
+const { buildLoginRedirectUrl } = require('../openstad/return-to');
 
 let router = express.Router({ mergeParams: true });
 
@@ -349,11 +350,7 @@ router
     } catch (err) {
       return next(err);
     }
-    redirectUrl = redirectUrl.split('[[jwt]]').join(code);
-    if (expireOnClose) {
-      redirectUrl +=
-        (redirectUrl.includes('?') ? '&' : '?') + 'expireOnClose=1';
-    }
+    redirectUrl = buildLoginRedirectUrl(redirectUrl, { code, expireOnClose });
 
     // Revalidate redirectUrl after modification
     if (isSafeRedirectUrl(redirectUrl, allowedDomains)) {

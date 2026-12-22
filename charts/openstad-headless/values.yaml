@@ -87,9 +87,10 @@ trustProxy: ""
 # reportOnly: true sends Content-Security-Policy-Report-Only, so violations show in the browser
 # console without blocking anything. Tune the policy, then set reportOnly: false to enforce it.
 # Set enabled: false to leave the header out.
-# The policy follows the example on the admin's project settings page ("Beveiligingsheaders") and
-# is rendered with tpl, so it can use the chart's urls. Add a project's custom CSS host to
-# style-src, and map tile servers other than PDOK (OpenStreetMap, CARTO, data.amsterdam.nl) to img-src.
+# policy is used on the cms and per-project ingresses and is rendered with tpl, so it can use the
+# chart's urls. It allows inline styles (the Apostrophe layout widget and the Trix editor add
+# <style> elements), every map tile server the map widgets offer, and YouTube (the enquete video
+# question loads the iframe API) and Vimeo embeds. Add a project's custom CSS host to style-src.
 # adminPolicy is used on the admin-server instead. It allows inline styles (React and Radix set
 # style attributes), blob: scripts for the widget preview and every map tile server the admin offers.
 contentSecurityPolicy:
@@ -97,13 +98,17 @@ contentSecurityPolicy:
   reportOnly: true
   policy: >-
     default-src 'self';
-    script-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
-    style-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
-    style-src-elem 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
-    img-src 'self' https://{{ include "openstad.image.url" . }} https://service.pdok.nl data:;
+    script-src 'self' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl https://www.youtube.com;
+    style-src 'self' 'unsafe-inline' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    style-src-elem 'self' 'unsafe-inline' https://{{ include "openstad.api.url" . }} https://openstad-cdn.nl;
+    img-src 'self' https://{{ include "openstad.image.url" . }} https://service.pdok.nl https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com https://*.data.amsterdam.nl data:;
+    frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com;
     form-action 'self' https://{{ include "openstad.api.url" . }};
     font-src https://openstad-cdn.nl 'self' data:;
     connect-src https://{{ include "openstad.api.url" . }} 'self';
+    frame-ancestors 'self';
+    object-src 'none';
+    base-uri 'self';
   adminPolicy: >-
     default-src 'self';
     script-src 'self' blob: https://{{ include "openstad.api.url" . }};
