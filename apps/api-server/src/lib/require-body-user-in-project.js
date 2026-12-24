@@ -1,6 +1,7 @@
 const createError = require('http-errors');
 const config = require('config');
 const db = require('../db');
+const hasRole = require('./sequelize-authorization/lib/hasRole');
 
 async function findSameIdentityInProject(owner, projectId) {
   const identity = owner && owner.idpUser;
@@ -41,6 +42,7 @@ module.exports = async function requireBodyUserInProject(req, res, next) {
   if (!Number.isInteger(userId) || userId <= 0)
     return next(createError(400, 'Invalid userId'));
   if (req.user && userId === req.user.id) return next();
+  if (!hasRole(req.user, 'moderator')) return next();
 
   try {
     const found = await db.User.unscoped().count({

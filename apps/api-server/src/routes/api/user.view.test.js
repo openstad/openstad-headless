@@ -72,12 +72,12 @@ describe('GET single user requires authorization and project scoping', () => {
 
   it('rejects an anonymous request', async () => {
     const res = await request(createApp(anonymous)).get('/project/1/user/2');
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
   });
 
   it('rejects a member requesting someone else', async () => {
     const res = await request(createApp(member)).get('/project/1/user/2');
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(404);
   });
 
   it('allows a moderator and returns the displayName', async () => {

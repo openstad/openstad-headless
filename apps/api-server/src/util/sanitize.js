@@ -98,16 +98,7 @@ var allSafeTags = {
     'tr',
   ],
   allowedAttributes: {
-    '*': [
-      'align',
-      'alt',
-      'bgcolor',
-      'center',
-      'class',
-      'data-*',
-      'name',
-      'title',
-    ],
+    '*': ['align', 'alt', 'bgcolor', 'center', 'class', 'name', 'title'],
     a: ['href', 'name', 'rel', 'target'],
     img: ['height', 'src', 'width'],
   },
@@ -130,7 +121,7 @@ var rawInputTags = {
   allowedTags: [...allSafeTags.allowedTags, 'iframe'],
   allowedAttributes: {
     ...allSafeTags.allowedAttributes,
-    '*': [...allSafeTags.allowedAttributes['*'], 'id', 'style'],
+    '*': [...allSafeTags.allowedAttributes['*'], 'data-*', 'id', 'style'],
     iframe: [
       'allow',
       'allowfullscreen',
