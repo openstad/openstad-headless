@@ -43,4 +43,18 @@ describe('Resource description validation', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^Beschrijving moet tussen/);
   });
+
+  it('stores the description without data attributes', () => {
+    const resource = db.Resource.build({
+      projectId: 1,
+      title: 'Titel van de inzending',
+      description:
+        '<p data-trix-attachment=\'{"contentType":"text/html","content":"<img src=x onerror=alert(1)>"}\'>Een beschrijving die lang genoeg is</p>',
+    });
+
+    expect(resource.description).not.toContain('data-');
+    expect(resource.description).toContain(
+      'Een beschrijving die lang genoeg is'
+    );
+  });
 });
