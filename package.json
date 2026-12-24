@@ -100,7 +100,7 @@
       "fast-xml-parser": "$fast-xml-parser"
     },
     "apostrophe": {
-      "nodemailer": "10.6.9",
+      "nodemailer": "10.6.11",
       "oembetter": {
         "fast-xml-parser": "$fast-xml-parser"
       },
@@ -150,7 +150,7 @@
     "lodash": "4.18.1",
     "postcss": "8.5.26",
     "uuid": "$uuid",
-    "nodemailer": "10.6.9",
+    "nodemailer": "10.6.11",
     "@tootallnate/once": "3.0.1",
     "ajv@>=7.0.0-alpha.0 <8.18.0": "8.18.0",
     "@opentelemetry/core@<2.12.2": "2.12.2",
