@@ -549,10 +549,8 @@ function withTwoFactorTarget(req, res, next) {
   const where = { id: parseInt(req.params.userId) };
   if (req.params.projectId) where.projectId = req.params.projectId;
 
-  return db.User.scope(...req.scope)
-    .findOne({ where })
+  return findVisibleUser(req, where)
     .then((found) => {
-      if (!found) throw createError(404, 'User not found');
       req.results = found;
       next();
       return null;
@@ -637,13 +635,11 @@ function loadTargetUser(req, res, next) {
   // this user
   req.userId = parseInt(req.params.userId);
   if (!req.userId) return next(new createError(404, 'User not found'));
-  return db.User.scope(...req.scope)
-    .findOne({
-      where: { id: req.userId, projectId: req.params.projectId },
-      //where: { id: userId }
-    })
+  return findVisibleUser(req, {
+    id: req.userId,
+    projectId: req.params.projectId,
+  })
     .then((found) => {
-      if (!found) throw new createError(404, 'User not found');
       req.targetUser = found;
       req.externalUserId = found.idpUser.identifier;
       req.externalUserProvider = found.idpUser.provider;
@@ -864,24 +860,7 @@ function attachUserToAnonymizeResults(req, res, next) {
 // Single user: view / update / delete  (/:userId)
 // ----------------------------------------------------------------------------
 
-function loadUser(req, res, next) {
-  const userId = parseInt(req.params.userId, 10);
-  if (!userId) return next(createError(400, 'Invalid user id'));
-  const where = { id: userId };
-  if (req.params.projectId) where.projectId = req.params.projectId;
-  db.User.scope(...req.scope)
-    .findOne({ where })
-    .then((found) => {
-      if (!found) throw new createError(404, 'User not found');
-      req.results = found;
-      next();
-    })
-    .catch(next);
-}
-
-function requireModeratorOrOwner(req, res, next) {
-  const user = req.user;
-  const target = req.results;
+function isModeratorOrOwner(user, target) {
   const isPrivileged = hasRole(user, 'moderator');
   const isOwner =
     (user && user.id && target && user.id === target.id) ||
@@ -891,10 +870,30 @@ function requireModeratorOrOwner(req, res, next) {
       target.idpUser &&
       user.idpUser.identifier &&
       user.idpUser.identifier === target.idpUser.identifier);
-  if (!isPrivileged && !isOwner) {
-    return next(createError(403, 'You cannot view this User'));
-  }
-  return next();
+  return !!(isPrivileged || isOwner);
+}
+
+function findVisibleUser(req, where) {
+  return db.User.scope(...req.scope)
+    .findOne({ where })
+    .then((found) => {
+      if (!found || !isModeratorOrOwner(req.user, found))
+        throw createError(404, 'User not found');
+      return found;
+    });
+}
+
+function loadUser(req, res, next) {
+  const userId = parseInt(req.params.userId, 10);
+  if (!userId) return next(createError(400, 'Invalid user id'));
+  const where = { id: userId };
+  if (req.params.projectId) where.projectId = req.params.projectId;
+  findVisibleUser(req, where)
+    .then((found) => {
+      req.results = found;
+      next();
+    })
+    .catch(next);
 }
 
 function checkUserUpdatable(req, res, next) {
@@ -1147,7 +1146,6 @@ module.exports = {
   attachUserToAnonymizeResults,
   // single user
   loadUser,
-  requireModeratorOrOwner,
   checkUserUpdatable,
   guardIdentityChanges,
   updateUser,

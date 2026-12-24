@@ -10,6 +10,10 @@ const overlay =
 const youtubeEmbed =
   '<iframe src="https://www.youtube.com/embed/zB8YffmXkmQ" title="Video"></iframe>';
 
+const dataAttributes =
+  '<figure data-trix-attachment=\'{"contentType":"text/html","content":"<img src=x onerror=alert(1)>"}\' data-trix-content-type="text/html"></figure>' +
+  '<p data-bs-toggle="popover" data-bs-content="<img src=x onerror=alert(1)>">tekst</p>';
+
 describe('sanitize for submitted content', () => {
   for (const name of ['content', 'safeTags']) {
     it(`${name} removes style and id but keeps the markup`, () => {
@@ -24,6 +28,13 @@ describe('sanitize for submitted content', () => {
     it(`${name} removes iframes`, () => {
       expect(sanitize[name](youtubeEmbed)).not.toContain('<iframe');
     });
+
+    it(`${name} removes data attributes`, () => {
+      const result = sanitize[name](dataAttributes);
+
+      expect(result).not.toContain('data-');
+      expect(result).toContain('<p>tekst</p>');
+    });
   }
 });
 
@@ -33,6 +44,12 @@ describe('sanitize for raw widget code', () => {
 
     expect(result).toContain('id="x"');
     expect(result).toContain('style="position:fixed;inset:0"');
+  });
+
+  it('keeps data attributes', () => {
+    expect(sanitize.rawInput('<div data-x="1">b</div>')).toContain(
+      'data-x="1"'
+    );
   });
 
   it('still removes scripts and event handlers', () => {

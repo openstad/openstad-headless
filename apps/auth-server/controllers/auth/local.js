@@ -1,13 +1,11 @@
 /**
  * Controller responsible for handling the logic for Local login
- * (standard login with password & register)
+ * (standard login with password)
  */
 
 'use strict';
 
 const passport = require('passport');
-const bcrypt = require('bcrypt');
-const saltRounds = 10;
 const login = require('connect-ensure-login');
 const db = require('../../db');
 const authLocalConfig = require('../../config/auth').get('Local');
@@ -74,47 +72,6 @@ exports.login = (req, res) => {
       configAuthType.forgotPasswordText || authLocalConfig.forgotPasswordText
     ),
   });
-};
-
-/**
- * Render the register.html
- * @param   {Object} req - The request
- * @param   {Object} res - The response
- * @returns {undefined}
- */
-exports.register = (req, res) => {
-  res.render('auth/local/register', {
-    clientId: sanitize.plainText(req.client.clientId),
-  });
-};
-
-exports.postRegister = (req, res, next) => {
-  const errors = [];
-  const { name, email } = req.body;
-  let { password } = req.body;
-
-  if (errors.length === 0) {
-    password = bcrypt.hashSync(password, saltRounds);
-
-    db.User()
-      .create({ name, email, password })
-      .then((user) => {
-        logAuthEvent(req, 'register', {
-          userId: user.id,
-          userName: name || email,
-          data: { method: 'local', email },
-        });
-        res.redirect(
-          authLocalConfig.loginUrl + '?clientId=' + req.client.clientId
-        );
-      })
-      .catch((err) => {
-        next(err);
-      });
-  } else {
-    req.flash('error', { errors });
-    res.redirect('/register');
-  }
 };
 
 /**

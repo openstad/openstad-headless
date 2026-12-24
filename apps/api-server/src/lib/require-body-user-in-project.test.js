@@ -20,7 +20,7 @@ db.User.unscoped = () => ({ count, findOne });
 
 const run = async (
   body,
-  { user = { id: 10 }, results, projectId = '1' } = {}
+  { user = { id: 10, role: 'admin' }, results, projectId = '1' } = {}
 ) => {
   const next = vi.fn();
   await requireBodyUserInProject(
@@ -140,5 +140,27 @@ describe('requireBodyUserInProject', () => {
       'Gebruiker met ID 20 hoort niet bij dit project.'
     );
     expect(findOne).not.toHaveBeenCalled();
+  });
+
+  for (const [label, user] of [
+    ['an anonymous caller', { role: 'anonymous', id: null }],
+    ['a member', { role: 'member', id: 7 }],
+  ]) {
+    it(`ignores the userId of ${label} without looking it up`, async () => {
+      count = vi.fn(async () => 1);
+      expect(await run({ userId: 20 }, { user })).toBeUndefined();
+      count = vi.fn(async () => 0);
+      expect(await run({ userId: 20 }, { user })).toBeUndefined();
+      expect(count).not.toHaveBeenCalled();
+      expect(findOne).not.toHaveBeenCalled();
+    });
+  }
+
+  it('still rejects a missing user for a moderator', async () => {
+    const error = await run(
+      { userId: 20 },
+      { user: { id: 8, role: 'moderator' } }
+    );
+    expect(error.status).toBe(400);
   });
 });

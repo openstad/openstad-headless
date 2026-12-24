@@ -86,18 +86,18 @@ describe('two-factor routes require authorization', () => {
   // The target is an admin, so a moderator must not reach it either: you cannot
   // act on a user with more rights than you have.
   const denied = [
-    ['anonymous', anonymous],
-    ['a member', member],
-    ['a moderator', moderator],
+    ['anonymous', anonymous, 404],
+    ['a member', member, 404],
+    ['a moderator', moderator, 403],
   ];
 
-  for (const [label, user] of denied) {
+  for (const [label, user, status] of denied) {
     it(`rejects a reset by ${label} without touching the auth server`, async () => {
       const res = await request(createApp(user)).put(
         '/project/1/user/93/reset-two-factor'
       );
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(status);
       expect(updateUser).not.toHaveBeenCalled();
     });
 
@@ -106,7 +106,7 @@ describe('two-factor routes require authorization', () => {
         '/project/1/user/93/two-factor-status'
       );
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(status);
       expect(fetchUserData).not.toHaveBeenCalled();
     });
   }

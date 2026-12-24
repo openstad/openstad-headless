@@ -196,24 +196,6 @@ module.exports = function (app) {
     authMw.validateLogin,
     authLocal.postLogin
   );
-  app.get(
-    '/auth/local/register',
-    [...localSharedMW],
-    clientMw.validate,
-    csrfProtection,
-    addCsrfGlobal,
-    authLocal.register
-  );
-  app.post(
-    '/auth/local/register',
-    [...localSharedMW],
-    clientMw.validate,
-    csrfProtection,
-    addCsrfGlobal,
-    userMw.validateUser,
-    userMw.validateUniqueEmail,
-    authLocal.postRegister
-  );
 
   /**
    * Deal with forgot password

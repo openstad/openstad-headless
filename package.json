@@ -100,7 +100,7 @@
       "fast-xml-parser": "$fast-xml-parser"
     },
     "apostrophe": {
-      "nodemailer": "10.3.1",
+      "nodemailer": "10.6.11",
       "oembetter": {
         "fast-xml-parser": "$fast-xml-parser"
       },
@@ -150,10 +150,10 @@
     "lodash": "4.18.1",
     "postcss": "8.5.26",
     "uuid": "$uuid",
-    "nodemailer": "10.3.1",
+    "nodemailer": "10.6.11",
     "@tootallnate/once": "3.0.1",
     "ajv@>=7.0.0-alpha.0 <8.18.0": "8.18.0",
-    "@opentelemetry/core@<2.8.0": "2.9.0",
+    "@opentelemetry/core@<2.12.2": "2.12.2",
     "undici@>=7.0.0 <7.30.4": "7.30.4",
     "undici@>=6.0.0 <6.29.2": "6.29.2",
     "undici@>=5.0.0 <5.29.0": "5.29.0",
@@ -186,8 +186,9 @@
     "protobufjs@<=7.6.4": "7.6.5",
     "@babel/core@<=7.29.0": "7.29.7",
     "i18next-http-middleware@<3.9.7": "3.9.7",
-    "systeminformation@<5.33.26": "5.33.26",
+    "systeminformation@<5.33.37": "5.33.37",
     "domutils@>=4.0.0 <4.1.0": "4.1.0",
+    "parse5@>=8.0.0 <8.1.1": "8.1.1",
     "ws@>=8.0.0 <8.23.0": "8.23.0"
   }
 }
