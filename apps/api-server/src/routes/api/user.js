@@ -92,7 +92,6 @@ router
   // view user
   // ---------
   .get(auth.useReqUser)
-  .get(ctrl.requireModeratorOrOwner)
   .get(ctrl.respondResults)
 
   // update user

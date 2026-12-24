@@ -441,19 +441,6 @@ const createOrUpdateUserRole = (clientId, userId, roleId) => {
   });
 };
 
-exports.validateUniqueEmail = (req, res, next) => {
-  db.User.findOne({ where: { email: req.body.email } }).then((user) => {
-    if (user) {
-      req.flash('error', {
-        msg: 'E-mail al in gebruik!',
-      });
-      res.redirect(req.header('Referer') || '/account');
-    } else {
-      next();
-    }
-  });
-};
-
 exports.validatePassword = (req, res, next) => {
   if (
     req.body.password &&
