@@ -133,21 +133,21 @@ exports.postForgot = (req, res, next) => {
    */
   db.User.findOne({ where: { email } })
     .then((user) => {
-      if (!user) {
-        req.flash('success', { msg: sentMessage });
-        return backToForgot();
-      }
+      req.flash('success', { msg: sentMessage });
+      backToForgot();
+      if (!user) return;
 
       req.user = user;
-      return password
+      password
         .invalidateTokensForUser(user.id)
         .then(() =>
           password.formatResetLink(req.client, user, encodedRedirect(req))
         )
         .then((url) => sendEmail(url, user, req.client))
-        .then(() => {
-          req.flash('success', { msg: sentMessage });
-          return backToForgot();
+        .catch((err) => {
+          console.log(
+            `[${new Date().toISOString()}][auth] password reset error: ${err?.message}`
+          );
         });
     })
     .catch((err) => {
@@ -190,7 +190,7 @@ exports.postForgot = (req, res, next) => {
     }
 
     return emailService.send({
-      toName: user.name.trim(),
+      toName: user.name?.trim(),
       toEmail: user.email,
       fromEmail: clientConfig.fromEmail,
       fromName: clientConfig.fromName,
