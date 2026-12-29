@@ -455,9 +455,9 @@ image:
   throttle:
     enabled: true
     # Number of concurrent storage request operations. This helps prevent saturation of your storage and/or networking interfaces to provide the optimal experience
-    ccProcessors: 4
+    ccProcessors: 2
     # Number of concurrent storage request operations. This helps prevent saturation of your storage and/or networking interfaces to provide the optimal experience
-    ccPrefetcher: 20
+    ccPrefetcher: 4
     # Number of concurrent http requests. Anything to exceed this value will result in a 503 (too busy), to avoid an indefinite pileup
     ccRequests: 100
   hqOriginalMaxPixels: 160000

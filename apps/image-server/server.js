@@ -254,8 +254,8 @@ const imageSteamConfig = {
     },
   },
   throttle: {
-    ccProcessors: process.env.THROTTLE_CC_PROCESSORS || 4,
-    ccPrefetchers: process.env.THROTTLE_CC_PREFETCHER || 20,
+    ccProcessors: process.env.THROTTLE_CC_PROCESSORS || 2,
+    ccPrefetchers: process.env.THROTTLE_CC_PREFETCHER || 4,
     ccRequests: process.env.THROTTLE_CC_REQUESTS || 100,
   },
   log: {
