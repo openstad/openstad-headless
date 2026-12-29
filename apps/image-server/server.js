@@ -30,6 +30,7 @@ const {
   isSafeImageFileName,
   isSafeImageSteps,
   isSafeDocumentPath,
+  s3ImageKey,
 } = require('./utils');
 const { bucketFolderHandler } = require('./bucket-proxy');
 const {
@@ -363,9 +364,6 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
     // remove /image/ from the path
     req.url = req.url.replace(/^\/image\//, '');
 
-    // SSRF mitigation: Validate and sanitize image path
-    const safeImageNamePattern = /^[a-zA-Z0-9_\-\.]+$/;
-
     const stepsIndex = req.url.indexOf('/:/');
     if (stepsIndex !== -1) {
       const fileNameBeforeSteps = req.url.slice(0, stepsIndex);
@@ -374,7 +372,7 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
         ? fileNameBeforeSteps.split('.').pop().toLowerCase()
         : null;
       if (
-        !safeImageNamePattern.test(fileNameBeforeSteps) ||
+        !s3ImageKey(fileNameBeforeSteps) ||
         (hasExtension && !ALLOWED_EXTENSIONS.includes(extension))
       ) {
         return res.status(400).send('Invalid image filename or path');
@@ -394,9 +392,10 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
     const extension = hasExtension
       ? baseName.split('.').pop().toLowerCase()
       : null;
+    const s3Key = s3ImageKey(baseName);
     if (
       baseName !== unsafePath || // directory component detected
-      !safeImageNamePattern.test(baseName) || // unsafe chars present
+      !s3Key ||
       (hasExtension && !ALLOWED_EXTENSIONS.includes(extension)) // extension present but not allowed
     ) {
       return res.status(400).send('Invalid image filename or path');
@@ -409,7 +408,7 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
     const pump = promisify(pipeline);
 
     try {
-      const s3Url = `${endpoint}/images/${baseName}`;
+      const s3Url = `${endpoint}/images/${s3Key}`;
       let response;
       try {
         response = await fetch(s3Url);
@@ -419,8 +418,8 @@ app.get('/image/*', rateLimiter(), async function (req, res, next) {
       }
 
       if (!response || !response.ok) {
-        const altName = swapLastDotUnderscore(baseName);
-        if (altName && altName !== baseName) {
+        const altName = swapLastDotUnderscore(s3Key);
+        if (altName && altName !== s3Key) {
           const altUrl = `${endpoint}/images/${altName}`;
           response = await fetch(altUrl);
         }
