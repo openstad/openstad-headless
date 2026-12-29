@@ -463,6 +463,7 @@ image:
   hqOriginalMaxPixels: 160000
   disableWebpConversion: false
   maxFileUploadSizeMB: 25
+  glibcTunables: "glibc.malloc.mmap_threshold=131072"
   # OpenTelemetry (env: OTEL_SERVICE_NAME, OTEL_EXPORTER_OTLP_ENDPOINT) - override per deployment
   otelServiceName: openstad-image-server
   otelExporterOtlpEndpoint: http://openstad-otel-collector:4317
