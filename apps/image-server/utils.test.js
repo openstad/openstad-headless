@@ -8,6 +8,7 @@ import {
   isSafeDocumentPath,
   isSafeImageFileName,
   isSafeImageSteps,
+  s3ImageKey,
   sanitizeFileName,
 } from './utils';
 
@@ -99,6 +100,34 @@ test('isSafeImageFileName rejects traversal in any encoding', () => {
   }
   expect(isSafeImageFileName('photo-1_a.jpg')).toBe(true);
   expect(isSafeImageFileName('my%20photo.jpg?cache=false')).toBe(true);
+});
+
+test('s3ImageKey keeps legacy names and refuses unsafe ones', () => {
+  for (const [name, key] of [
+    ['2053_image_kopie(4)(1).jpg', '2053_image_kopie(4)(1).jpg'],
+    ['1742_Hondenveldje_+_legenda.png', '1742_Hondenveldje_+_legenda.png'],
+    ['730_Ont-moet_de_Aa-landen!.png', '730_Ont-moet_de_Aa-landen!.png'],
+    ['1877_BOSK%E2%80%A2-x.jpg', '1877_BOSK%E2%80%A2-x.jpg'],
+    ['878_Familienga%cc%88rten.jpeg', '878_Familienga%CC%88rten.jpeg'],
+    ['my photo.jpg', 'my%20photo.jpg'],
+    ['a%2Fb.jpg', 'a%252Fb.jpg'],
+  ]) {
+    expect(s3ImageKey(name), name).toBe(key);
+  }
+  for (const name of [
+    '..',
+    '%2e%2e',
+    'a/b.jpg',
+    'a%5Cb.jpg',
+    'a%00.jpg',
+    '%zz',
+    '',
+    'noext?acl',
+    'x.jpg?v=1',
+    'x.jpg#f',
+  ]) {
+    expect(s3ImageKey(name), name).toBe(null);
+  }
 });
 
 test('isSafeImageSteps rejects raw output and oversized extend', () => {
