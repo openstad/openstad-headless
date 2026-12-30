@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   buildIngressConfig,
   getCertificateConfig,
+  isServiceHost,
   normalizeProjectUrlForIngress,
   ownsIngress,
 } from './checkHostStatusHelpers.js';
@@ -178,6 +179,41 @@ describe('normalizeProjectUrlForIngress', () => {
       host: 'site.openstad.nl',
       hasPath: true,
     });
+  });
+});
+
+describe('isServiceHost', () => {
+  const serviceEnv = {
+    URL: 'https://api.site.nl',
+    ADMIN_DOMAIN: 'admin.site.nl',
+    AUTH_ADAPTER_OPENSTAD_SERVERURL: 'https://auth.site.nl',
+    IMAGE_APP_URL: 'https://img.site.nl',
+  };
+
+  test('recognizes the api, admin, auth and image hosts', () => {
+    for (const [key, value] of Object.entries(serviceEnv)) setEnv(key, value);
+
+    expect(isServiceHost('api.site.nl')).toBe(true);
+    expect(isServiceHost('admin.site.nl')).toBe(true);
+    expect(isServiceHost('auth.site.nl')).toBe(true);
+    expect(isServiceHost('img.site.nl')).toBe(true);
+  });
+
+  test('does not match the cms host or a project host', () => {
+    for (const [key, value] of Object.entries(serviceEnv)) setEnv(key, value);
+    setEnv('CMS_URL', 'https://site.nl');
+
+    expect(isServiceHost('site.nl')).toBe(false);
+    expect(isServiceHost('project.site.nl')).toBe(false);
+  });
+
+  test('matches nothing when the service urls are not set', () => {
+    for (const key of Object.keys(serviceEnv)) {
+      setEnv(key, '');
+      delete process.env[key];
+    }
+
+    expect(isServiceHost('admin.site.nl')).toBe(false);
   });
 });
 

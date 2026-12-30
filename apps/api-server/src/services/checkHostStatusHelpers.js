@@ -1,3 +1,5 @@
+const { parseHost } = require('@openstad-headless/lib/allowed-domains');
+
 // Read certificate config from new path with fallback to root-level for backwards compat
 const getCertificateConfig = (projectConfig) => {
   const certs = projectConfig?.certificates || {};
@@ -97,9 +99,22 @@ const ownsIngress = (ingress, projectId, host) => {
   );
 };
 
+const SERVICE_URL_ENV_KEYS = [
+  'URL',
+  'ADMIN_DOMAIN',
+  'AUTH_ADAPTER_OPENSTAD_SERVERURL',
+  'IMAGE_APP_URL',
+];
+
+const isServiceHost = (host) =>
+  SERVICE_URL_ENV_KEYS.map((key) => parseHost(process.env[key]))
+    .filter(Boolean)
+    .includes(host);
+
 module.exports = {
   INFRA_CONFIG_KEYS,
   PROJECT_ID_LABEL,
+  isServiceHost,
   ownsIngress,
   getCertificateConfig,
   buildIngressConfig,
