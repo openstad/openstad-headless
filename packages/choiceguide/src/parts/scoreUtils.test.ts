@@ -151,4 +151,52 @@ describe('calculateScoreForItem with a-b-slider weights', () => {
     expect(centered.x).toBeCloseTo(100, 6);
     expect(fullB.x).toBeCloseTo(50, 6);
   });
+
+  test('plane: skipping an a-b-slider only subtracts each dimension weight from its own dimension', () => {
+    const planeItems = [
+      {
+        type: 'a-b-slider',
+        trigger: '1',
+        weights: {
+          plane: {
+            weightX: '100',
+            weightY: '50',
+            weightAB: 'B',
+            weightABY: 'B',
+          },
+        },
+      },
+      {
+        type: 'a-b-slider',
+        trigger: '2',
+        weights: {
+          plane: {
+            weightX: '100',
+            weightY: '100',
+            weightAB: 'B',
+            weightABY: 'B',
+          },
+        },
+      },
+    ];
+    const weights = InitializeWeights(planeItems, [], 'plane', []);
+    const score = calculateScoreForItem(
+      { id: 'plane' },
+      {
+        'a-b-slider-1': {
+          value: '50',
+          skipQuestion: true,
+          skipQuestionExplanation: '',
+        },
+        'a-b-slider-2': sliderAnswer('80'),
+      } as never,
+      weights,
+      'plane',
+      [],
+      planeItems as never
+    );
+
+    expect(score.x).toBeCloseTo(80, 6);
+    expect(score.y).toBeCloseTo(80, 6);
+  });
 });
