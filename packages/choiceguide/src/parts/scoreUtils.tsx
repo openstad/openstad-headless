@@ -161,9 +161,9 @@ export const calculateScoreForItem = (
                 typeof userAnswer === 'object'
               ) {
                 if (userAnswer?.skipQuestion) {
-                  countScores['x'] -= number;
-                  countScores['y'] -= number;
-                  countScores['z'] -= number;
+                  if (fifthDimension in countScores) {
+                    countScores[fifthDimension] -= number;
+                  }
                   return;
                 }
 
