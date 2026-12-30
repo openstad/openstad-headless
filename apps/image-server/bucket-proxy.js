@@ -1,8 +1,11 @@
 const path = require('path');
 const { Readable, pipeline } = require('stream');
+const { promisify } = require('util');
 const mime = require('mime-types');
 
 const { isSafeDocumentPath, attachmentHeaders } = require('./utils');
+
+const pump = promisify(pipeline);
 
 const bucketFolderHandler = ({
   folder,
@@ -46,9 +49,13 @@ const bucketFolderHandler = ({
       res.setHeader('Content-Length', contentLength);
     }
 
-    pipeline(Readable.fromWeb(response.body), res, (err) => {
-      if (err) console.error(`${folder} stream failed`, err.message);
-    });
+    const body = Readable.fromWeb(response.body);
+    try {
+      await pump(body, res);
+    } catch (err) {
+      body.destroy();
+      console.error(`${folder} stream failed`, err.message);
+    }
   };
 };
 

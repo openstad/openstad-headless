@@ -156,3 +156,18 @@ test('answers 502 when the bucket cannot be reached', async () => {
 
   expect(res.statusCode).toBe(502);
 });
+
+test('keeps running when the client disconnects before the bucket answers', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const res = new FakeResponse();
+  const cancel = vi.fn();
+  const fetchImpl = vi.fn().mockImplementation(async () => {
+    res.destroy();
+    return new Response(new ReadableStream({ cancel }));
+  });
+
+  await expect(
+    handlerFor('exports', fetchImpl)({ path: '/exports/a.tar.gz' }, res)
+  ).resolves.toBeUndefined();
+  expect(cancel).toHaveBeenCalled();
+});

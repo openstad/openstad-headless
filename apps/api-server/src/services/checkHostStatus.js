@@ -5,6 +5,7 @@ const externalCertificatesManager = require('./externalCertificatesManager');
 const {
   getCertificateConfig,
   buildIngressConfig,
+  isServiceHost,
   normalizeProjectUrlForIngress,
   ownsIngress,
   PROJECT_ID_LABEL,
@@ -312,8 +313,10 @@ const checkHostStatus = async (conditions) => {
           ingress.metadata.labels[PROJECT_ID_LABEL] = String(project.id);
         }
 
-        // If projectToggle is off, remove the ingress and clean up hostStatus
-        if (project.config?.project?.projectToggle === false) {
+        if (
+          project.config?.project?.projectToggle === false ||
+          isServiceHost(ingressHost)
+        ) {
           if (ingress && project.config.uniqueId) {
             try {
               await deleteIngress(k8sApi, project.config.uniqueId, namespace);
