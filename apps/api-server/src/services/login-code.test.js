@@ -108,7 +108,9 @@ describe('createLoginCode', () => {
     const stored = create.mock.calls[0][0];
     expect(stored.codeHash).toBe(sha256(code));
     expect(stored.codeHash).toBe(hashLoginCode(code));
-    expect(JSON.stringify(create.mock.calls)).not.toContain(code.split('_')[2]);
+    expect(JSON.stringify(create.mock.calls)).not.toContain(
+      code.slice('olc1_2_'.length)
+    );
   });
 
   it('stores the session settings and an expiry of two minutes', async () => {

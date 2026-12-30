@@ -111,6 +111,12 @@ const isSafeImageFileName = (rawName) => {
   );
 };
 
+const s3ImageKey = (rawName) => {
+  const name = String(rawName);
+  if (/[?#]/.test(name) || !isSafeImageFileName(name)) return null;
+  return encodeURI(decodeURI(name));
+};
+
 /**
  * Whether the image-steam steps (the part after "/:/") are acceptable:
  * no raw output and no extend larger than the maximum image size per axis.
@@ -207,6 +213,7 @@ module.exports = {
   attachmentHeaders,
   isSafeImageFileName,
   isSafeImageSteps,
+  s3ImageKey,
   isSafeDocumentPath,
   isAllowedImageUpload,
   sanitizeFileName,
